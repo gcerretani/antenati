@@ -41,11 +41,11 @@ jobs:
             exe: antenati_gui.exe
             zip_name: antenati_gui_windows.exe.zip
             sbom_name: antenati_gui_windows.cdx.json
-          - runs-on: macos-14
-            label: macos-14
+          - runs-on: macos-15
+            label: macos-15
             exe: antenati_gui
-            zip_name: antenati_gui_macos-14.zip
-            sbom_name: antenati_gui_macos-14.cdx.json
+            zip_name: antenati_gui_macos-15.zip
+            sbom_name: antenati_gui_macos-15.cdx.json
           - runs-on: ubuntu-22.04
             label: ubuntu-22.04
             exe: antenati_gui
