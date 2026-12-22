@@ -22,6 +22,10 @@ At the end of a run, `antenati` always prints one summary panel: **Download comp
 
 A partial run still writes its provenance files, so re-running the same command with `--existing resume` picks up exactly where it stopped instead of redownloading everything.
 
+### "Empty or truncated image/jpeg payload from the server"
+
+The portal's image server sometimes answers with a successful status but an empty or cut-off image. `antenati` never saves such a file: it requests the page again, up to 8 attempts with increasing delays, and reports a failure only if none succeeds. Run with `-v` to see the retries. If pages still fail, the portal is having a bad moment: try again later with `--existing resume`.
+
 ## It says the destination already contains files
 
 With the default `ask` policy, a non-empty destination triggers a choice between:
