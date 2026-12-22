@@ -5,13 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [7.2] - 2026-12-22
+## [7.2] - 2026-12-23
 
 ### Changed
 - The macOS standalone executable is now built on macOS 15 (Apple Silicon) and named `antenati_gui_macos-15.zip`, because GitHub Actions retired its macOS 14 runners (#100)
 
 ### Fixed
 - Images that the portal returns empty or truncated behind an HTTP 200 are now retried automatically, up to 8 attempts with increasing delays, and reported as truncated by the server if they never complete (#100)
+
+### Security
+- Updated pinned GitHub Actions (`actions/setup-python`, `actions/upload-artifact`, `actions/download-artifact`, `pypa/gh-action-pypi-publish`) and dev/build tooling (`mypy`, `pytest`, `ruff`, `cyclonedx-bom`) to their latest supported releases (#94, #98, #99)
 
 ## [7.1] - 2026-09-28
 
