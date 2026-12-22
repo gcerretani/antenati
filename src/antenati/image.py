@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from antenati.errors import ImageValidationError
+from antenati.errors import ImageValidationError, TruncatedImageError
 
 _SUPPORTED_MIME: dict[str, tuple[str, str]] = {
     'image/jpeg': ('jpeg', '.jpg'),
@@ -35,14 +35,21 @@ def extension_for_media_type(content_type: str) -> str:
     return declared[1]
 
 
-def _validate(content_type: str, head: bytes, tail: bytes) -> str:
+def _is_truncated(expected_format: str, head: bytes) -> bool:
+    """Tell an incomplete payload from one that was never a valid image."""
+    return not head or (expected_format == 'jpeg' and head.startswith(b'\xff\xd8\xff'))
+
+
+def _validate(content_type: str, head: bytes, tail: bytes, byte_size: int) -> str:
     declared = _SUPPORTED_MIME.get(content_type.lower())
     if declared is None:
         raise ImageValidationError(f'Unsupported image media type: {content_type}')
+    expected_format, extension = declared
     detected = _detect_format(head, tail)
     if detected is None:
+        if _is_truncated(expected_format, head):
+            raise TruncatedImageError(f'Empty or truncated {content_type} payload from the server ({byte_size} bytes)')
         raise ImageValidationError(f'Invalid or corrupt {content_type} payload')
-    expected_format, extension = declared
     if detected != expected_format:
         raise ImageValidationError(f'Image media type mismatch: declared {content_type}, detected {detected}')
     return extension
@@ -50,7 +57,7 @@ def _validate(content_type: str, head: bytes, tail: bytes) -> str:
 
 def validate_image_bytes(content_type: str, data: bytes) -> str:
     """Validate MIME/signature agreement for an in-memory payload."""
-    return _validate(content_type, data[:16], data[-16:])
+    return _validate(content_type, data[:16], data[-16:], len(data))
 
 
 def validate_image_file(content_type: str, path: Path) -> str:
@@ -62,4 +69,5 @@ def validate_image_file(content_type: str, path: Path) -> str:
         except OSError:
             stream.seek(0)
         tail = stream.read(16)
-    return _validate(content_type, head, tail)
+        byte_size = stream.tell()
+    return _validate(content_type, head, tail, byte_size)

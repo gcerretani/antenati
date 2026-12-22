@@ -26,6 +26,10 @@ class ImageValidationError(AntenatiError):
     """A downloaded response is not a supported, internally consistent image."""
 
 
+class TruncatedImageError(ImageValidationError):
+    """An image response is empty or stops before the end of the image."""
+
+
 class HttpMetadataError(AntenatiError):
     """An HTTP response is missing required metadata."""
 

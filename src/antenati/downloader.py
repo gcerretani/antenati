@@ -24,7 +24,7 @@ from slugify import slugify
 
 from antenati import http, iiif, provenance
 from antenati import image as image_validation
-from antenati.errors import AntenatiError, DownloadFailedError, ResourceLimitError, ThreadError
+from antenati.errors import AntenatiError, DownloadFailedError, ResourceLimitError, ThreadError, TruncatedImageError
 from antenati.filesystem import atomic_replace
 from antenati.validation import DownloadOptions, validate_download_options, validate_page_range
 
@@ -32,6 +32,20 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_SIZE: int = 0
 DEFAULT_N_THREADS: int = 2
+
+# The portal's image server intermittently answers HTTP 200 with an empty or
+# truncated body whose Content-Length matches the short payload, so neither
+# urllib3's status-based retries nor its length check can notice. The same URL
+# usually works moments later.
+TRUNCATED_IMAGE_ATTEMPTS: int = 8
+_TRUNCATED_BACKOFF_SECONDS: float = 0.5
+_TRUNCATED_BACKOFF_MAX_SECONDS: float = 4.0
+
+
+def _wait_before_retry(delay: float, cancel: threading.Event) -> None:
+    """Sleep for ``delay`` seconds, or raise as soon as the run is cancelled."""
+    if cancel.wait(delay):
+        raise CancelledError
 
 
 @dataclass(frozen=True)
@@ -368,15 +382,40 @@ class Downloader:
         self,
         item: DownloadItem,
         size: int,
-        cancel: threading.Event | None,
+        cancel: threading.Event,
         budget: _ByteBudget,
     ) -> provenance.ImageRecord:
+        """Download one image, retrying when the server truncates it."""
         label = slugify(str(item.canvas.get('label', ''))) or item.stem
+        delay = _TRUNCATED_BACKOFF_SECONDS
+        for attempt in range(1, TRUNCATED_IMAGE_ATTEMPTS + 1):
+            try:
+                return self._download_image(item, size, cancel, budget)
+            except TruncatedImageError as ex:
+                if attempt == TRUNCATED_IMAGE_ATTEMPTS:
+                    logger.debug('Image %s failed: %s', label, ex, exc_info=True)
+                    raise ThreadError(label) from TruncatedImageError(f'{ex}, giving up after {attempt} attempts')
+                logger.info('Image %s: %s; retrying in %.1f s (attempt %d/%d)', label, ex, delay, attempt, TRUNCATED_IMAGE_ATTEMPTS)
+            except (RequestException, AntenatiError, OSError, RuntimeError, ValueError) as ex:
+                logger.debug('Image %s failed: %s', label, ex, exc_info=True)
+                raise ThreadError(label) from ex
+            _wait_before_retry(delay, cancel)
+            delay = min(delay * 2, _TRUNCATED_BACKOFF_MAX_SECONDS)
+        raise AssertionError('unreachable')
+
+    def _download_image(
+        self,
+        item: DownloadItem,
+        size: int,
+        cancel: threading.Event,
+        budget: _ByteBudget,
+    ) -> provenance.ImageRecord:
+        """Make a single download attempt, leaving no partial file or budget behind on failure."""
         temp_name: str | None = None
         reply: Response | None = None
         consumed = 0
         try:
-            if cancel is not None and cancel.is_set():
+            if cancel.is_set():
                 raise CancelledError
             reply = http.fetch(self.session, item.source_url, role=http.UrlRole.IMAGE, stream=True)
             content_type = http.get_content_type(reply)
@@ -395,7 +434,7 @@ class Downloader:
                 for chunk in reply.iter_content(chunk_size=64 * 1024):
                     if not chunk:
                         continue
-                    if cancel is not None and cancel.is_set():
+                    if cancel.is_set():
                         raise CancelledError
                     byte_size += len(chunk)
                     if byte_size > self.limits.max_image_bytes:
@@ -407,7 +446,7 @@ class Downloader:
                 img_file.flush()
                 os.fsync(img_file.fileno())
             image_validation.validate_image_file(content_type, Path(temp_name))
-            if cancel is not None and cancel.is_set():
+            if cancel.is_set():
                 raise CancelledError
             atomic_replace(temp_name, filename)
             temp_name = None
@@ -420,13 +459,9 @@ class Downloader:
                 byte_size=byte_size,
                 sha256=digest.hexdigest(),
             )
-        except CancelledError:
+        except BaseException:
             budget.release(consumed)
             raise
-        except (RequestException, AntenatiError, OSError, RuntimeError, ValueError) as ex:
-            budget.release(consumed)
-            logger.debug('Image %s failed: %s', label, ex, exc_info=True)
-            raise ThreadError(label) from ex
         finally:
             if reply is not None:
                 reply.close()
@@ -477,9 +512,11 @@ class Downloader:
         strict: bool = False,
     ) -> DownloadReport:
         validate_download_options(DownloadOptions(first=self.first, last=self.last, size=size, n_workers=n_workers))
+        if cancel is None:
+            cancel = threading.Event()
         plan = self.plan(size)
         progress.set_total(plan.expected)
-        if cancel is not None and cancel.is_set():
+        if cancel.is_set():
             logger.info('Download cancelled before any image work was submitted')
             report = DownloadReport(plan.expected, 0, 0, 0, (), True, 0)
             logger.debug(
@@ -527,10 +564,15 @@ class Downloader:
 
             self._fill_futures(executor, item_iter, in_flight, in_flight_limit, submit)
             while in_flight:
-                done, _ = wait(tuple(in_flight), return_when=FIRST_COMPLETED)
+                try:
+                    done, _ = wait(tuple(in_flight), return_when=FIRST_COMPLETED)
+                except KeyboardInterrupt:
+                    # Leaving the executor joins its workers: wake those waiting to retry.
+                    cancel.set()
+                    raise
                 for future in done:
                     in_flight.pop(future, None)
-                    if cancel is not None and cancel.is_set():
+                    if cancel.is_set():
                         cancelled = True
                         for waiting in in_flight:
                             waiting.cancel()

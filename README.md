@@ -19,7 +19,7 @@ There are several supported ways to run the program. **If you do not use Python,
 Open the project's [GitHub Releases](https://github.com/gcerretani/antenati/releases), choose the latest release and download the archive for your operating system from **Assets**:
 
 - **Windows** — `antenati_gui_windows.exe.zip`; extract the ZIP and run `antenati_gui.exe`.
-- **macOS Apple Silicon** — `antenati_gui_macos-14.zip`; extract it and run `antenati_gui`.
+- **macOS Apple Silicon** — `antenati_gui_macos-15.zip`; extract it and run `antenati_gui`.
 - **Ubuntu/Linux x86_64** — `antenati_gui_ubuntu-22.04.zip`; extract it and run `antenati_gui`.
 
 These are standalone applications built by the release workflow: **Python and `pip` are not required**. On macOS/Linux you may need to allow execution according to your operating system's security settings.
