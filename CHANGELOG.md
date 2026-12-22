@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- Images that the portal returns empty or truncated behind an HTTP 200 are now retried automatically, up to 8 attempts with increasing delays, and reported as truncated by the server if they never complete
+
 ## [7.1] - 2026-09-28
 
 ### Added
