@@ -24,6 +24,8 @@ Open the project's [GitHub Releases](https://github.com/gcerretani/antenati/rele
 
 These are standalone applications built by the release workflow: **Python and `pip` are not required**. On macOS/Linux you may need to allow execution according to your operating system's security settings.
 
+The app tells you when a newer release is available: click **Update…** to open its download page, then replace the old executable with the new one. The check contacts GitHub at startup; set the environment variable `ANTENATI_NO_UPDATE_CHECK=1` to disable it.
+
 ### 2. Install from PyPI — recommended for Python/command-line users
 
 Python **3.10 or newer** is required:
@@ -42,6 +44,8 @@ To upgrade an existing PyPI installation:
 ```text
 pip install --upgrade antenati
 ```
+
+In an interactive terminal, `antenati` tells you when a newer release is available. The check runs in the background and never delays a download; `ANTENATI_NO_UPDATE_CHECK=1` disables it here too.
 
 ### 3. Run/install from the source repository — for developers
 

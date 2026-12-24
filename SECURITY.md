@@ -2,11 +2,13 @@
 
 ## Network trust model
 
-`antenati` only ever talks to the Portale Antenati and hosts it discovers from trusted Antenati content:
+To download registers, `antenati` only talks to the Portale Antenati and hosts it discovers from trusted Antenati content:
 
 - **Gallery input** is pinned to the public portal host, `antenati.cultura.gov.it`, over HTTPS on port 443 only.
 - **Manifest and image URLs** discovered from that gallery (or passed directly) may resolve to any public HTTPS host, so the portal's backend/CDN can move without requiring a code update. They are still validated: HTTP, credentials embedded in the URL, non-443 ports, localhost/single-label hostnames and non-public IP destinations are all rejected.
 - **Every redirect** is re-validated against the same rules before being followed, up to a limit of 10.
+
+There is one exception, unrelated to downloads: at startup, or from **File > Check for updates** in the desktop app, `antenati` asks the GitHub API over HTTPS for the latest `antenati` release. The request carries no information about you, the installed version or your registers, although GitHub sees your IP address as with any connection. It only shows a notice, and the desktop app can open the release page in your browser; it never downloads or runs an update. Set `ANTENATI_NO_UPDATE_CHECK=1` to disable the automatic check. The command line skips it outside an interactive terminal and with `--format json`.
 
 Generic IIIF support, if added in the future, would use an explicit source profile rather than weakening this trust chain.
 
