@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- The desktop app and the command line check GitHub for a newer release in the background and show an unobtrusive notice with a link to it; **File > Check for updates** in the desktop app runs the same check on demand. The command line skips the check outside an interactive terminal and with `--format json`. Nothing is downloaded or installed automatically, and `ANTENATI_NO_UPDATE_CHECK=1` disables the automatic check
+
 ## [7.2] - 2026-12-23
 
 ### Changed

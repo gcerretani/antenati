@@ -39,6 +39,7 @@ from antenati.gui.worker import (
 )
 from antenati.i18n import _
 from antenati.output import ExistingPolicy
+from antenati.updates import LatestRelease, UpdateChecker, automatic_check_enabled
 
 logger = logging.getLogger(__name__)
 
@@ -102,6 +103,12 @@ class App:
         self._progress: TkProgress | None = None
         self._terminal_received = True
 
+        self._updates = UpdateChecker()
+        self._update_pending = False
+        self._update_requested = False
+        if automatic_check_enabled():
+            self._start_update_check()
+
     def _build_menu(self) -> None:
         menu_file = tk.Menu(self._menu, tearoff=0)
         menu_file.add_command(
@@ -115,6 +122,10 @@ class App:
         menu_file.add_command(
             label='♥ ' + _('Support this project'),
             command=lambda: webopen(__support__),
+        )
+        menu_file.add_command(
+            label=_('Check for updates'),
+            command=self._on_check_updates,
         )
         menu_file.add_separator()
         menu_file.add_command(
@@ -135,6 +146,7 @@ class App:
             side=tk.TOP,
             fill=tk.X,
         )
+        self._update_banner = ttk.Frame(header)
         ttk.Label(
             header,
             text='Antenati',
@@ -569,6 +581,65 @@ class App:
             side=tk.LEFT,
             padx=(10, 0),
         )
+
+    def _start_update_check(self) -> None:
+        self._update_pending = True
+        self._updates.start()
+        self._root.after(_POLL_INTERVAL_MS, self._drain_updates)
+
+    def _on_check_updates(self) -> None:
+        self._update_requested = True
+        if not self._update_pending:
+            self._start_update_check()
+
+    def _drain_updates(self) -> None:
+        try:
+            release = self._updates.events.get_nowait()
+        except queue.Empty:
+            self._root.after(_POLL_INTERVAL_MS, self._drain_updates)
+            return
+        requested, self._update_requested, self._update_pending = self._update_requested, False, False
+        if release is not None and release.newer:
+            self._show_update_banner(release)
+            if requested:
+                self._on_update(release)
+        elif requested and release is not None:
+            tkmsg.showinfo(
+                _('Check for updates'),
+                _('Latest release: {latest}\nInstalled version: {installed}', latest=release.version, installed=__version__),
+            )
+        elif requested:
+            tkmsg.showwarning(_('Check for updates'), _('Could not check for updates. Please try again later.'))
+
+    def _show_update_banner(self, release: LatestRelease) -> None:
+        for child in self._update_banner.winfo_children():
+            child.destroy()
+        ttk.Label(
+            self._update_banner,
+            text=_('Version {version} is available', version=release.version),
+        ).pack(side=tk.LEFT)
+        ttk.Button(
+            self._update_banner,
+            text=_('Update…'),
+            command=lambda: self._on_update(release),
+        ).pack(
+            side=tk.LEFT,
+            padx=(8, 0),
+        )
+        # Placed over the empty right side of the header, so it never moves the other widgets.
+        self._update_banner.place(relx=1.0, rely=0.5, anchor=tk.E)
+
+    def _on_update(self, release: LatestRelease) -> None:
+        if getattr(sys, 'frozen', False):
+            message = _('Version {version} is available. Open its download page?', version=release.version)
+        else:
+            message = _(
+                'Version {version} is available. If you installed antenati with pip, update it with:\n\n{command}\n\nOpen the release page?',
+                version=release.version,
+                command='pip install --upgrade antenati',
+            )
+        if tkmsg.askyesno(_('Check for updates'), message):
+            webopen(release.url)
 
     def _show_about(self) -> None:
         msg = f'antenati: {_("Download image galleries from the Portale Antenati")}\n'

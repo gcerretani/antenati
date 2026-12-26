@@ -20,6 +20,7 @@ from antenati.downloader import DownloadPlan, DownloadReport
 from antenati.formatting import format_bytes, metadata_rows, plain_text
 from antenati.i18n import _
 from antenati.output import ExistingPolicy
+from antenati.updates import LatestRelease
 
 console = Console(highlight=False)
 error_console = Console(stderr=True, highlight=False)
@@ -159,6 +160,16 @@ def render_report(report: DownloadReport, directory: Path) -> None:
         blocks.extend([Text(''), Text(_('Failures'), style='bold'), failures])
 
     console.print(Panel(Group(*blocks), border_style=border, padding=(0, 1)))
+
+
+def render_update(release: LatestRelease) -> None:
+    body = Text(_('Version {version} is available', version=release.version), style='bold')
+    body.append(f'  ({_("installed: {installed}", installed=__version__)})', style='dim')
+    body.append('\n' + _('If you installed antenati with pip, update it with:'), style='dim')
+    body.append('\n  pip install --upgrade antenati', style='cyan')
+    body.append('\n')
+    body.append(release.url, style=f'cyan underline link {release.url}')
+    error_console.print(Panel(body, border_style='yellow', padding=(0, 1)))
 
 
 def render_error(message: str) -> None:

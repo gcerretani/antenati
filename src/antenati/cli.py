@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import logging
+import queue
 import sys
 from enum import Enum
 from pathlib import Path
@@ -21,6 +22,7 @@ from antenati.downloader import DEFAULT_N_THREADS, DEFAULT_SIZE, Downloader, Dow
 from antenati.errors import AntenatiError
 from antenati.i18n import _
 from antenati.output import ExistingPolicy, existing_output_requires_decision, output_directory, planned_path, prepare_output, run_with_policy
+from antenati.updates import UpdateChecker, automatic_check_enabled
 
 
 class OutputFormat(str, Enum):
@@ -147,6 +149,22 @@ def _is_interactive_terminal() -> bool:
     return sys.stdin.isatty() and sys.stdout.isatty()
 
 
+class _UpdateNotice:
+    """Check for a newer release in the background and mention it at most once, without ever waiting for it."""
+
+    def __init__(self) -> None:
+        self._checker = UpdateChecker()
+        self._checker.start()
+
+    def show(self) -> None:
+        try:
+            release = self._checker.events.get_nowait()
+        except queue.Empty:
+            return
+        if release is not None and release.newer:
+            cli_ui.render_update(release)
+
+
 def _prompt_int(label: str, default: int, *, minimum: int = 0) -> int:
     while True:
         value = typer.prompt(label, default=default, type=int)
@@ -222,6 +240,7 @@ def _run_wizard(*, show_status: bool = True) -> tuple[DownloadConfig, Downloader
 
 @app.command(help=_('Download image galleries from the Portale Antenati'), epilog=_EPILOG)
 def cli(
+    ctx: typer.Context,
     url: Annotated[str | None, typer.Argument(help=_('URL of the gallery page or its IIIF manifest'))] = None,
     size: Annotated[int, typer.Option('-s', '--size', help=_('Image size in pixels; 0 means full size'))] = DEFAULT_SIZE,
     workers: Annotated[
@@ -248,6 +267,12 @@ def cli(
     _configure_logging(verbose)
     debug_logging = verbose >= 2
 
+    notice: _UpdateNotice | None = None
+    if not json_mode and _is_interactive_terminal() and automatic_check_enabled():
+        notice = _UpdateNotice()
+        # Runs however the command ends: a failure is when a newer release matters most.
+        ctx.call_on_close(notice.show)
+
     try:
         wizard_downloader: Downloader | None = None
         if url is None:
@@ -271,6 +296,9 @@ def cli(
                 downloader.load()
             if not json_mode:
                 cli_ui.render_register(downloader.manifest, downloader.gallery_length)
+
+        if notice is not None:
+            notice.show()
 
         if config.output_dir is not None:
             downloader.dirname = Path(config.output_dir)
