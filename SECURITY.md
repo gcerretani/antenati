@@ -16,7 +16,9 @@ The other exception is the optional `antenati search` command, which sends page 
 - **`claude`**, **`codex`**: antenati runs the unmodified Claude Code or Codex program already installed and signed in on your computer, which sends the images to Anthropic or OpenAI. antenati never reads their credentials. If you configured an API key for them, usage is charged there, and the command says so.
 - **`ollama`**: images go to the Ollama server at `localhost:11434`, and antenati contacts no other host.
 
-Answers contain transcriptions of the pages. They are kept so that a repeated search costs nothing, in the `antenati/search` folder under `%LOCALAPPDATA%` (Windows), `~/Library/Application Support` (macOS) or `~/.local/share` (Linux). You can delete that folder at any time.
+Answers contain transcriptions of the pages. They are kept so that a repeated search costs nothing, in the `antenati/search` folder under `%LOCALAPPDATA%` (Windows), `~/Library/Application Support` (macOS) or `~/.local/share` (Linux). You can delete that folder at any time. The `antenati/registers` folder next to it holds the list of your registers, the results and your annotations; it never leaves your computer. `ANTENATI_DATA_DIR` chooses another place for both.
+
+`antenati check` asks Claude Code and Codex whether they are signed in, and `openrouter.ai` whether the API key works; it sends no page.
 
 Generic IIIF support, if added in the future, would use an explicit source profile rather than weakening this trust chain.
 

@@ -67,6 +67,12 @@ class CliError(RuntimeError):
     pass
 
 
+class QuotaReached(CliError):
+    def __init__(self, message: str, resume_at: float):
+        super().__init__(message)
+        self.resume_at = resume_at
+
+
 def is_cli_model(model: str) -> bool:
     return model.startswith(PREFIXES)
 
@@ -89,7 +95,7 @@ def find(tool: str) -> str:
     return path
 
 
-def _run(cmd: list[str], stdin: str, cwd: str, timeout: int) -> subprocess.CompletedProcess:
+def run(cmd: list[str], stdin: str, cwd: str, timeout: int) -> subprocess.CompletedProcess:
     exe = find(cmd[0])
     try:
         return subprocess.run(
@@ -230,23 +236,29 @@ def quota_limit() -> float:
         return 0.85
 
 
+def quota_windows(tool: str) -> list[dict[str, Any]]:
+    """How full each window was when the tool last said it."""
+    try:
+        windows = json.loads(_quota_file(tool).read_text(encoding='utf-8'))
+        return [{'utilization': float(w.get('utilization') or 0), 'resetsAt': float(w['resetsAt'])} for w in windows.values()]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return []
+
+
 def quota_wait(tool: str, now: float | None = None) -> float:
     """Seconds to wait so as not to exceed the included quota and fall onto paid credits."""
     now = time.time() if now is None else now
-    try:
-        windows = json.loads(_quota_file(tool).read_text(encoding='utf-8'))
-        full = [float(w['resetsAt']) for w in windows.values() if float(w.get('utilization') or 0) >= quota_limit()]
-    except (OSError, ValueError, KeyError, TypeError, AttributeError):
-        return 0.0
-    return max([0.0, *(t + 60 - now for t in full)])
+    return max([0.0, *(w['resetsAt'] + 60 - now for w in quota_windows(tool) if w['utilization'] >= quota_limit())])
 
 
-def wait_for_quota(tool: str, cancel: threading.Event | None = None) -> None:
+def wait_for_quota(tool: str, cancel: threading.Event | None = None, wait: bool = True) -> None:
     if billing_variable(tool, dict(os.environ)):
         return  # charged to an API account: there is no quota
     if tool == 'codex':
         _refresh_codex_quota()
     while (s := quota_wait(tool)) > 0:
+        if not wait:
+            raise QuotaReached(f'{tool.capitalize()} subscription almost used up', time.time() + s)
         until = time.strftime('%d/%m %H:%M', time.localtime(round((time.time() + s) / 60) * 60))
         with _told_lock:  # pages wait together: one of them says it for all
             if _told.get(tool) != until:
@@ -321,6 +333,7 @@ def call(
     reasoning: str | None = None,
     timeout: int = 300,
     cancel: threading.Event | None = None,
+    wait: bool = True,
 ) -> dict:
     """Run the tool and return an answer in the OpenAI chat format."""
     kind, name = model.split('/', 1)
@@ -335,15 +348,15 @@ def call(
             if reasoning:
                 cmd += ['--effort', 'low' if reasoning == 'minimal' else reasoning]
             msg = {'type': 'user', 'message': {'role': 'user', 'content': content}}
-            wait_for_quota('claude', cancel)
-            r = _run(cmd, json.dumps(msg) + '\n', d, timeout)
+            wait_for_quota('claude', cancel, wait)
+            r = run(cmd, json.dumps(msg) + '\n', d, timeout)
             save_quota(r.stdout)
             try:
                 out, actual, usage = parse_claude(r.stdout)
             except CliError as e:
                 raise CliError(f'{e} {r.stderr[-200:]}'.strip()) from e
         else:
-            wait_for_quota('codex', cancel)
+            wait_for_quota('codex', cancel, wait)
             cmd = ['codex', 'exec', '--ephemeral', '--ignore-user-config', '--skip-git-repo-check', '-s', 'read-only', '--json']
             if name != 'default':
                 cmd += ['-m', name]
@@ -357,7 +370,7 @@ def call(
                 ip = Path(d) / f'image{i}.{"png" if "png" in mt else "jpg"}'
                 ip.write_bytes(base64.b64decode(data))
                 cmd += ['-i', str(ip)]
-            r = _run([*cmd, '-'], f"{system}\n\n{text}{_PLAIN}\nNon usare strumenti né comandi: guarda solo l'immagine.", d, timeout)
+            r = run([*cmd, '-'], f"{system}\n\n{text}{_PLAIN}\nNon usare strumenti né comandi: guarda solo l'immagine.", d, timeout)
             try:
                 out, usage = parse_codex(r.stdout)
             except CliError as e:

@@ -14,6 +14,15 @@ class AntenatiError(Exception):
     """Base class for all antenati-specific errors."""
 
 
+class InputError(ValueError):
+    """A request that cannot be carried out as written. `code` is stable, for programs; `hint` says what to do."""
+
+    def __init__(self, code: str, message: str, hint: str | None = None):
+        super().__init__(message)
+        self.code = code
+        self.hint = hint
+
+
 class ValidationError(AntenatiError):
     """User-supplied download options are invalid."""
 

@@ -1,0 +1,150 @@
+"""Registers, saved results and marks, and the commands an agent uses to handle them."""
+
+from __future__ import annotations
+
+import csv
+import json
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import pytest
+import responses
+from typer.testing import CliRunner
+
+from antenati import cli, library, search_cli
+from antenati.errors import InputError
+from antenati.search import readiness
+from antenati.search.cli_tools import QuotaReached, wait_for_quota
+
+runner = CliRunner()
+
+
+def finding(file: str, surname: str = 'Rossi', status: str = 'confirmed', page: int = 1) -> dict:
+    people = [{'name': f'Anna {surname}', 'role': 'sposa'}, {'name': f'Ugo {surname}', 'role': 'padre'}]
+    act = {'event': 'matrimonio', 'date': None, 'number': '5', 'people': people, 'others': ['Pio Neri (sposo)']}
+    return {
+        'id': library.finding_id(file, surname), 'status': status, 'surname': surname, 'page': page, 'path': str(Path('x') / file), 'label': '', 'url': None,
+        'written_as': surname, 'reread': True, 'maybe_blank': False, 'acts': [act] if status != 'to_check' else [], 'near': [],
+    }  # fmt: skip
+
+
+@pytest.fixture
+def folder(tmp_path: Path) -> Path:
+    path = tmp_path / 'register'
+    path.mkdir()
+    for number in range(1, 4):
+        (path / f'pag-{number}.jpg').touch()
+    return path
+
+
+def run(*args: object):
+    return runner.invoke(search_cli.app, [*map(str, args)])
+
+
+def test_searches_add_up(folder: Path) -> None:
+    files = ['pag-1.jpg', 'pag-2.jpg']
+    library.save_search(folder, 'claude', ['Rossi', 'Neri'], [finding('pag-1.jpg', status='to_check')], files)
+    library.save_search(folder, 'openrouter', ['Rossi'], [finding('pag-1.jpg')], ['pag-1.jpg', 'pag-3.jpg'])
+    result = library.results(folder)
+    assert [(f['id'], f['status'], f['read_by']) for f in result['findings']] == [('pag-1:rossi', 'confirmed', ['claude', 'openrouter'])]
+    assert result['pages_read'] == {'Rossi': 3, 'Neri': 2} and result['never_seen'] == ['Neri']
+    library.save_search(folder, 'openrouter', ['Rossi'], [], ['pag-1.jpg'])  # the same reader changed its mind
+    assert library.results(folder)['findings'][0]['status'] == 'to_check'
+    assert library.results(folder, ['neri'])['findings'] == []
+    with pytest.raises(InputError, match='Bruni'):
+        library.results(folder, ['Bruni'])
+
+
+def test_marks_survive_searches_and_do_not_mix(folder: Path) -> None:
+    library.save_search(folder, 'claude', ['Rossi'], [finding('pag-1.jpg'), finding('pag-2.jpg')], ['pag-1.jpg', 'pag-2.jpg'])
+    answer = run('mark', folder, 'no', 'pag-1:rossi', '--note', 'another town', '--format', 'json')
+    assert json.loads(answer.stdout)['result']['marked'][0]['marks']['agent']['note'] == 'another town'
+    run('mark', folder, 'yes', 'pag-1:rossi', '--by', 'user')
+    library.save_search(folder, 'claude', ['Rossi'], [finding('pag-1.jpg'), finding('pag-2.jpg')], ['pag-1.jpg', 'pag-2.jpg'])
+    marks = library.results(folder)['findings'][0]['marks']
+    assert (marks['agent']['mark'], marks['user']['mark']) == ('no', 'yes')
+    left = json.loads(run('results', folder, '--unmarked', '--format', 'json').stdout)['result']['findings']
+    assert [f['id'] for f in left] == ['pag-2:rossi']
+    run('mark', folder, 'clear', 'pag-1:rossi')
+    assert list(library.results(folder)['findings'][0]['marks']) == ['user']
+    wrong = run('mark', folder, 'yes', 'pag-1:rossi', 'pag-9:rossi', '--format', 'json')
+    assert wrong.exit_code == 1 and json.loads(wrong.stdout)['error']['code'] == 'unknown_id' and 'pag-9' in wrong.stdout
+
+
+def test_parallel_marks_are_all_kept(folder: Path) -> None:
+    names = [f'pag-{n}.jpg' for n in range(30)]
+    library.save_search(folder, 'claude', ['Rossi'], [finding(n) for n in names], names)
+    with ThreadPoolExecutor(10) as pool:
+        list(pool.map(lambda n: library.mark(folder, [library.finding_id(n, 'Rossi')], 'yes', 'agent'), names))
+    assert all(f['marks'] for f in library.results(folder)['findings'])
+
+
+def test_list_and_csv(folder: Path, tmp_path: Path) -> None:
+    assert 'No registers yet' in run('list').output
+    library.remember(folder)
+    library.save_search(folder, 'claude', ['Rossi'], [finding('pag-2.jpg')], ['pag-2.jpg'])
+    (register,) = json.loads(run('list', '--format', 'json').stdout)['result']['registers']
+    assert (register['title'], register['pages'], register['confirmed'], register['unmarked'], register['exists']) == ('register', 3, 1, 1, True)
+    assert run('results', folder, '-o', tmp_path / 'r.csv').exit_code == 0
+    with (tmp_path / 'r.csv').open(encoding='utf-8-sig', newline='') as stream:
+        rows = list(csv.DictReader(stream))
+    assert [(r['person'], r['others'], r['page']) for r in rows] == [
+        ('Anna Rossi', 'Ugo Rossi (padre); Pio Neri (sposo)', '2'),
+        ('Ugo Rossi', 'Anna Rossi (sposa); Pio Neri (sposo)', '2'),
+    ]
+
+
+def test_unknown_register(folder: Path) -> None:
+    answer = run('results', folder, '--format', 'json')
+    assert answer.exit_code == 1 and json.loads(answer.stdout)['error']['code'] == 'unknown_register'
+
+
+@pytest.mark.parametrize(
+    ('args', 'code', 'exit_code'),
+    [
+        (['search', 'nowhere', 'Rossi'], 'bad_arguments', 2),
+        (['search', '.', 'Rossi', '--with', 'foo'], 'unknown_service', 2),
+        (['search', '.', 'Re'], 'bad_surname', 2),
+        (['search', 'register', 'Rossi'], 'confirmation_required', 1),
+        (['search', 'register', 'Rossi', '--pages', '9'], 'bad_pages', 1),
+        (['search', 'register', 'Rossi', '--yes'], 'missing_key', 1),
+        (['https://example.org/x', '--pages', '3-2'], 'bad_arguments', 2),
+        (['https://example.org/x'], 'url_trust', 1),
+    ],
+)
+def test_errors_are_json(folder: Path, monkeypatch, capsys, args: list[str], code: str, exit_code: int) -> None:
+    monkeypatch.chdir(folder.parent)
+    monkeypatch.delenv('OPENROUTER_API_KEY', raising=False)
+    monkeypatch.setattr(sys, 'argv', ['antenati', *args, '--format', 'json'])
+    with pytest.raises(SystemExit) as stopped:
+        cli.main()
+    out = capsys.readouterr().out
+    assert stopped.value.code == exit_code and json.loads(out)['error']['code'] == code and out.count('\n') == 1
+
+
+def test_page_range() -> None:
+    assert [cli._page_range(x) for x in ('20-40', '20', '20-')] == [(19, 40), (19, 20), (19, None)]
+
+
+def test_no_wait(monkeypatch: pytest.MonkeyPatch) -> None:
+    from antenati.search import cli_tools
+
+    for variable in cli_tools._BILLING['claude']:
+        monkeypatch.delenv(variable, raising=False)
+    monkeypatch.setattr(cli_tools, 'quota_windows', lambda _tool: [{'utilization': 0.9, 'resetsAt': time.time() + 600}])
+    with pytest.raises(QuotaReached) as reached:
+        wait_for_quota('claude', wait=False)
+    assert 600 < reached.value.resume_at - time.time() < 700
+
+
+def test_check(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv('OPENROUTER_API_KEY', 'secret')
+    monkeypatch.setattr(readiness.cli_tools.shutil, 'which', lambda _tool: None)
+    with responses.RequestsMock() as mock:
+        mock.get('https://openrouter.ai/api/v1/key', json={'data': {'limit_remaining': 3.5}})
+        ready = run('check', 'openrouter', '--format', 'json')
+    assert ready.exit_code == 0 and json.loads(ready.stdout)['result']['services'][0]['credit_usd'] == 3.5 and 'secret' not in ready.output
+    missing = run('check', 'claude')
+    assert missing.exit_code == 1 and 'Install it' in missing.output

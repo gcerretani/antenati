@@ -97,11 +97,28 @@ Each page is first looked at for your surnames. Flagged pages are then transcrib
 | **To check by eye** | only the first look saw it | look at the page, especially if the surname is rare |
 | **Pages NOT read** | the service did not answer | run the same command again |
 
-Page numbers start from 1 and follow the order of the register. The name of the file to open is always shown next to them.
+Page numbers start from 1 and follow the order of the register. The ID, such as `pag-06:puccinelli`, contains the name of the file to open.
 
 **A surname that was not found may still be there.** Models skip names and misread them, especially with faded ink or difficult handwriting. If the register matters, try another service, or search for the spouse's surname too.
 
-## Options
+## Find results again and annotate them
+
+Results stay on your computer, even after you close the terminal:
+
+```text
+antenati list
+antenati results viareggio-1807
+antenati results viareggio-1807 Puccinelli --unmarked -o to-see.csv
+antenati mark viareggio-1807 yes pag-06:puccinelli --note "grandfather of Bernardo"
+```
+
+- `list` shows the registers downloaded or searched, with surnames and number of results.
+- `results` brings together all the searches made in the register, even with different services. `--status` chooses the kind: `confirmed`, `similar` or `to_check`.
+- `mark` annotates a result: `yes` is the right person, `no` is not, `later` to see again, `clear` removes the mark.
+
+If you move or rename the folder of a register, `antenati` treats it as a new one.
+
+## Search options
 
 | Option | Effect | Default |
 |---|---|---|
@@ -113,7 +130,9 @@ Page numbers start from 1 and follow the order of the register. The name of the 
 | `--dry-run` | show pages, recipient and cost without sending | |
 | `-y`, `--yes` | do not ask for confirmation | |
 | `-n`, `--workers N` | pages read at the same time | 4 |
+| `--no-wait` | stop, instead of waiting, when the subscription quota is almost used up | wait |
 | `--format json` | result for other programs | text |
+| `--progress` | with `--format json`, report each page on stderr | |
 
 The CSV has one row for each person found, so a record may take more than one. Pages that were not read have a `not_read` row.
 
@@ -123,13 +142,16 @@ The CSV has one row for each person found, so a record may take more than one. P
 antenati search viareggio-1807 Puccinelli --with claude --yes --format json
 ```
 
-`--yes` skips the confirmation, but the spending limit still applies. The exit code is `0` if every page was read, even with no results; `1` if some were not or there was an error; `130` if you stopped it.
+Every command takes `--format json`, for errors too. For Claude Code, Codex and other assistants there is a [ready-made skill](https://github.com/gcerretani/antenati/blob/master/skills/antenati/SKILL.md): their judgements, saved with `mark --by agent`, stay separate from yours.
+
+`--yes` skips the confirmation, but the spending limit still applies. The exit code is `0` if every page was read, even with no results; `1` if some were not or there was an error; `2` if the command is written wrongly; `130` if you stopped it.
 
 ## Privacy
 
 - Images are sent only after you confirm, and only to the service shown.
 - Before searching recent or private documents, read the terms of that service. For OpenRouter, see also its [privacy settings](https://openrouter.ai/settings/privacy).
 - Answers contain transcriptions and stay on your computer, in the `antenati/search` folder under `%LOCALAPPDATA%` (Windows), `~/Library/Application Support` (macOS) or `~/.local/share` (Linux). You can delete it at any time; repeating those searches will cost again.
+- Results and annotations are in `antenati/registers`, next to that folder. If you delete it, you lose them.
 - Images from the Portale Antenati remain subject to its [terms of use](https://antenati.cultura.gov.it/note-legali/).
 
 Details are in [SECURITY.md](https://github.com/gcerretani/antenati/blob/master/SECURITY.md).
@@ -138,6 +160,7 @@ Details are in [SECURITY.md](https://github.com/gcerretani/antenati/blob/master/
 
 | Message or symptom | What to do |
 |---|---|
+| Not sure a service is ready | `antenati check` says what is missing, without sending pages |
 | The API key is missing | set `OPENROUTER_API_KEY`, or run the command in an interactive terminal |
 | Spending limit reached | run it again with a higher `--max-cost`: it continues from there |
 | Search paused because of the quota | wait for the renewal, or press Ctrl+C and resume later |

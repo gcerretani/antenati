@@ -9,6 +9,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
+from antenati.errors import InputError
 from antenati.provenance import INDEX_FILENAME
 
 IMAGE_SUFFIXES = {'.jpg', '.jpeg', '.png', '.tif', '.tiff', '.webp'}
@@ -36,7 +37,7 @@ def load_pages(folder: Path) -> list[Page]:
             # Only the name counts: a doctored index must not make us send out files from other folders.
             return [Page(folder / Path(i['filename']).name, n, str(i.get('label') or ''), i.get('canvas_id')) for n, i in enumerate(images, 1)]
         except (ValueError, KeyError, TypeError, AttributeError) as e:
-            raise ValueError(f'{index}: not a valid antenati index') from e
+            raise InputError('bad_index', f'{index}: not a valid antenati index') from e
     files = sorted((p for p in folder.iterdir() if p.is_file() and p.suffix.lower() in IMAGE_SUFFIXES and not p.name.startswith('.')), key=_natural)
     return [Page(p, n, p.stem) for n, p in enumerate(files, 1)]
 
@@ -47,9 +48,9 @@ def select_pages(pages: list[Page], ranges: str) -> list[Page]:
     for part in ranges.split(','):
         m = re.fullmatch(r'\s*([0-9]+)\s*(?:-\s*([0-9]+)\s*)?', part)
         if not m:
-            raise ValueError(f'not a list of pages: {ranges!r}; write for example 18,19,40-45')
+            raise InputError('bad_pages', f'not a list of pages: {ranges!r}; write for example 18,19,40-45')
         first, last = int(m[1]), int(m[2] or m[1])
         if not 1 <= first <= last <= len(pages):
-            raise ValueError(f'no such pages: {part.strip()}; the folder has pages 1 to {len(pages)}')
+            raise InputError('bad_pages', f'no such pages: {part.strip()}; the folder has pages 1 to {len(pages)}')
         wanted.update(range(first, last + 1))
     return [p for p in pages if p.number in wanted]

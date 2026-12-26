@@ -54,7 +54,11 @@ def atomic_replace(source: str | PathLike[str], destination: str | PathLike[str]
 
 
 def user_data_dir() -> Path:
-    """The private folder where the operating system expects antenati to keep its data. It may not exist yet."""
+    """The private folder where the operating system expects antenati to keep its data. It may not exist yet.
+
+    ANTENATI_DATA_DIR chooses another one."""
+    if chosen := os.environ.get('ANTENATI_DATA_DIR'):
+        return Path(chosen)
     if _IS_WINDOWS:
         base = os.environ.get('LOCALAPPDATA') or Path.home() / 'AppData' / 'Local'
     elif sys.platform == 'darwin':

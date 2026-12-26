@@ -14,8 +14,9 @@ from PIL import Image
 from typer.testing import CliRunner
 
 from antenati import cli, i18n, search_cli, search_ui
-from antenati.search import CONFIRMED, Finding, Page, PageResult, Report, load_pages, select_pages
+from antenati.search import CONFIRMED, Finding, Page, PageResult, Report, load_pages, parse_reader, select_pages
 from antenati.search.engines import Answer, ChatService, EngineError, Question
+from antenati.search.export import report_payload
 from antenati.search.reading import by_act, match, parse_line
 
 runner = CliRunner()
@@ -115,7 +116,7 @@ def test_dry_run_sends_nothing(folder: Path, service: Service, monkeypatch: pyte
     text = run(folder, 'Ferretti', '--dry-run', '--pages', '2,4')
     assert text.exit_code == 0 and 'openrouter.ai' in text.output and 'to read again' in text.output
     payload = json.loads(run(folder, 'Ferretti', '--dry-run', '--pages', '2,4', '--format', 'json').stdout)
-    assert [i['page'] for i in payload['plan']['items']] == [2, 4] and payload['plan']['recipient'] == 'openrouter.ai'
+    assert payload['plan']['pages'] == [2, 4] and payload['plan']['recipient'] == 'openrouter.ai'
     assert not service.asked
 
 
@@ -182,20 +183,21 @@ def test_api_account_is_announced(folder: Path, service: Service, monkeypatch: p
 
 
 def test_model_text_cannot_control_the_terminal() -> None:
-    text = search_ui.act_text([{'person': 'Anna\x1b[2J', 'role': '[red]nato', 'event': 'nascita\x1b[2J'}]).plain
+    text = search_ui.act_text({'people': [{'name': 'Anna\x1b[2J', 'role': '[red]nato'}], 'event': 'nascita\x1b[2J'}).plain
     assert '\x1b' not in text and '[red]nato' in text
 
 
-def test_an_act_is_shown_once(capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch) -> None:
+def test_an_act_is_shown_once(tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch) -> None:
     lines = [
         '5 | 6 maggio 1847 | matrimonio | sposa: Rossi, Anna; sposo: Neri, Luigi; padre: Rossi, Ugo',
         '6 | 6 maggio 1847 | matrimonio | sposa: Rossi, Anna; sposo: Bruni, Pio',
     ]
     records = match([parse_line(x) for x in lines], 'Rossi')
-    assert [len(act) for act in by_act(records)] == [2, 1]  # two brides with the same name are two acts
+    assert [len(act['people']) for act in by_act(records)] == [2, 1]  # two brides with the same name are two acts
     page = PageResult(Page(Path('pag-1.jpg'), 1, '1'), [Finding('Rossi', 'Rossi', True, CONFIRMED, records)], complete=True)
     monkeypatch.setattr(search_ui.console, '_width', 200)
-    search_ui.render_report(Report(['Rossi'], [page]))
+    payload = report_payload(tmp_path, parse_reader('claude'), Report(['Rossi'], [page]))
+    search_ui.render_report(payload['result'], 1)
     out = capsys.readouterr().out
     assert 'Anna Rossi (sposa), Ugo Rossi (padre) · matrimonio, 6 maggio 1847, no. 5' in out
     assert out.count('no. 5') == 1 and out.count('Luigi Neri (sposo)') == 1 and out.count('Ugo Rossi') == 1
@@ -205,7 +207,8 @@ def test_main_dispatches_without_touching_downloads(monkeypatch: pytest.MonkeyPa
     called = []
     monkeypatch.setattr(search_cli, 'main', lambda: called.append('search'))
     monkeypatch.setattr(cli, 'app', lambda **_: called.append('download'))
-    for argv in (['search', '-h'], ['models', 'codex'], ['https://example.org/search'], []):
+    monkeypatch.setattr(search_cli, 'app', None)
+    for argv in (['search', '-h'], ['list'], ['https://example.org/search'], []):
         monkeypatch.setattr(sys, 'argv', ['antenati', *argv])
         cli.main()
     assert called == ['search', 'search', 'download', 'download']

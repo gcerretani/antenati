@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
+from antenati import library
 from antenati.config import DownloadConfig
 from antenati.downloader import Downloader, DownloadReport, ProgressBar
 from antenati.formatting import metadata_rows
@@ -195,6 +196,8 @@ class DownloadWorker:
             self.events.put(Failed(message=str(ex)))
             return
 
+        if report.completed or report.skipped:
+            library.try_remember(directory)
         if report.cancelled:
             self.events.put(Cancelled(report=report))
         else:

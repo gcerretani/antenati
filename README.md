@@ -104,7 +104,7 @@ By default the folder is created in the current directory; use `-o`/`--output` (
 
 | I want to... | Do this |
 |---|---|
-| Download only some pages | `-f 19 -l 40` — zero-based, `-l` excluded (pages 20 to 40) |
+| Download only some pages | `--pages 20-40` — counted from 1 |
 | Save time/disk with smaller images | `-s 2000` — longest side in pixels; `0` requests full resolution |
 | Resume an interrupted download | `--existing resume` |
 | See what would be downloaded before committing | `--dry-run` |
@@ -116,6 +116,7 @@ By default the folder is created in the current directory; use `-o`/`--output` (
 |---|---|
 | `-s`, `--size N` | Maximum image size in pixels; `0` requests full resolution. |
 | `-n`, `--workers N` | Maximum number of image workers. Deprecated `--nthreads` alias kept for v6 script compatibility. |
+| `--pages RANGE` | One range of pages counted from 1, such as `20-40`, `20` or `20-`. |
 | `-f`, `--first N` | Zero-based index of the first page to include. |
 | `-l`, `--last N` | Zero-based exclusive end index. |
 | `-d`, `--descriptive-names` | Include archive/image identifiers in filenames. |
@@ -142,7 +143,7 @@ Run `antenati -h` for the authoritative option list.
 
 ### Scripting
 
-Use `--format json` for a stable, versioned JSON result on stdout; logging and diagnostics stay on stderr:
+Use `--format json` for a stable, versioned JSON result on stdout; logging and diagnostics stay on stderr. Failures are reported on stdout too, as `{"error": {"code", "message", "hint"}}`:
 
 ```text
 antenati https://antenati.cultura.gov.it/ark:/12657/an_ua19944535/w9DWR8x --existing resume --format json
@@ -181,6 +182,8 @@ Every page flagged by the first look is read again by a model that is not told w
 - **To check by eye** — only the first look saw it.
 
 Models make mistakes: always check the image, and do not take a surname that was not found as proof that it is absent. Pages that could not be read are listed separately.
+
+Results are kept on your computer: `antenati list` shows your registers, `antenati results FOLDER` shows again what was found, `antenati mark FOLDER yes ID` writes down that a result is the right person, and `antenati check` tells which services are ready. AI assistants can use the [skill](https://github.com/gcerretani/antenati/blob/master/skills/antenati/SKILL.md) that explains these commands.
 
 Press Ctrl+C to stop. The same command later continues from there, because answers already received are kept on your computer and not paid for again. The exit code is `0` if every page was read, `1` if some were not, `130` if you stopped it. Scripts need `--yes`, and can use `--format json`. See [SECURITY.md](https://github.com/gcerretani/antenati/blob/master/SECURITY.md) for where images, keys and answers go.
 

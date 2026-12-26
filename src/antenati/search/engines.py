@@ -48,6 +48,14 @@ class FatalEngineError(EngineError):
     """Every further question would fail too: wrong key, no credit, unknown model, missing tool."""
 
 
+class QuotaReached(FatalEngineError):
+    """The subscription is almost used up, and the caller chose not to wait."""
+
+    def __init__(self, message: str, resume_at: float):
+        super().__init__(message)
+        self.resume_at = resume_at
+
+
 class Cancelled(EngineError):
     pass
 
@@ -249,15 +257,18 @@ class ChatService:
 class CommandLineTools:
     """Claude Code or Codex, signed in by the user: with a subscription there is no price per page."""
 
-    def __init__(self, *, timeout: int = 300):
+    def __init__(self, *, timeout: int = 300, wait: bool = True):
         self._timeout = timeout
+        self._wait = wait
 
     def ask(self, q: Question, cancel: threading.Event) -> Answer:
         error = ''
         for pause in (3, 20, 0):  # the tool may vanish for a few seconds while it updates itself
             try:
-                data = cli_tools.call(q.model, q.system, q.text, [_data_url(i) for i in q.images], q.schema, 'low', self._timeout, cancel)
+                data = cli_tools.call(q.model, q.system, q.text, [_data_url(i) for i in q.images], q.schema, 'low', self._timeout, cancel, self._wait)
                 return _answer(data)
+            except cli_tools.QuotaReached as e:
+                raise QuotaReached(str(e), e.resume_at) from e
             except cli_tools.CliError as e:
                 error = str(e)
             if cancel.wait(pause):

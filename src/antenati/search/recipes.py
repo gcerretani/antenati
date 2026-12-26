@@ -8,8 +8,10 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
+from antenati.errors import InputError
+
 from .cli_tools import billing_variable
-from .engines import SERVICES, ChatService, Engine, is_cli_model
+from .engines import SERVICES, ChatService, CommandLineTools, Engine, is_cli_model
 
 
 @dataclass(frozen=True)
@@ -70,6 +72,13 @@ class Reader:
     recipe: Recipe
 
     @property
+    def name(self) -> str:
+        """``claude``, or ``claude:opus`` for a model chosen by the user."""
+        if self.recipe == RECIPES.get(self.service):
+            return self.service
+        return f'{self.service}:{self.recipe.search.split("-cli/")[-1]}'
+
+    @property
     def uses_account(self) -> bool:
         """Claude Code or Codex, signed in by the user."""
         return self.service in ('claude', 'codex')
@@ -92,8 +101,10 @@ class Reader:
         """The variable that makes Claude Code or Codex charge an API account instead of the subscription."""
         return billing_variable(self.service, dict(os.environ)) if self.uses_account else None
 
-    def engine(self, api_key: str | None = None, cache: Path | None = None) -> Engine:
-        return Engine(None if self.uses_account else ChatService(SERVICES[self.service], api_key), cache=cache)
+    def engine(self, api_key: str | None = None, cache: Path | None = None, *, wait: bool = True) -> Engine:
+        """Without `wait`, the search stops instead of waiting for the quota of a subscription to be renewed."""
+        service = None if self.uses_account else ChatService(SERVICES[self.service], api_key)
+        return Engine(service, cache=cache, tools=CommandLineTools(wait=wait))
 
 
 def parse_reader(text: str) -> Reader:
@@ -101,13 +112,13 @@ def parse_reader(text: str) -> Reader:
     service, colon, model = text.strip().partition(':')
     service, model = service.strip().lower(), model.strip()
     if service not in SERVICE_NAMES:
-        raise ValueError(f'unknown service {service!r}: choose one of {", ".join(SERVICE_NAMES)}')
+        raise InputError('unknown_service', f'unknown service {service!r}: choose one of {", ".join(SERVICE_NAMES)}')
     if not model:
         if colon or service not in RECIPES:
-            raise ValueError(f'write the model too, as in {service}:MODEL; "antenati models {service}" lists them')
+            raise InputError('model_required', f'write the model too, as in {service}:MODEL; "antenati models {service}" lists them')
         return Reader(service, RECIPES[service])
     if model.startswith('-'):
-        raise ValueError(f'not a model name: {model!r}')
+        raise InputError('unknown_model', f'not a model name: {model!r}')
     name = f'{service}-cli/{model}' if service in ('claude', 'codex') else model
     known = RECIPES.get(service)
     # The recipe itself, when it uses just this model.

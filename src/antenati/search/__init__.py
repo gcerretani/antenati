@@ -12,13 +12,14 @@ Everything that decides the outcome is here, so the command line and the desktop
 
 from .engines import Answer, Engine, EngineError, FatalEngineError
 from .pages import Page, load_pages, select_pages
-from .pipeline import CANCELLED, CONFIRMED, SIMILAR, SPENDING_LIMIT, TO_CHECK, Finding, PageResult, Report, clean_surnames, search
+from .pipeline import CANCELLED, CONFIRMED, QUOTA, SIMILAR, SPENDING_LIMIT, TO_CHECK, Finding, PageResult, Report, clean_surnames, search
 from .recipes import DEFAULT_SERVICE, SERVICE_NAMES, Reader, Recipe, parse_reader
 
 __all__ = [
     'CANCELLED',
     'CONFIRMED',
     'DEFAULT_SERVICE',
+    'QUOTA',
     'SERVICE_NAMES',
     'SIMILAR',
     'SPENDING_LIMIT',

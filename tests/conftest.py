@@ -38,7 +38,8 @@ TINY_JPEG = b'\xff\xd8\xff\xd9'  # SOI + EOI (smallest "valid" JPEG)
 
 
 @pytest.fixture(autouse=True)
-def _english_interface(monkeypatch: pytest.MonkeyPatch):
+def _english_interface(monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.TempPathFactory):
+    monkeypatch.setenv('ANTENATI_DATA_DIR', str(tmp_path_factory.mktemp('data')))  # never the real one
     monkeypatch.setenv('ANTENATI_LANG', 'en')
     i18n.set_language('en')
     yield

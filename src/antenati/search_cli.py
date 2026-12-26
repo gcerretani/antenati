@@ -1,32 +1,111 @@
 # SPDX-FileCopyrightText: 2018 Giovanni Cerretani
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The ``antenati search`` and ``antenati models`` commands."""
+"""The commands that search registers and handle what was found: search, results, mark, list, check, models."""
 
 from __future__ import annotations
 
+import json
+import logging
 import os
 import signal
 import sys
 import threading
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
+from enum import Enum
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any, NoReturn
 
 import typer
 
-from antenati import cli_json, cli_ui, search_ui
+from antenati import cli_json, cli_ui, library, search_ui
 from antenati.cli import OutputFormat, _configure_logging, _is_interactive_terminal
+from antenati.errors import InputError
 from antenati.filesystem import user_data_dir
 from antenati.i18n import _
-from antenati.search import CANCELLED, DEFAULT_SERVICE, Reader, clean_surnames, load_pages, parse_reader, search, select_pages
+from antenati.search import (
+    CANCELLED,
+    DEFAULT_SERVICE,
+    SERVICE_NAMES,
+    PageResult,
+    Reader,
+    Report,
+    clean_surnames,
+    load_pages,
+    parse_reader,
+    search,
+    select_pages,
+)
 from antenati.search.catalogue import list_models
-from antenati.search.export import SUFFIXES, base_payload, report_payload, save
+from antenati.search.export import SUFFIXES, base_payload, finding_payload, report_payload, save
+from antenati.search.readiness import check
 
 DEFAULT_MAX_COST = 0.50  # USD
 DEFAULT_WORKERS = 4
 
 app = typer.Typer(add_completion=False, rich_markup_mode='rich', context_settings={'help_option_names': ['-h', '--help']})
+
+
+FormatOption = Annotated[OutputFormat, typer.Option('--format', help=_('Output format: text or machine-readable JSON'))]
+FolderArgument = Annotated[Path, typer.Argument(exists=True, file_okay=False, help=_('Folder with the page images'))]
+
+
+class Status(str, Enum):
+    CONFIRMED = 'confirmed'
+    SIMILAR = 'similar'
+    TO_CHECK = 'to_check'
+
+
+class Mark(str, Enum):
+    YES = 'yes'
+    NO = 'no'
+    LATER = 'later'
+    CLEAR = 'clear'
+
+
+class Author(str, Enum):
+    USER = 'user'
+    AGENT = 'agent'
+
+
+def _fail(exc: Exception, output_format: OutputFormat, code: int = 1) -> NoReturn:
+    if output_format is OutputFormat.JSON:
+        cli_json.emit_error(cli_json.error_code(exc), str(exc), getattr(exc, 'hint', None))
+    else:
+        cli_ui.render_error(str(exc))
+    raise typer.Exit(code=code) from None
+
+
+def _emit(operation: str, result: dict[str, Any], **more: Any) -> None:
+    cli_json.emit({'schema_version': cli_json.SCHEMA_VERSION, 'operation': operation, **more, 'result': result})
+
+
+class _JsonLines(logging.Formatter):
+    def format(self, record: logging.LogRecord) -> str:
+        return json.dumps({'event': 'log', 'level': record.levelname.lower(), 'message': record.getMessage()}, ensure_ascii=False)
+
+
+@contextmanager
+def _json_progress(total: int) -> Iterator[Callable[[PageResult, Report], None]]:
+    """One JSON object for each line of stderr, warnings included, so a program can follow a long search."""
+
+    def tell(**event: Any) -> None:
+        print(json.dumps(event, ensure_ascii=False), file=sys.stderr, flush=True)
+
+    def on_page(page: PageResult, report: Report) -> None:
+        found = [{k: f[k] for k in ('id', 'status')} for f in (finding_payload(page, x) for x in page.findings)]
+        tell(event='page', page=page.page.number, done=len(report.pages), total=total, cost_usd=round(report.cost, 6), findings=found, error=page.error)
+
+    handlers = [(h, h.formatter) for h in logging.getLogger().handlers]
+    for handler, _old in handlers:
+        handler.setFormatter(_JsonLines())
+    tell(event='start', total=total)
+    try:
+        yield on_page
+    finally:
+        for handler, old in handlers:
+            handler.setFormatter(old)
 
 
 @contextmanager
@@ -53,20 +132,34 @@ def _ctrl_c(cancel: threading.Event) -> Iterator[None]:
 def _api_key(reader: Reader, variable: str | None, *, may_ask: bool) -> str | None:
     if variable:
         if not (key := os.environ.get(variable, '').strip()):
-            raise ValueError(_('The environment variable {name} is missing or empty.', name=variable))
+            raise InputError('missing_key', _('The environment variable {name} is missing or empty.', name=variable))
         return key
     if not reader.key_variable:
         return None
     if key := os.environ.get(reader.key_variable, '').strip():
         return key
     if not may_ask:
-        raise ValueError(_('The API key is missing: put it in the environment variable {name}.', name=reader.key_variable))
+        raise InputError(
+            'missing_key',
+            _('The API key is missing: put it in the environment variable {name}.', name=reader.key_variable),
+            'antenati check shows the services that are ready',
+        )
     return typer.prompt(_('API key for {service} (neither shown nor saved)', service=reader.service), hide_input=True, err=True).strip()
+
+
+def _remember(folder: Path, reader: Reader, report: Report, payload: dict[str, Any]) -> None:
+    read = [p.page.path.name for p in report.pages if p.complete]
+    if not read and not payload['result']['findings']:
+        return
+    try:
+        library.save_search(folder, reader.name, report.surnames, payload['result']['findings'], read)
+    except OSError as exc:
+        logging.getLogger(__name__).warning('Cannot keep the results for "antenati results": %s', exc)
 
 
 @app.command('search', help=_('Search surnames in the pages of a downloaded register, using AI models that read handwriting'))
 def search_command(
-    folder: Annotated[Path, typer.Argument(exists=True, file_okay=False, help=_('Folder with the page images'))],
+    folder: FolderArgument,
     surnames: Annotated[list[str], typer.Argument(help=_('Surnames to search for; quote those with a space, such as "De Luca"'))],
     reader_name: Annotated[
         str,
@@ -79,7 +172,9 @@ def search_command(
     dry_run: Annotated[bool, typer.Option('--dry-run', help=_('Show pages, recipient and estimated cost without sending anything'))] = False,
     yes: Annotated[bool, typer.Option('-y', '--yes', help=_('Send the pages without asking for confirmation'))] = False,
     workers: Annotated[int, typer.Option('-n', '--workers', min=1, help=_('Maximum number of pages read at the same time'))] = DEFAULT_WORKERS,
-    output_format: Annotated[OutputFormat, typer.Option('--format', help=_('Output format: text or machine-readable JSON'))] = OutputFormat.TEXT,
+    wait: Annotated[bool, typer.Option('--wait/--no-wait', help=_('When a subscription is almost used up, wait for its renewal or stop'))] = True,
+    show_progress: Annotated[bool, typer.Option('--progress', help=_('With --format json, report each page on stderr as a line of JSON'))] = False,
+    output_format: FormatOption = OutputFormat.TEXT,
     verbose: Annotated[
         int, typer.Option('-v', '--verbose', count=True, help=_('Increase logging verbosity; repeat for DEBUG logging and full tracebacks'))
     ] = 0,
@@ -96,13 +191,16 @@ def search_command(
         wanted = clean_surnames(surnames)
         reader = parse_reader(reader_name)
     except ValueError as exc:
+        if json_mode:
+            _fail(exc, output_format, 2)
         raise typer.BadParameter(str(exc)) from None
 
     cancel = threading.Event()
+    payload: dict[str, Any] | None = None
     try:
         selected = load_pages(folder)
         if not selected:
-            raise ValueError(_('There are no images in {folder}.', folder=folder))
+            raise InputError('no_images', _('There are no images in {folder}.', folder=folder))
         if pages is not None:
             selected = select_pages(selected, pages)
 
@@ -110,25 +208,30 @@ def search_command(
             search_ui.render_plan(reader, wanted, len(selected), max_cost)
         if dry_run:
             if json_mode:
-                payload = base_payload(folder, wanted, reader, selected)
-                payload['operation'] = 'dry-run'
-                payload['plan'] = {
+                plan = base_payload(folder, wanted, reader, selected)
+                plan['operation'] = 'dry-run'
+                plan['plan'] = {
+                    'pages': [p.number for p in selected],
                     'recipient': reader.recipient,
                     'usd_search': None if reader.recipe.usd_per_page is None else round(reader.recipe.usd_per_page * len(selected), 6),
                     'usd_per_flagged_page': reader.recipe.usd_per_reading,
-                    'items': [{'page': p.number, 'file': p.path.name, 'label': p.label} for p in selected],
                 }
-                cli_json.emit(payload)
+                cli_json.emit(plan)
             return
 
         if not yes:
             if not may_ask:
-                raise ValueError(_('Add --yes to send the pages without being asked for confirmation.'))
+                raise InputError(
+                    'confirmation_required',
+                    _('Add --yes to send the pages without being asked for confirmation.'),
+                    '--dry-run shows recipient, pages and cost',
+                )
             if not typer.confirm(_('Continue?'), default=False):
                 raise typer.Exit(code=1)
-        engine = reader.engine(_api_key(reader, key_env, may_ask=may_ask), cache=user_data_dir() / 'search')
+        engine = reader.engine(_api_key(reader, key_env, may_ask=may_ask), cache=user_data_dir() / 'search', wait=wait)
 
-        with _ctrl_c(cancel), search_ui.progress(len(selected), enabled=not json_mode) as on_page:
+        progress = _json_progress(len(selected)) if json_mode and show_progress else search_ui.progress(len(selected), enabled=not json_mode)
+        with _ctrl_c(cancel), progress as on_page:
             report = search(selected, wanted, engine, reader.recipe, max_cost=max_cost, workers=workers, cancel=cancel, on_page=on_page)
 
         # The results on screen come first: a file that cannot be written must not hide them.
@@ -136,7 +239,8 @@ def search_command(
         if json_mode:
             cli_json.emit(payload)
         else:
-            search_ui.render_report(report)
+            search_ui.render_report(payload['result'], len(report.pages))
+        _remember(folder, reader, report, payload)
         if output is not None:
             save(output, payload)
             if not json_mode:
@@ -147,8 +251,10 @@ def search_command(
     except (OSError, ValueError) as exc:
         if verbose >= 2:
             raise
-        cli_ui.render_error(str(exc))
-        raise typer.Exit(code=1) from None
+        if payload is not None:  # the results were already shown
+            cli_ui.render_error(str(exc))
+            raise typer.Exit(code=1) from None
+        _fail(exc, output_format)
 
     if may_ask and not yes:
         search_ui.render_support(report)
@@ -158,18 +264,106 @@ def search_command(
         raise typer.Exit(code=1)
 
 
-@app.command('models', help=_('List the models a service offers for "antenati search"'))
-def models_command(
-    service: Annotated[str, typer.Argument(help='openrouter, claude, codex, ollama')],
+@app.command('results', help=_('Show again what was found in a register, over all its searches'))
+def results_command(
+    folder: FolderArgument,
+    surnames: Annotated[list[str] | None, typer.Argument(help=_('Only these surnames'))] = None,
+    status: Annotated[list[Status] | None, typer.Option('--status', help=_('Only these results; repeat for more than one'))] = None,
+    unmarked: Annotated[bool, typer.Option('--unmarked', help=_('Only the results that nobody has marked yet'))] = False,
+    output: Annotated[Path | None, typer.Option('-o', '--output', help=_('Save the results to this .json or .csv file'))] = None,
+    output_format: FormatOption = OutputFormat.TEXT,
 ) -> None:
     try:
-        with cli_ui.loading(_('Asking for the list of models…')):
-            models = list_models(service.strip().lower())
+        if output is not None and output.suffix.lower() not in SUFFIXES:
+            raise InputError('bad_output', _('The file name must end in .json or .csv.'))
+        result = library.results(folder, surnames or None)
+        kept = {s.value for s in status or Status}
+        result['findings'] = [f for f in result['findings'] if f['status'] in kept and not (unmarked and f['marks'])]
+        payload = {
+            'schema_version': cli_json.SCHEMA_VERSION,
+            'operation': 'results',
+            'source': {'directory': str(folder.resolve())},
+            'result': result,
+        }
+        if output_format is OutputFormat.JSON:
+            cli_json.emit(payload)
+        else:
+            search_ui.render_results(result)
+        if output is not None:
+            save(output, payload)
+            if output_format is OutputFormat.TEXT:
+                search_ui.render_saved(output)
+    except (OSError, ValueError) as exc:
+        _fail(exc, output_format)
+
+
+@app.command('mark', help=_('Write down whether results are the person you look for'))
+def mark_command(
+    folder: FolderArgument,
+    mark: Annotated[Mark, typer.Argument(help=_('yes: right person; no: wrong; later: to see again; clear: remove the mark'))],
+    ids: Annotated[list[str], typer.Argument(help=_('Results, by the ID shown by search and results'))],
+    author: Annotated[Author | None, typer.Option('--by', help=_('Who decides: each has its own mark. Default: user in a terminal, agent otherwise'))] = None,
+    note: Annotated[str | None, typer.Option('--note', help=_('Why, in a few words'))] = None,
+    output_format: FormatOption = OutputFormat.TEXT,
+) -> None:
+    author = author or (Author.USER if _is_interactive_terminal() else Author.AGENT)
+    try:
+        changed = library.mark(folder, ids, None if mark is Mark.CLEAR else mark.value, author.value, note)
+    except (OSError, ValueError) as exc:
+        _fail(exc, output_format)
+    if output_format is OutputFormat.JSON:
+        _emit('mark', {'marked': [{'id': f['id'], 'marks': f['marks']} for f in changed]})
+    else:
+        search_ui.render_findings(changed)
+
+
+@app.command('list', help=_('List the registers downloaded or searched on this computer'))
+def list_command(output_format: FormatOption = OutputFormat.TEXT) -> None:
+    registers = library.registers()
+    if output_format is OutputFormat.JSON:
+        _emit('list', {'registers': registers})
+    else:
+        search_ui.render_registers(registers)
+
+
+@app.command('check', help=_('Check whether the services that read the pages are ready, without sending anything'))
+def check_command(
+    services: Annotated[list[str] | None, typer.Argument(help=f'{", ".join(SERVICE_NAMES)}; {_("default: all")}')] = None,
+    output_format: FormatOption = OutputFormat.TEXT,
+) -> None:
+    names = [s.strip().lower() for s in services or SERVICE_NAMES]
+    json_mode = output_format is OutputFormat.JSON
+    try:
+        with cli_ui.loading(_('Checking…'), enabled=not json_mode), ThreadPoolExecutor(len(names)) as pool:
+            states = list(pool.map(check, names))
     except ValueError as exc:
-        cli_ui.render_error(str(exc))
-        raise typer.Exit(code=1) from None
-    search_ui.render_models(service.strip().lower(), models)
+        _fail(exc, output_format, 2)
+    if json_mode:
+        _emit('check', {'services': states})
+    else:
+        for state in states:
+            search_ui.render_check(state)
+    if not (all if services else any)(state['ready'] for state in states):
+        raise typer.Exit(code=1)
+
+
+@app.command('models', help=_('List the models a service offers for "antenati search"'))
+def models_command(
+    service: Annotated[str, typer.Argument(help=', '.join(SERVICE_NAMES))],
+    output_format: FormatOption = OutputFormat.TEXT,
+) -> None:
+    service = service.strip().lower()
+    json_mode = output_format is OutputFormat.JSON
+    try:
+        with cli_ui.loading(_('Asking for the list of models…'), enabled=not json_mode):
+            models = list_models(service)
+    except ValueError as exc:
+        _fail(exc, output_format)
+    if json_mode:
+        _emit('models', {'service': service, 'models': [{'with': f'{service}:{m.name}', 'name': m.description, 'default': m.default} for m in models]})
+    else:
+        search_ui.render_models(service, models)
 
 
 def main() -> None:
-    app(prog_name='antenati', args=sys.argv[1:])
+    cli_json.run_app(app, sys.argv[1:])

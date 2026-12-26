@@ -16,8 +16,10 @@ from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
+from antenati.errors import InputError
+
 from . import images, prompts
-from .engines import Answer, Cancelled, EngineError, FatalEngineError, Question, is_cli_model
+from .engines import Answer, Cancelled, EngineError, FatalEngineError, Question, QuotaReached, is_cli_model
 from .names import norm, phon, with_decoys
 from .pages import Page
 from .reading import match, near, parse_line
@@ -30,6 +32,7 @@ MAX_FAILURES = 8  # failed questions in a row before giving up: the service is d
 
 CANCELLED = 'cancelled'  # values of `Report.stopped`; any other text is the error that ended the search
 SPENDING_LIMIT = 'spending limit reached'
+QUOTA = 'subscription quota almost used up'
 
 CONFIRMED = 'confirmed'
 SIMILAR = 'similar'  # read again as a surname one letter away: a misreading, or another family
@@ -71,6 +74,7 @@ class Report:
     cost_known: bool = True  # False if some answer came without a price
     questions: int = 0  # really sent to a model, not answered by the cache
     stopped: str | None = None  # why the search ended early
+    resume_at: float | None = None  # after QUOTA: when the quota is renewed
 
     @property
     def unread(self) -> list[PageResult]:
@@ -120,6 +124,10 @@ class _Search:
         except Cancelled:
             self.stop(CANCELLED)
             raise _Stopped(CANCELLED) from None
+        except QuotaReached as e:
+            self.report.resume_at = e.resume_at
+            self.stop(QUOTA)
+            raise _Stopped(QUOTA) from None
         except FatalEngineError as e:
             self.stop(str(e))
             raise _Stopped(str(e)) from e
@@ -225,10 +233,10 @@ def clean_surnames(surnames: Iterable[str]) -> list[str]:
         if not s:
             continue
         if len(norm(s)) < 3 or not phon(s) or any(c in s for c in ',;{}"') or len(s) > 60:
-            raise ValueError(f'cannot search for {s!r}: write one surname of at least three letters, without the given name')
+            raise InputError('bad_surname', f'cannot search for {s!r}: write one surname of at least three letters, without the given name')
         out.setdefault(norm(s), s)
     if not out:
-        raise ValueError('no surname to search for')
+        raise InputError('bad_surname', 'no surname to search for')
     return list(out.values())
 
 

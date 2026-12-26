@@ -97,11 +97,28 @@ Ogni pagina viene guardata una prima volta cercando i tuoi cognomi. Quelle segna
 | **Da controllare a occhio** | l'ha visto solo la prima lettura | guarda la pagina, soprattutto se il cognome è raro |
 | **Pagine NON lette** | il servizio non ha risposto | rilancia lo stesso comando |
 
-I numeri di pagina partono da 1 e seguono l'ordine del registro. Accanto trovi sempre il nome del file da aprire.
+I numeri di pagina partono da 1 e seguono l'ordine del registro. L'ID, per esempio `pag-06:puccinelli`, contiene il nome del file da aprire.
 
 **Un cognome non trovato può esserci lo stesso.** I modelli saltano nomi e sbagliano letture, soprattutto con inchiostro sbiadito o grafie difficili. Se il registro è importante, riprova con un altro servizio o cerca anche il cognome dell'altro coniuge.
 
-## Opzioni
+## Ritrovare e annotare i risultati
+
+I risultati restano salvati sul tuo computer, anche dopo aver chiuso il terminale:
+
+```text
+antenati list
+antenati results viareggio-1807
+antenati results viareggio-1807 Puccinelli --unmarked -o da-vedere.csv
+antenati mark viareggio-1807 yes pag-06:puccinelli --note "nonno di Bernardo"
+```
+
+- `list` elenca i registri scaricati o cercati, con i cognomi e il numero di risultati.
+- `results` riunisce tutte le ricerche fatte nel registro, anche con servizi diversi. `--status` ne sceglie il tipo: `confirmed`, `similar` o `to_check`.
+- `mark` annota un risultato: `yes` è la persona giusta, `no` non lo è, `later` da rivedere, `clear` toglie il segno.
+
+Se sposti o rinomini la cartella di un registro, `antenati` lo considera nuovo.
+
+## Opzioni della ricerca
 
 | Opzione | Effetto | Predefinito |
 |---|---|---|
@@ -113,7 +130,9 @@ I numeri di pagina partono da 1 e seguono l'ordine del registro. Accanto trovi s
 | `--dry-run` | mostra pagine, destinatario e costo, senza inviare | |
 | `-y`, `--yes` | non chiede conferma | |
 | `-n`, `--workers N` | pagine lette insieme | 4 |
+| `--no-wait` | si ferma, invece di aspettare, se la quota dell'abbonamento è quasi finita | aspetta |
 | `--format json` | risultato per altri programmi | testo |
+| `--progress` | con `--format json`, segnala ogni pagina su stderr | |
 
 Nel CSV c'è una riga per ogni persona trovata, quindi un atto può occuparne più d'una. Le pagine non lette hanno una riga `not_read`.
 
@@ -123,13 +142,16 @@ Nel CSV c'è una riga per ogni persona trovata, quindi un atto può occuparne pi
 antenati search viareggio-1807 Puccinelli --with claude --yes --format json
 ```
 
-`--yes` salta la conferma, ma il tetto di spesa resta attivo. Il codice di uscita è `0` se tutte le pagine sono state lette, anche senza risultati; `1` se ne manca qualcuna o c'è un errore; `130` se hai interrotto.
+Tutti i comandi accettano `--format json`, anche per gli errori. Per Claude Code, Codex e altri assistenti c'è una [skill già pronta](https://github.com/gcerretani/antenati/blob/master/skills/antenati/SKILL.md): i loro giudizi, salvati con `mark --by agent`, restano distinti dai tuoi.
+
+`--yes` salta la conferma, ma il tetto di spesa resta attivo. Il codice di uscita è `0` se tutte le pagine sono state lette, anche senza risultati; `1` se ne manca qualcuna o c'è un errore; `2` se il comando è scritto male; `130` se hai interrotto.
 
 ## Privacy
 
 - Le immagini vengono inviate solo dopo la tua conferma, e solo al servizio indicato.
 - Prima di cercare in documenti recenti o privati, leggi le condizioni di quel servizio. Per OpenRouter vedi anche le [impostazioni sulla privacy](https://openrouter.ai/settings/privacy).
 - Le risposte contengono trascrizioni e restano sul tuo computer, nella cartella `antenati/search` sotto `%LOCALAPPDATA%` (Windows), `~/Library/Application Support` (macOS) o `~/.local/share` (Linux). Puoi cancellarla quando vuoi; ripetere le ricerche costerà di nuovo.
+- I risultati e le annotazioni sono in `antenati/registers`, accanto a quella cartella. Se la cancelli, li perdi.
 - Le immagini del Portale Antenati restano soggette alle sue [condizioni d'uso](https://antenati.cultura.gov.it/note-legali/).
 
 I dettagli sono in [SECURITY.md](https://github.com/gcerretani/antenati/blob/master/SECURITY.md).
@@ -138,6 +160,7 @@ I dettagli sono in [SECURITY.md](https://github.com/gcerretani/antenati/blob/mas
 
 | Messaggio o sintomo | Che cosa fare |
 |---|---|
+| Non sai se un servizio è pronto | `antenati check` dice che cosa manca, senza inviare pagine |
 | Manca la chiave API | imposta `OPENROUTER_API_KEY`, oppure lancia il comando in un terminale interattivo |
 | Limite di spesa raggiunto | rilancia con un `--max-cost` più alto: riparte da dove era |
 | Ricerca in pausa per la quota | aspetta il rinnovo, oppure premi Ctrl+C e riprendi più tardi |

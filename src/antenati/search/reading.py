@@ -75,10 +75,18 @@ def near(records: list[dict], query: str) -> list[dict]:
     return _select(records, lambda p: not _is(query, p) and near_surname(query, str(p.get('surname') or '')))
 
 
-def by_act(records: list[dict]) -> list[list[dict]]:
+def by_act(records: list[dict]) -> list[dict]:
     """Records of the same act together: `match` returns one for each person who bears the surname."""
-    acts: dict[tuple, list[dict]] = {}
+
+    def named(r: dict) -> str:
+        return f'{r.get("person")} ({r.get("role") or "?"})'
+
+    acts: dict[tuple, dict] = {}
     for r in records:
-        everyone = sorted([f'{r.get("person")} ({r.get("role") or "?"})', *(r.get('others') or [])])
-        acts.setdefault((r.get('number'), r.get('date'), r.get('event'), *everyone), []).append(r)
+        others = list(r.get('others') or [])
+        key = (r.get('number'), r.get('date'), r.get('event'), *sorted([named(r), *others]))
+        act = acts.setdefault(key, {'event': r.get('event'), 'date': r.get('date'), 'number': r.get('number'), 'people': [], 'others': others})
+        act['people'].append({'name': r.get('person'), 'role': r.get('role')})
+        if named(r) in act['others']:
+            act['others'].remove(named(r))
     return list(acts.values())

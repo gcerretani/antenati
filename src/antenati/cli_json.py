@@ -6,10 +6,14 @@ from __future__ import annotations
 
 import json
 import sys
+from collections.abc import Callable
 from typing import Any
+
+from requests import RequestException
 
 from antenati.config import DownloadConfig
 from antenati.downloader import Downloader, DownloadPlan, DownloadReport
+from antenati.errors import AntenatiError, InputError
 from antenati.formatting import plain_text
 from antenati.output import ExistingPolicy, planned_path
 
@@ -98,6 +102,36 @@ def report_payload(
     return payload
 
 
+def error_code(exc: BaseException) -> str:
+    """A stable name for the error, whatever the language of its message."""
+    if isinstance(exc, InputError):
+        return exc.code
+    if isinstance(exc, AntenatiError):
+        return ''.join(f'_{c.lower()}' if c.isupper() else c for c in type(exc).__name__.removesuffix('Error')).lstrip('_')
+    return 'network' if isinstance(exc, RequestException) else 'file' if isinstance(exc, OSError) else 'failed'
+
+
+def emit_error(code: str, message: str, hint: str | None = None) -> None:
+    emit({'schema_version': SCHEMA_VERSION, 'error': {'code': code, 'message': message, 'hint': hint}})
+
+
+def run_app(app: Callable[..., Any], args: list[str]) -> None:
+    """Run a command; with --format json even a wrong command line is reported as JSON."""
+    if not any(a == '--format=json' or args[i : i + 2] == ['--format', 'json'] for i, a in enumerate(args)):
+        app(prog_name='antenati', args=args)
+        return
+    try:
+        code = app(prog_name='antenati', args=args, standalone_mode=False)
+    except Exception as exc:
+        if not hasattr(exc, 'format_message'):
+            raise
+        emit_error('bad_arguments', exc.format_message(), 'antenati COMMAND --help')
+        code = 2
+    sys.exit(code if isinstance(code, int) else 0)
+
+
 def emit(payload: dict[str, Any]) -> None:
-    json.dump(payload, sys.stdout, ensure_ascii=False, indent=2)
+    """Indented for people; without useless spaces for programs, since agents pay for every character."""
+    pretty = sys.stdout.isatty()
+    json.dump(payload, sys.stdout, ensure_ascii=False, indent=2 if pretty else None, separators=None if pretty else (',', ':'))
     sys.stdout.write('\n')

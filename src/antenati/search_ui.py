@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -18,7 +19,7 @@ from rich.text import Text
 from antenati import __support__
 from antenati.cli_ui import console, symbol
 from antenati.i18n import _
-from antenati.search import CANCELLED, CONFIRMED, SIMILAR, SPENDING_LIMIT, TO_CHECK, Finding, PageResult, Reader, Report
+from antenati.search import CONFIRMED, SIMILAR, TO_CHECK, PageResult, Reader, Report
 from antenati.search.catalogue import Model
 from antenati.search.cli_tools import quota_limit
 from antenati.search.reading import by_act
@@ -35,29 +36,18 @@ def _usd(value: float) -> str:
     return f'{value:.2f} USD' if value == 0 or value >= 0.01 else f'{value:.4f} USD'
 
 
-def _person(record: dict[str, Any]) -> str:
-    role = record.get('role')
-    return _printable(f'{record.get("person")} ({role})' if role else record.get('person'))
+def _when(iso: str | None) -> str:
+    return datetime.fromisoformat(iso).strftime('%d/%m %H:%M') if iso else '?'
 
 
-def act_text(act: list[dict[str, Any]]) -> Text:
+def act_text(act: dict[str, Any]) -> Text:
     """Who bears the surname, then the act: ``Anna Rossi (sposa), Ugo Rossi (padre) · matrimonio, 6 maggio 1847``."""
-    first = act[0]
-    out = Text(', '.join(_person(r) for r in act), style='bold')
-    number = first.get('number') and _('no. {number}', number=first['number'])
-    if details := ', '.join(str(x) for x in (first.get('event'), first.get('date'), number) if x):
+    people = (f'{p["name"]} ({p["role"]})' if p.get('role') else str(p['name']) for p in act['people'])
+    out = Text(_printable(', '.join(people)), style='bold')
+    number = act.get('number') and _('no. {number}', number=act['number'])
+    if details := ', '.join(str(x) for x in (act.get('event'), act.get('date'), number) if x):
         out.append(f' {symbol("·", "-")} {_printable(details)}', style='not bold')
     return out
-
-
-def _others(act: list[dict[str, Any]]) -> str:
-    """The other people named, without those already shown as bearing the surname."""
-    shown = [f'{r.get("person")} ({r.get("role") or "?"})' for r in act]
-    others = list(act[0].get('others') or [])
-    for person in shown:
-        if person in others:
-            others.remove(person)
-    return _printable(', '.join(others))
 
 
 def _cost_text(reader: Reader, pages: int) -> str:
@@ -119,45 +109,59 @@ def progress(total: int, *, enabled: bool = True) -> Iterator[OnPage | None]:
         yield on_page
 
 
-def _details(result: PageResult, finding: Finding) -> Text:
+def _details(finding: dict[str, Any]) -> Text:
     out = Text()
-    if finding.records:
-        for act in by_act(finding.records):
-            out.append('\n' if out else '').append(act_text(act))
-            if others := _others(act):
-                out.append('\n  ' + _('with {people}', people=others), style='dim')
-        return out
-    if not finding.read:
-        out.append(_('seen as "{text}", not read again', text=_printable(finding.written_as)))
-    elif result.blank:
-        out.append(_('seen as "{text}", perhaps a cover', text=_printable(finding.written_as)))
-    else:
-        out.append(_('seen as "{text}", not found when reading again', text=_printable(finding.written_as)))
-    for act in by_act(finding.near):
-        out.append('\n  ' + _('close reading: {text}', text=act_text(act).plain), style='dim')
+    seen = _printable(finding['written_as'])
+    for act in finding['acts']:
+        out.append('\n' if out else '').append(act_text(act))
+        if act['others']:
+            out.append('\n  ' + _('with {people}', people=_printable(', '.join(act['others']))), style='dim')
+    if not finding['acts']:
+        if not finding['reread']:
+            out.append(_('seen as "{text}", not read again', text=seen))
+        elif finding['maybe_blank']:
+            out.append(_('seen as "{text}", perhaps a cover', text=seen))
+        else:
+            out.append(_('seen as "{text}", not found when reading again', text=seen))
+        for act in finding['near']:
+            out.append('\n  ' + _('close reading: {text}', text=act_text(act).plain), style='dim')
+    for author, mark in finding.get('marks', {}).items():
+        out.append('\n').append(mark_text(author, mark))
     return out
 
 
-def _render_findings(report: Report, status: str, title: str, style: str) -> None:
-    found = report.findings(status)
-    if not found:
-        return
-    console.print()
-    console.print(Text(f'{title} ({len(found)})', style=f'bold {style}'))
-    table = Table(box=box.SIMPLE_HEAD, show_edge=False, pad_edge=False)
-    table.add_column(_('Surname'), style='bold')
-    table.add_column(_('Page'), justify='right')
-    table.add_column(_('File'), overflow='fold')
-    table.add_column(_('What was read'), overflow='fold', ratio=1)
-    for result, finding in found:
-        table.add_row(Text(finding.surname), str(result.page.number), Text(result.page.path.name), _details(result, finding))
-    console.print(table)
+def mark_text(author: str, mark: dict[str, Any]) -> Text:
+    names = {'yes': _('it is the right person'), 'no': _('not the right person'), 'later': _('to see again')}
+    who = _('you') if author == 'user' else _('agent')
+    note = f': {_printable(mark["note"])}' if mark.get('note') else ''
+    return Text(f'{symbol("→", ">")} {names[mark["mark"]]} ({who}){note}', style={'yes': 'green', 'no': 'red', 'later': 'yellow'}[mark['mark']])
 
 
-def _numbers(results: list[PageResult]) -> str:
+def render_findings(findings: list[dict[str, Any]]) -> None:
+    titles = (
+        (CONFIRMED, _('Confirmed'), 'green'),
+        (SIMILAR, _('Similar readings, perhaps another surname'), 'yellow'),
+        (TO_CHECK, _('To check by eye'), 'yellow'),
+    )
+    for status, title, style in titles:
+        found = [f for f in findings if f['status'] == status]
+        if not found:
+            continue
+        console.print()
+        console.print(Text(f'{title} ({len(found)})', style=f'bold {style}'))
+        table = Table(box=box.SIMPLE_HEAD, show_edge=False, pad_edge=False)
+        table.add_column(_('Page'), justify='right')
+        table.add_column('ID', overflow='fold')
+        table.add_column(_('What was read'), overflow='fold', ratio=1)
+        for f in found:
+            table.add_row(str(f['page']), Text(_printable(f['id'])), _details(f))
+        console.print(table)
+
+
+def _numbers(pages: list[int]) -> str:
     """``3-5,9``: the notation accepted by --pages."""
     ranges: list[list[int]] = []
-    for number in sorted(r.page.number for r in results):
+    for number in sorted(pages):
         if ranges and ranges[-1][1] == number - 1:
             ranges[-1][1] = number
         else:
@@ -165,27 +169,79 @@ def _numbers(results: list[PageResult]) -> str:
     return ','.join(str(a) if a == b else f'{a}-{b}' for a, b in ranges)
 
 
-def render_report(report: Report) -> None:
-    _render_findings(report, CONFIRMED, _('Confirmed'), 'green')
-    _render_findings(report, SIMILAR, _('Similar readings, perhaps another surname'), 'yellow')
-    _render_findings(report, TO_CHECK, _('To check by eye'), 'yellow')
+def _render_never_seen(count: int | str, names: list[str]) -> None:
+    console.print(Text(_('Pages read: {count}. Never seen: {names}. They may have been missed.', count=count, names=', '.join(names))))
+
+
+def render_report(result: dict[str, Any], pages: int) -> None:
+    """`result` as made by `report_payload`."""
+    render_findings(result['findings'])
     console.print()
-    read = len(report.pages) - len(report.unread)
-    if read and (missing := report.not_found()):
-        names = ', '.join(missing)
-        console.print(Text(_('Pages read: {count}. Never seen: {names}. They may have been missed.', count=read, names=names)))
-    if report.stopped:
-        reasons = {CANCELLED: _('Cancelled by user.'), SPENDING_LIMIT: _('Spending limit reached: raise it with --max-cost.')}
-        console.print(Text(_('Search stopped: {reason}', reason=reasons.get(report.stopped, _printable(report.stopped))), style='bold yellow'))
-    if report.unread:
-        console.print(Text(_('Pages NOT read ({count}): {pages}', count=len(report.unread), pages=_numbers(report.unread)), style='bold red'))
-        error = next((p.error for p in report.unread if p.error and p.error != report.stopped), None)
+    unread = result['unread']
+    if pages > len(unread) and result['never_seen']:
+        _render_never_seen(pages - len(unread), result['never_seen'])
+    if stopped := result['stopped']:
+        reasons = {
+            'cancelled': _('Cancelled by user.'),
+            'spending_limit': _('Spending limit reached: raise it with --max-cost.'),
+            'quota': _('subscription almost used up; it is renewed at {time}', time=_when(stopped['resume_at'])),
+        }
+        console.print(Text(_('Search stopped: {reason}', reason=reasons.get(stopped['code'], _printable(stopped['message']))), style='bold yellow'))
+    if unread:
+        console.print(Text(_('Pages NOT read ({count}): {pages}', count=len(unread), pages=_numbers([p['page'] for p in unread])), style='bold red'))
+        error = next((p['error'] for p in unread if p['error'] and not (stopped and p['error'] == stopped['message'])), None)
         if error:
             console.print(Text('  ' + _printable(error), style='dim'))
-    if not report.complete:
+    if not result['complete']:
         console.print(Text(_('Run the same command again to complete the search: the answers already received are not paid for twice.')))
-    cost = _usd(report.cost) if report.cost_known else _('at least {cost}: the service does not report every price', cost=_usd(report.cost))
+    spent = _usd(result['cost_usd'])
+    cost = spent if result['cost_known'] else _('at least {cost}: the service does not report every price', cost=spent)
     console.print(Text(_('Spent: {cost}', cost=cost), style='dim'))
+
+
+def render_results(result: dict[str, Any]) -> None:
+    """`result` as made by `library.results`."""
+    render_findings(result['findings'])
+    console.print()
+    if result['never_seen']:
+        counts = sorted({result['pages_read'][name] for name in result['never_seen']})
+        _render_never_seen('-'.join(map(str, dict.fromkeys((counts[0], counts[-1])))), result['never_seen'])
+    if not result['findings']:
+        console.print(Text(_('No results to show.')))
+
+
+def render_registers(registers: list[dict[str, Any]]) -> None:
+    if not registers:
+        console.print(Text(_('No registers yet: download one with "antenati URL", or search a folder of images.')))
+        return
+    table = Table(box=box.SIMPLE_HEAD, show_edge=False, pad_edge=False)
+    table.add_column(_('Register'), overflow='fold', ratio=1)
+    table.add_column(_('Pages'), justify='right')
+    table.add_column(_('Surnames'), overflow='fold')
+    table.add_column(_('Results'), overflow='fold')
+    for r in registers:
+        title = Text(r['title'], style='bold')
+        title.append('\n' + r['folder'], style='not bold dim' if r['exists'] else 'not bold red')
+        if not r['exists']:
+            title.append(' ' + _('(folder not found)'), style='not bold red')
+        counts = _('{confirmed} confirmed, {similar} similar, {to_check} to check', **{k: r[k] for k in (CONFIRMED, SIMILAR, TO_CHECK)})
+        table.add_row(title, str(r['pages']), Text(', '.join(r['surnames'])), Text(counts if r['surnames'] else ''))
+    console.print(table)
+
+
+def render_check(state: dict[str, Any]) -> None:
+    ready = state['ready']
+    line = Text(f'{symbol("✓", "OK")} ' if ready else f'{symbol("✗", "X")} ', style='green' if ready else 'red')
+    line.append(f'{state["service"]}: ', style='bold').append(_('ready') if ready else _('not ready'))
+    console.print(line)
+    if state.get('hint'):
+        console.print(Text('  ' + _printable(state['hint'])))
+    if state.get('billed_to'):
+        console.print(Text('  ' + _('charged to your API account, because {name} is set', name=state['billed_to']), style='yellow'))
+    for w in state.get('quota') or []:
+        console.print(Text('  ' + _('quota used: {used}, renewed at {time}', used=f'{w["used"]:.0%}', time=_when(w['resets_at'])), style='dim'))
+    if state.get('credit_usd') is not None:
+        console.print(Text('  ' + _('credit left: {cost}', cost=_usd(state['credit_usd'])), style='dim'))
 
 
 def render_saved(path: Path) -> None:

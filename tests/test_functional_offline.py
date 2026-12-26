@@ -265,5 +265,5 @@ def test_cli_json_never_prompts_for_existing_policy(
     )
 
     assert code == 1
-    assert stdout == ''
+    assert json.loads(stdout)['error']['code'] == 'output_exists'
     assert 'Choose an explicit --existing policy' in ' '.join(stderr.split())

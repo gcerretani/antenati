@@ -9,9 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - `antenati search FOLDER SURNAME...` looks for surnames in the pages of a downloaded register, using AI models that read handwriting: through OpenRouter, the user's own Claude Code or Codex, or Ollama on the same computer (`--with SERVICE[:MODEL]`). Flagged pages are read again by a model that does not know the surnames, and results are divided into confirmed, similar readings and to check. Nothing is sent without confirmation or `--yes`
-- `antenati models SERVICE` lists the models a service offers
+- `antenati models SERVICE` lists the models a service offers, and `antenati check` tells which services are ready
+- `antenati list`, `antenati results FOLDER` and `antenati mark FOLDER yes|no|later ID...` show the registers on this computer, what was found in them, and the judgement of the user or of an AI agent, kept apart
+- `--pages 20-40` downloads a range of pages counted from 1
+- A skill for AI agents, in `skills/antenati`
 - Pillow is now a runtime dependency
 - The desktop app and the command line check GitHub for a newer release in the background and show an unobtrusive notice with a link to it; **File > Check for updates** in the desktop app runs the same check on demand. The command line skips the check outside an interactive terminal and with `--format json`. Nothing is downloaded or installed automatically, and `ANTENATI_NO_UPDATE_CHECK=1` disables the automatic check
+
+### Changed
+- With `--format json`, errors are also reported as JSON on stdout, and the output is indented only in a terminal
 
 ## [7.2] - 2026-12-23
 
