@@ -166,3 +166,10 @@ def test_check(monkeypatch: pytest.MonkeyPatch) -> None:
     assert ready.exit_code == 0 and json.loads(ready.stdout)['result']['services'][0]['credit_usd'] == 3.5 and 'secret' not in ready.output
     missing = run('check', 'claude')
     assert missing.exit_code == 1 and 'Install it' in missing.output
+
+
+def test_places_of_another_reader_are_kept(folder: Path) -> None:
+    box = [[0.1, 0.1, 0.2, 0.12]]
+    library.save_search(folder, 'claude', ['Rossi'], [finding('pag-2.jpg')], ['pag-2.jpg'])
+    library.save_search(folder, 'codex', ['Rossi'], [{**finding('pag-2.jpg'), 'places': box}], ['pag-2.jpg'])
+    assert library.results(folder)['findings'][0]['places'] == box

@@ -41,12 +41,12 @@ def _tool(tool: str) -> dict[str, Any]:
     try:
         cli_tools.find(tool)
     except cli_tools.CliError:
-        return {'ready': False, 'hint': f'Install it: {INSTALL[tool]}'}
+        return {'ready': False, 'problem': 'install', 'hint': f'Install it: {INSTALL[tool]}'}
     try:
         if not billed_to and not _signed_in(tool):
-            return {'ready': False, 'hint': f'Sign in: {SIGN_IN[tool][1]}'}
+            return {'ready': False, 'problem': 'sign_in', 'hint': f'Sign in: {SIGN_IN[tool][1]}'}
     except cli_tools.CliError as e:
-        return {'ready': False, 'hint': str(e)}
+        return {'ready': False, 'problem': 'tool_failed', 'hint': str(e)}
     if billed_to:
         return {'ready': True, 'billed_to': billed_to}
     if tool == 'codex':
@@ -59,23 +59,24 @@ def _tool(tool: str) -> dict[str, Any]:
     paused = cli_tools.quota_wait(tool) > 0
     state: dict[str, Any] = {'ready': not paused, 'quota': windows}
     if paused:
+        state['problem'] = 'quota'
         state['hint'] = 'The subscription quota is almost used up: a search would wait until it is renewed'
     return state
 
 
 def _openrouter(key: str | None) -> dict[str, Any]:
     if not key:
-        return {'ready': False, 'hint': f'Put an API key in {KEY_VARIABLES["openrouter"]}: https://openrouter.ai/settings/keys'}
+        return {'ready': False, 'problem': 'no_key', 'hint': f'Put an API key in {KEY_VARIABLES["openrouter"]}: https://openrouter.ai/settings/keys'}
     try:
         r = requests.get(f'{OPENROUTER}/key', headers={'Authorization': f'Bearer {key}'}, timeout=TIMEOUT, allow_redirects=False)
         if r.status_code in (401, 403):
-            return {'ready': False, 'hint': 'OpenRouter refuses this API key'}
+            return {'ready': False, 'problem': 'bad_key', 'hint': 'OpenRouter refuses this API key'}
         r.raise_for_status()
         left = r.json()['data'].get('limit_remaining')
     except (requests.RequestException, ValueError, KeyError, TypeError, AttributeError) as e:
-        return {'ready': False, 'hint': f'Cannot reach openrouter.ai ({type(e).__name__})'}
+        return {'ready': False, 'problem': 'unreachable', 'hint': f'Cannot reach openrouter.ai ({type(e).__name__})'}
     if left is not None and left <= 0:
-        return {'ready': False, 'credit_usd': left, 'hint': 'The spending limit of this API key is used up'}
+        return {'ready': False, 'credit_usd': left, 'problem': 'no_credit', 'hint': 'The spending limit of this API key is used up'}
     return {'ready': True, 'credit_usd': left}  # None: the key has no limit of its own
 
 
@@ -85,9 +86,9 @@ def _ollama() -> dict[str, Any]:
         r.raise_for_status()
         models = r.json()['data']
     except (requests.RequestException, ValueError, KeyError, TypeError):
-        return {'ready': False, 'hint': f'Install it and start it: {INSTALL["ollama"]}'}
+        return {'ready': False, 'problem': 'install', 'hint': f'Install it and start it: {INSTALL["ollama"]}'}
     if not models:
-        return {'ready': False, 'hint': 'Download a model that can read images: https://ollama.com/search?c=vision'}
+        return {'ready': False, 'problem': 'no_model', 'hint': 'Download a model that can read images: https://ollama.com/search?c=vision'}
     return {'ready': True}
 
 

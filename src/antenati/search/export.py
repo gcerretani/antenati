@@ -48,6 +48,7 @@ def finding_payload(result: PageResult, finding: Finding) -> dict[str, Any]:
         'maybe_blank': result.blank,
         'acts': by_act(finding.records),
         'near': by_act(finding.near),
+        'places': finding.places,
     }
 
 

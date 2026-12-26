@@ -157,7 +157,9 @@ def _findings(data: dict[str, Any], numbers: dict[str, int] | None = None) -> li
                 old = best.get(name)
                 readers = [*(old['read_by'] if old else []), reader]
                 if old is None or _RANK[finding['status']] > _RANK[old['status']]:
-                    best[name] = dict(finding)
+                    best[name] = {**finding, 'places': finding.get('places') or (old or {}).get('places', [])}
+                elif not old['places']:  # whoever saw it more surely may not have pointed at it
+                    old['places'] = finding.get('places') or []
                 best[name]['read_by'] = readers
     for name, finding in best.items():
         file = Path(finding['path']).name

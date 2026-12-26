@@ -67,3 +67,38 @@ RECORDS_SCHEMA = {
     'required': ['lines'],
     'additionalProperties': False,
 }
+
+# Pointing: only for pages with results, to highlight the names on the image. It never changes a result.
+PLACES_INSTRUCTIONS = """In questa immagine compaiono i cognomi: {names}
+Indica dove è scritto ciascuno: un riquadro stretto intorno alla sola parola del cognome, per ogni volta che compare, \
+dall'alto in basso. Se la parola è spezzata tra due righe, un riquadro per ogni pezzo.
+{units}: left e right in orizzontale da sinistra, top e bottom in verticale dall'alto.
+surname: il cognome dell'elenco, tale e quale. written_as: la grafia che leggi in quel punto. \
+Ometti i punti in cui non riesci a leggere il cognome."""
+PLACES_PER_MILLE = "Coordinate intere da 0 a 1000 rispetto all'intera immagine"
+PLACES_PIXELS = "L'immagine misura {width} x {height} pixel. Coordinate in pixel"
+
+_INTEGER = {'type': 'integer'}
+PLACES_SCHEMA = {
+    'type': 'object',
+    'properties': {
+        'places': {
+            'type': 'array',
+            'items': {
+                'type': 'object',
+                'properties': {
+                    'surname': {'type': 'string'},
+                    'written_as': {'type': 'string'},
+                    'left': _INTEGER,
+                    'top': _INTEGER,
+                    'right': _INTEGER,
+                    'bottom': _INTEGER,
+                },
+                'required': ['surname', 'written_as', 'left', 'top', 'right', 'bottom'],
+                'additionalProperties': False,
+            },
+        }
+    },
+    'required': ['places'],
+    'additionalProperties': False,
+}

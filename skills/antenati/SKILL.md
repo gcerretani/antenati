@@ -35,7 +35,7 @@ A search takes from 10 to 30 seconds a page, with 4 pages at a time: run long on
 - Exit code: `0` every page was read, even with no findings; `1` some were not, or an error; `2` wrong arguments; `130` stopped.
 - `result.stopped.code`: `quota` (subscription almost used up: run again after `resume_at`), `spending_limit`, `cancelled` or `error`.
 - `status` of a finding: `confirmed` (a second reader, not told the surname, read it), `similar` (one letter away: a variant written by the clerk, a misreading, or another family), `to_check` (seen only at first glance).
-- `reread`: the second reader read the page; with `to_check` it did not find the surname there. `near`: close surnames it read instead. `maybe_blank`: it saw no act, so perhaps a cover. `marks`: judgements already recorded.
+- `reread`: the second reader read the page; with `to_check` it did not find the surname there. `near`: close surnames it read instead. `places`: where the surname is written, as `[left, top, right, bottom]` fractions of the image; approximate, and possibly empty. Crop the image around them, with a wide margin, to check a result. `maybe_blank`: it saw no act, so perhaps a cover. `marks`: judgements already recorded.
 - `people` bear the surname; `others` are the rest of the act. `unread` pages were not searched at all.
 
 ## Judging a finding

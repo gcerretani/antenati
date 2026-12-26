@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
+from PIL import Image, ImageOps
 from requests import RequestException
 
 from antenati import library
@@ -45,7 +46,9 @@ POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self
 
 @lru_cache(maxsize=400)
 def _thumbnail(path: str, _modified: float, width: int) -> bytes:
-    return images.encode(images.load(Path(path)), width, quality=70)
+    with Image.open(path) as image:
+        image.draft('RGB', (2 * width, 2 * width))  # JPEG can be decoded small, which is much faster
+        return images.encode(ImageOps.exif_transpose(image).convert('RGB'), width, quality=70)
 
 
 @lru_cache(maxsize=6)

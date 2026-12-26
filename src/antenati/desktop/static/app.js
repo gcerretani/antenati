@@ -5,7 +5,7 @@ import { Viewer } from './viewer.js';
 const $ = (selector, root = document) => root.querySelector(selector);
 const view = $('#view');
 let messages = {}, state, jobs = { download: null, search: null };
-let current = null;         // the register on screen: { data, viewer, finding, page, guided, filter }
+let current = null;         // the register on screen: its data, the parts of the page, and what is chosen
 let place = '';
 let supportFor = null;      // the register whose latest search found something, until the user leaves its results
 
@@ -32,6 +32,7 @@ const ICONS = {
   registers: 'M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2zM4 20a2 2 0 0 0 2 1h13v-3M9 7h6', add: 'M12 5v14M5 12h14', reader: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
   about: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v5M12 8v.01', heart: 'M12 20s-7-4.6-9-9c-1.500-3.500.5-7 4-7 2.200 0 3.900 1.200 5 3 1.100-1.800 2.800-3 5-3 3.500 0 5.500 3.500 4 7-2 4.400-9 9-9 9z',
   confirmed: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 12.500l2.700 2.700L16 9.500', similar: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM7.500 13c1.500-2.200 3-2.200 4.500-1s3 1.200 4.500-1', to_check: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+  whole: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', target: 'M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM12 2v4M12 18v4M2 12h4M18 12h4', marker: 'M4 20h16M7 15l9-10 4 3.500-9 9.500H7z', out: 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5',
   next: 'M9 5l7 7-7 7', back: 'M15 5l-7 7 7 7', plus: 'M12 6v12M6 12h12', minus: 'M6 12h12', folder: 'M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z', search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5', save: 'M12 4v11M7 11l5 5 5-5M5 20h14',
 };
 function icon(name, extra = '') {
@@ -79,9 +80,25 @@ function menu() {
     el('div.end', {}, state.update && el('a', { href: '#about', title: t('New version {version}', { version: state.update.version }) }, icon('save'), el('span', {}, t('New version {version}', { version: state.update.version }))),
       item('#about', 'about', t('About')), el('a', { href: state.support, title: t('Support the project'), onclick: e => { e.preventDefault(); act('open_website', { url: state.support }); } }, icon('heart'), el('span', {}, t('Support the project')))));
 }
+// The bars are kept and updated in place, all from the same answer, so that they never disagree.
+const RUNNING = { download: ['Downloading', 'cancel_download'], search: ['Searching', 'cancel_search'] };
+const bars = {};
+function progress(job) {
+  const bar = el('progress', { max: 1, value: 0 }), text = el('span');
+  const update = j => { bar.max = j.total || 1; bar.value = j.done; text.textContent = t('{done} of {total} pages', j); };
+  update(job);
+  return { bar, text, update };
+}
 function work() {
-  const box = (title, job, stop) => el('div.work', {}, el('b', {}, title), el('progress', { max: job.total || 1, value: job.done }), el('span.soft', {}, t('{done} of {total} pages', job)), el('button.b', { onclick: () => act(stop) }, t('Stop')));
-  return [jobs.download?.state === 'running' && box(t('Downloading'), jobs.download, 'cancel_download'), jobs.search?.state === 'running' && box(t('Searching'), jobs.search, 'cancel_search')].filter(Boolean);
+  return Object.entries(RUNNING).map(([name, [title, stop]]) => {
+    const job = jobs[name];
+    if (job?.state !== 'running') { delete bars[name]; return null; }
+    if (!bars[name]) {
+      const p = progress(job), text = { Downloading: t('Downloading'), Searching: t('Searching') }[title];
+      bars[name] = { ...p, node: el('div.work', {}, el('b', {}, text), p.bar, p.text, el('button.b', { onclick: () => act(stop) }, t('Stop'))) };
+    }
+    return bars[name].node;
+  });
 }
 
 // My registers
@@ -145,40 +162,56 @@ function downloadForm(url, found) {
   return form;
 }
 function progressPanel(form) {
-  const bar = el('progress', { max: 1, value: 0 }), text = el('p', { role: 'status' }), panel = el('div.panel.stack', {}, el('h2', {}, t('Downloading')), bar, text);
+  const p = progress(jobs.download), panel = el('div.panel.stack', {}, el('h2', {}, t('Downloading')), p.bar, el('p', { role: 'status' }, p.text));
   form.replaceWith(panel);
-  const update = () => {
-    if (!panel.isConnected) return;
+  watch(() => {
+    if (!panel.isConnected) return false;
     const job = jobs.download;
-    bar.max = job.total || 1; bar.value = job.done; text.textContent = t('{done} of {total} pages', job);
-    if (job.state === 'running') return setTimeout(update, 400);
+    p.update(job);
+    if (job.state === 'running') return true;
     const open = job.register && el('a.b.main', { href: `#register/${job.register}` }, t('Open the register'));
-    if (job.state === 'done' && !job.failed) { fill(panel, el('div.note.good', {}, t('The register is on your computer.')), el('div', {}, open)); return; }
-    fill(panel, el('div.note.warn', {}, job.error ?? (job.failed ? t('{failed} pages could not be downloaded. Download the register again to complete it: the others are kept.', job) : t('Download stopped. Start it again to complete it: the pages already here are kept.'))), el('div', {}, open));
-  };
-  update();
+    if (job.state === 'done' && !job.failed) fill(panel, el('div.note.good', {}, t('The register is on your computer.')), el('div', {}, open));
+    else fill(panel, el('div.note.warn', {}, job.error ?? (job.failed ? t('{failed} pages could not be downloaded. Download the register again to complete it: the others are kept.', job) : t('Download stopped. Start it again to complete it: the pages already here are kept.'))), el('div', {}, open));
+    return false;
+  });
 }
 
-// One register: results on the left, the page on the right
+// One register: results on the left, the page on the right. The page never moves by itself: what changes around it has a fixed height.
 const person = f => f.acts.length ? f.acts.flatMap(a => a.people.map(p => p.name)).join(', ') : `“${f.written_as}”`;
 const details = f => {
   const act = f.acts[0];
   if (!act) return f.reread ? t('Seen once, not found when reading again') : t('Seen once, not read again');
   return [f.acts.length === 1 && act.people.length === 1 && act.people[0].role, act.event, act.date].filter(Boolean).join(', ');
 };
+const others = f => f.acts[0]?.others.length ? `${t('With')} ${f.acts[0].others.join(', ')}` : '';
+const tool = (name, label, onclick) => el('button.b.icon', { title: label, 'aria-label': label, onclick }, icon(name));
+const isRunning = id => jobs.search?.state === 'running' && jobs.search.register === id;
+
 async function registerPage(id) {
-  if (current?.data.id !== id) fill(view, el('div.page', {}, el('div.skeleton'), el('div.skeleton')));
+  fill(view, el('div.page', {}, el('div.skeleton'), el('div.skeleton')));
   const data = await call('register', { register: id });
-  const same = current?.data.id === id ? current : null;
-  current = { data, viewer: null, finding: same?.finding ?? null, page: same?.page ?? 1, guided: same?.guided ?? false, filter: same?.filter ?? 'all' };
-  const side = el('div.side'), about = el('div.about'), stage = el('div.stage');
-  fill(view, el('div.register', {}, side, el('div.viewer', {}, about, stage)));
-  current.viewer = new Viewer(stage, { t, el, icon, onpage: step => showPage(current.page + step) });
-  current.side = side; current.about = about;
-  const findings = shown();
-  current.finding = findings.find(f => f.id === current.finding?.id) ?? findings[0] ?? null;
-  if (current.finding) current.page = current.finding.page;
-  sidePanel(); showPage(current.page, current.finding);
+  const side = el('div.side'), about = el('div.about'), stage = el('div.stage'), strip = el('div.strip', { role: 'group', 'aria-label': t('Pages') }), place = el('span.place');
+  const previous = tool('back', t('Previous page'), () => turn(-1)), next = tool('next', t('Next page'), () => turn(1));
+  current = { data, side, about, strip, place, previous, next, finding: null, page: 1, guided: false, filter: 'all', names: true, moved: false, search: null };
+  const viewer = current.viewer = new Viewer(stage, { el, t, onplace: f => { if (f !== current.finding) choose(f); } });
+  current.look = el('button.b', { title: `${t('Go to the name')} (Z)`, onclick: () => viewer.lookNext() }, icon('target'), el('span', {}, t('Go to the name')));
+  current.toggle = el('button.b.icon', { title: t('Highlight the names'), 'aria-label': t('Highlight the names'), 'aria-pressed': 'true', onclick: () => { current.names = !current.names; showNames(); } }, icon('marker'));
+  fill(view, el('div.register', {}, side, el('div.viewer', {}, about, stage, el('div.controls', {}, previous, place, next, strip, current.look, current.toggle,
+    tool('minus', t('Zoom out'), () => viewer.zoom(1 / 1.4)), tool('whole', t('Whole page'), () => viewer.fit()), tool('plus', t('Zoom in'), () => viewer.zoom(1.4))))));
+  fill(strip, data.page_list.map(p => el('button', { title: t('Page {number}', p), 'data-page': String(p.number), onclick: () => { current.moved = true; showPage(p.number); } },
+    p.exists ? el('img', { src: `/image/${id}/${p.number}?width=120`, alt: '', loading: 'lazy' }) : el('span.none'), el('span', {}, String(p.number)))));
+  current.finding = shown()[0] ?? null;
+  sidePanel(); stripDots(); showPage(current.finding?.page ?? 1);
+}
+// New results, while a search goes on or when it ends: what the user is looking at stays there.
+async function refreshResults() {
+  const mine = current, data = await call('register', { register: mine.data.id });
+  if (mine !== current) return;
+  mine.data = data;
+  mine.finding = data.results.findings.find(f => f.id === mine.finding?.id) ?? null;
+  const first = shown()[0];
+  if (!mine.finding && !mine.moved && first) { mine.finding = first; showPage(first.page); }
+  sidePanel(); stripDots(); aboutPanel(); showNames();
 }
 function shown() {
   const all = current.data.results.findings;
@@ -188,25 +221,38 @@ function sidePanel() {
   const { data, side } = current;
   if (current.guided) return guidedPanel();
   const groups = [['confirmed', t('Confirmed'), t('Read twice, the second time without knowing the surname')], ['similar', t('Similar readings'), t('A variant, a misreading or another family')], ['to_check', t('To check by eye'), t('Seen only once: look at the page')]];
-  const findings = shown(), never = data.results.never_seen;
-  const line = f => el('li', {}, el('button', { class: f.marks.user?.mark === 'no' ? 'done-no' : '', 'aria-current': f.id === current.finding?.id ? 'true' : null, onclick: () => choose(f) },
-    icon(f.status, `${f.status}-i`), el('span', {}, el('b', {}, person(f)), el('small', {}, details(f)), f.marks.user && el('span.tag', { class: `tag ${f.marks.user.mark}` }, markName(f.marks.user.mark))), el('small', {}, t('page {page}', f))));
+  const findings = shown(), never = data.results.never_seen, any = data.results.findings.length > 0;
+  const line = f => {
+    const chosen = f.id === current.finding?.id;
+    return el('li', {}, el('button', { class: f.marks.user?.mark === 'no' ? 'done-no' : '', 'aria-current': chosen ? 'true' : null, onclick: () => choose(f) },
+      icon(f.status, `${f.status}-i`), el('span', {}, el('b', {}, person(f)), el('small', {}, details(f)), chosen && others(f) && el('small.others', {}, others(f)), chosen && agentNote(f, 'small'), f.marks.user && el('span', { class: `tag ${f.marks.user.mark}` }, markName(f.marks.user.mark))), el('small', {}, t('page {page}', f))));
+  };
   const scroll = side.scrollTop;
-  fill(side, 
+  fill(side,
     el('div', {}, el('h1', {}, data.title), el('p.soft', {}, t('{pages} pages', data))),
     !data.exists && el('div.note.bad', {}, t('Folder not found: {folder}', data)),
     searchPanel(),
-    data.results.findings.length > 0 && el('div.row', {}, el('button.b.grow', { onclick: () => { current.guided = true; current.filter = 'todo'; choose(shown()[0] ?? null); } }, t('Review one at a time')),
-      el('button.b.icon', { title: t('Save the results in a file'), 'aria-label': t('Save the results in a file'), onclick: async () => { const path = await act('export', { register: data.id }); if (path) toast(t('Saved in {path}', { path })); } }, icon('save')),
-      el('button.b.icon', { title: t('Open the folder'), 'aria-label': t('Open the folder'), onclick: () => act('open_folder', { register: data.id }) }, icon('folder'))),
-    data.results.findings.length > 0 && el('label.check', {}, el('input', { type: 'checkbox', checked: current.filter === 'todo', onchange: e => { current.filter = e.target.checked ? 'todo' : 'all'; sidePanel(); } }), t('Only those still to judge')),
+    any && el('div.row', {}, el('button.b.grow', { onclick: () => { current.guided = true; current.filter = 'todo'; choose(shown()[0] ?? null); } }, t('Review one at a time')),
+      tool('save', t('Save the results in a file'), async () => { const path = await act('export', { register: data.id }); if (path) toast(t('Saved in {path}', { path })); }),
+      tool('folder', t('Open the folder'), () => act('open_folder', { register: data.id }))),
+    any && el('label.check', {}, el('input', { type: 'checkbox', checked: current.filter === 'todo', onchange: e => { current.filter = e.target.checked ? 'todo' : 'all'; sidePanel(); } }), t('Only those still to judge')),
     el('div.results', {}, groups.map(([status, title, hint]) => { const list = findings.filter(f => f.status === status); return list.length ? el('section', {}, el('h2', {}, `${title} (${list.length})`, el('span.hint', {}, hint)), el('ul', {}, list.map(line))) : null; })),
-    never.length > 0 && el('p.note', {}, t('Never seen: {names}. They may have been missed.', { names: never.map(n => `${n} (${t('pages')} ${data.results.pages_read[n]})`).join(', ') })));
+    never.length > 0 && !isRunning(data.id) && el('p.note', {}, t('Never seen: {names}. They may have been missed.', { names: never.map(n => `${n} (${t('pages')} ${data.results.pages_read[n]})`).join(', ') })));
   side.scrollTop = scroll;
 }
 function choose(finding) {
-  current.finding = finding;
-  sidePanel(); showPage(finding?.page ?? current.page, finding);
+  current.finding = finding; current.moved = true;
+  sidePanel(); showPage(finding?.page ?? current.page);
+  current.side.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
+}
+function step(by) {  // the next result, in the order of the list
+  const list = ['confirmed', 'similar', 'to_check'].flatMap(s => shown().filter(f => f.status === s)), at = list.findIndex(f => f.id === current.finding?.id);
+  const f = list[Math.min(list.length - 1, Math.max(0, at + by))];
+  if (f && f !== current.finding) choose(f);
+}
+function turn(by) {
+  const page = current.page + by;
+  if (page >= 1 && page <= current.data.page_list.length) { current.moved = true; showPage(page); }
 }
 const markName = mark => ({ yes: t('Right person'), no: t('Not this one'), later: t('To see again') })[mark];
 async function setMark(value) {
@@ -214,50 +260,68 @@ async function setMark(value) {
   const changed = await act('mark', { register: current.data.id, id: f.id, value: again ? null : value });
   if (!changed) return;
   f.marks = changed.marks;
-  if (current.guided) { const list = shown(), index = list.findIndex(x => x.id === f.id); choose(index >= 0 ? f : list[0] ?? null); return; }
-  sidePanel(); aboutPanel();
+  if (current.guided) { const list = shown(); choose(list.includes(f) ? f : list[0] ?? null); return; }
+  sidePanel(); stripDots(); aboutPanel();
 }
-const markButtons = () => ['yes', 'no', 'later'].map(m => el(`button.b.${m}`, { 'aria-pressed': String(current.finding.marks.user?.mark === m), onclick: () => setMark(m) }, markName(m)));
-function agentNote(f) {
+const MARKS = ['yes', 'no', 'later'];
+const markButtons = () => MARKS.map((m, i) => el(`button.b.${m}`, { title: `${markName(m)} (${i + 1})`, 'aria-pressed': String(current.finding.marks.user?.mark === m), onclick: () => setMark(m) }, markName(m)));
+function agentNote(f, tag = 'p') {
   const m = f.marks.agent;
-  return m && el('p.soft', {}, `${t('An AI agent says')}: ${markName(m.mark)}${m.note ? `. ${m.note}` : ''}`);
+  return m && el(`${tag}.soft`, {}, `${t('An AI agent says')}: ${markName(m.mark)}${m.note ? `. ${m.note}` : ''}`);
 }
 function guidedPanel() {
   const { side, finding: f, data } = current, left = shown().length;
-  const back = el('button.b.plain', { onclick: () => { current.guided = false; current.filter = 'all'; if (!current.finding) current.finding = data.results.findings[0] ?? null; choose(current.finding); } }, icon('back'), t('Back to the list'));
-  if (!f) return fill(side, el('div', {}, back), el('div.note.good', {}, t('You have judged every result of this register.')));
-  const act = f.acts[0], others = act?.others.length ? act.others.join(', ') : '';
-  return fill(side, el('div', {}, back), el('div.ask', {}, el('p.soft', {}, t('{left} still to judge, page {page}', { left, page: f.page })),
-    el('h2', {}, act ? t('{person}: is this who you are looking for?', { person: person(f) }) : t('Do you read {surname} on this page?', f)),
-    el('p', {}, details(f)), others && el('p', {}, `${t('With')} ${others}`), agentNote(f),
-    el('p.note', { class: f.status === 'confirmed' ? 'note good' : 'note warn' }, { confirmed: t('Surname read twice.'), similar: t('Similar surname: compare it with the image.'), to_check: t('Seen only once: it may be a mistake.') }[f.status]),
+  const back = el('button.b.plain', { onclick: () => { current.guided = false; current.filter = 'all'; choose(current.finding ?? data.results.findings[0] ?? null); } }, icon('back'), t('Back to the list'));
+  if (!f) { fill(side, el('div', {}, back), el('div.note.good', {}, t('You have judged every result of this register.'))); return; }
+  fill(side, el('div', {}, back), el('div.ask', {}, el('p.soft', {}, t('{left} still to judge, page {page}', { left, page: f.page })),
+    el('h2', {}, f.acts.length ? t('{person}: is this who you are looking for?', { person: person(f) }) : t('Do you read {surname} on this page?', f)),
+    el('p', {}, details(f)), others(f) && el('p', {}, others(f)), agentNote(f),
+    el('p', { class: f.status === 'confirmed' ? 'note good' : 'note warn' }, { confirmed: t('Surname read twice.'), similar: t('Similar surname: compare it with the image.'), to_check: t('Seen only once: it may be a mistake.') }[f.status]),
     markButtons(), el('p.hint', {}, t('A record may continue on the next page.'))));
 }
-function showPage(number, finding = current.data.results.findings.find(f => f.page === number && f.id === current.finding?.id)) {
-  const { data, viewer } = current, page = data.page_list.find(p => p.number === number);
-  if (!page) { if (!data.page_list.length) viewer.empty(t('The images are not here.')); return; }
+function showPage(number) {
+  const { data, viewer } = current, list = data.page_list, page = list.find(p => p.number === number), url = `/image/${data.id}/`;
+  if (!page) { viewer.empty(t('The images are not here.')); return; }
   current.page = number;
-  if (finding !== undefined) current.finding = finding;
-  viewer.show(page.exists ? `/image/${data.id}/${number}?width=2400` : null, `${number} / ${data.page_list.length}`, t('Page {number} of the register', page), number > 1, number < data.page_list.length);
-  aboutPanel();
+  viewer.show(page.exists ? `${url}${number}?width=2400` : null, `${url}${number}?width=0`, t('Page {number} of the register', page));
+  for (const near of [number + 1, number - 1]) if (list[near - 1]?.exists) new Image().src = `${url}${near}?width=2400`;  // ready when the user turns the page
+  current.place.textContent = `${number} / ${list.length}`; current.previous.disabled = number === 1; current.next.disabled = number === list.length;
+  for (const b of current.strip.children) b.toggleAttribute('aria-current', Number(b.dataset.page) === number);
+  current.strip.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  aboutPanel(); showNames();
+}
+function showNames() {
+  const { data, page, finding, viewer, names } = current;
+  const here = data.results.findings.filter(f => f.page === page && f.places?.length);
+  viewer.names(names ? here.flatMap(f => f.places.map(box => ({ box, finding: f, current: f.id === finding?.id }))) : []);
+  current.toggle.setAttribute('aria-pressed', String(names)); current.toggle.disabled = !here.length;
+  current.look.disabled = !names || !here.some(f => f.id === finding?.id);
+}
+function stripDots() {
+  for (const b of current.strip.children) {
+    const here = current.data.results.findings.filter(f => f.page === Number(b.dataset.page));
+    b.className = here.length ? (here.every(f => f.marks.user) ? 'has judged' : here.some(f => f.status === 'confirmed') ? 'has confirmed' : 'has similar') : '';
+  }
 }
 function aboutPanel() {
-  const f = current.finding, { about, page, data } = current;
+  const { about, page, data, finding: f } = current;
   about.hidden = current.guided;
-  if (current.guided) return;
   if (!f || f.page !== page) {
     const here = data.results.findings.filter(x => x.page === page);
-    fill(about, el('div.row', {}, el('h2.grow', {}, t('Page {number}', { number: page })), here.map(x => el('button.b', { onclick: () => choose(x) }, person(x)))));
+    fill(about, el('div.who', {}, el('h2', {}, t('Page {number}', { number: page })), el('p.soft', {}, here.length ? t('{found} results', { found: here.length }) : t('No result on this page'))), el('div.marks', {}, here.slice(0, 3).map(x => el('button.b', { onclick: () => choose(x) }, el('span.cutoff', {}, person(x))))));
     return;
   }
-  const act = f.acts[0];
-  fill(about, el('div', {}, el('h2', {}, person(f)), el('p.soft', {}, details(f), act?.others.length ? `. ${t('With')} ${act.others.join(', ')}` : ''), agentNote(f)),
-    el('div.marks', {}, markButtons(), f.url?.startsWith('https://') && el('button.b.plain', { onclick: () => act_open(f.url) }, t('See it on the portal'))));
+  fill(about, el('div.who', {}, el('h2', { title: person(f) }, person(f)), el('p.soft', { title: others(f) }, [details(f), others(f)].filter(Boolean).join('. '))),
+    el('div.marks', {}, markButtons(), f.url?.startsWith('https://') && tool('out', t('See it on the portal'), () => act('open_website', { url: f.url }))));
 }
-const act_open = url => act('open_website', { url });
 
 // Search
 function searchPanel() {
+  const job = jobs.search, mine = job?.register === current.data.id ? `${job.started} ${job.state}` : 'none';
+  if (current.search?.key !== mine) current.search = { key: mine, node: newSearchPanel() };
+  return current.search.node;
+}
+function newSearchPanel() {
   const { data } = current, job = jobs.search;
   if (job?.state === 'running' && job.register === data.id) {
     const status = el('p', { role: 'status', id: 'searching' });
@@ -290,11 +354,11 @@ function searchPanel() {
     const max_cost = Number(limit.value) || 0;
     if (await act('search', { ...request(), max_cost }) === undefined) { send.disabled = false; return; }
     if (max_cost !== state.settings.max_cost) state.settings = await act('set_settings', { max_cost }) ?? state.settings;
-    await poll(); sidePanel();
+    await poll();
   } }, el('label', {}, t('Surnames'), ' ', el('small', {}, t('separated by commas')), names), el('label', {}, t('Read by'), reader),
     el('details', {}, el('summary', {}, t('Options')), el('div.fields', {}, el('label', {}, t('Pages'), pages), el('label', {}, t('Spending limit (USD)'), limit), el('label', {}, t('Model'), model))), plan, el('div', {}, send));
   const result = job && job.register === data.id && job.state !== 'running' ? outcome(job) : null;
-  return el('div.stack', {}, result, el('details.panel', { open: !data.results.findings.length }, el('summary', {}, t('Search for surnames')), form));
+  return el('div.stack', {}, result, el('details.panel', { open: !data.results.findings.length && !result }, el('summary', {}, t('Search for surnames')), form));
 }
 function planText(p) {
   const lines = [p.recipient ? t('{recipient} will receive the images of {pages} pages.', p) : t('The pages stay on this computer.')];
@@ -322,11 +386,16 @@ const SERVICE = {
   codex: () => ({ name: 'Codex', text: t('For those who have a ChatGPT subscription and the Codex program.'), url: 'https://developers.openai.com/codex/cli', to: 'OpenAI' }),
   ollama: () => ({ name: 'Ollama', text: t('Models on your computer: free and private, but they need a powerful computer and were not measured.'), url: 'https://ollama.com/download', to: null }),
 };
+const problem = r => ({
+  install: t('The program is not installed on this computer, or it is not running.'), sign_in: t('The program is installed but not signed in: open a terminal and run {command}.', { command: `“${{ claude: 'claude auth login', codex: 'codex login' }[r.service]}”` }),
+  no_key: t('OpenRouter needs an API key.'), bad_key: t('OpenRouter refuses this key.'), unreachable: t('The site does not answer. Check the connection and try again.'),
+  no_credit: t('The credit of this key is used up.'), no_model: t('Download a model that can read images.'), quota: t('The quota is almost used up: a search would wait for its renewal.'),
+})[r.problem] ?? r.hint ?? t('Not ready.');
 function readersPage() {
   const card = s => {
     const info = SERVICE[s](), chosen = state.settings.service === s, status = el('p.soft', { role: 'status' }), key = el('input', { type: 'password', autocomplete: 'off', placeholder: 'sk-or-…' });
     const tell = r => {
-      const lines = [r.ready ? t('Ready.') : r.hint ?? t('Not ready.')];
+      const lines = [r.ready ? t('Ready.') : problem(r)];
       for (const w of r.quota ?? []) lines.push(t('Quota used: {used}%, renewed on {time}.', { used: Math.round(w.used * 100), time: time(Date.parse(w.resets_at) / 1000) }));
       if (typeof r.credit_usd === 'number') lines.push(t('Credit left: {credit}.', { credit: usd(r.credit_usd) }));
       status.className = r.ready ? 'note good' : 'note warn'; status.textContent = lines.join(' ');
@@ -361,23 +430,30 @@ function maybeAskSupport(from, to) {
   box.showModal();
 }
 
-// Running operations
-let pollTimer, before = null;
+// Running operations. One clock for everything on screen.
+let clock, before = null, seen = '';
+const watchers = new Set();
+const watch = update => { if (update()) watchers.add(update); };  // an update returns false when it is no longer needed
 async function poll() {
-  clearTimeout(pollTimer);
-  try { jobs = await call('jobs'); } catch { pollTimer = setTimeout(poll, 3000); return; }
-  menu();
-  const s = jobs.search, panel = $('#search-job');
+  clearTimeout(clock);
+  try { jobs = await call('jobs'); } catch { clock = setTimeout(poll, 3000); return; }
+  const s = jobs.search, running = Object.keys(RUNNING).filter(name => jobs[name]?.state === 'running');
+  if (running.join() !== Object.keys(bars).join()) menu();
+  for (const name of running) bars[name].update(jobs[name]);
+  for (const update of watchers) if (!update()) watchers.delete(update);
+  const panel = $('#search-job');
   if (panel && s) {
     $('progress', panel).value = s.done;
     $('#searching').textContent = s.stopping ? t('Stopping: waiting for the pages already sent.') : s.waiting_until ? t('Quota almost used up: it resumes by itself on {time}.', { time: time(s.waiting_until) }) : [t('{done} of {total} pages', s), t('{found} results', s), s.cost_usd > 0 && usd(s.cost_usd)].filter(Boolean).join(', ');
   }
-  if (before === 'running' && s?.state !== 'running') {
-    if (s.result?.confirmed) supportFor = s.register;
-    if (location.hash === `#register/${s.register}`) registerPage(s.register); else toast(t('The search is finished.'));
+  const news = s ? `${s.started} ${s.found} ${s.state}` : '';
+  if (s && news !== seen) {
+    const ended = before === 'running' && s.state !== 'running';
+    seen = news; before = s.state;
+    if (ended && s.result?.confirmed) supportFor = s.register;
+    if (current?.data.id === s.register) await refreshResults(); else if (ended) toast(t('The search is finished.'));
   }
-  before = s?.state ?? null;
-  if (s?.state === 'running' || jobs.download?.state === 'running') pollTimer = setTimeout(poll, 700);
+  if (running.length) clock = setTimeout(poll, 400);
 }
 
 async function route() {
@@ -397,8 +473,16 @@ messages = text.messages; document.documentElement.lang = text.language;
 state = await call('state');
 addEventListener('hashchange', route);
 addEventListener('keydown', e => {
-  if (!current || e.target.closest('input, select, dialog') || e.ctrlKey || e.altKey || e.metaKey) return;
-  if (e.key === 'ArrowLeft') showPage(current.page - 1); else if (e.key === 'ArrowRight') showPage(current.page + 1);
+  if (!current || $('dialog[open]') || e.target.closest('input, select, summary') || e.ctrlKey || e.altKey || e.metaKey) return;
+  const mark = MARKS[Number(e.key) - 1];
+  if (mark && current.finding && (current.guided || current.finding.page === current.page)) setMark(mark);
+  else if (e.key === 'ArrowLeft') turn(-1);
+  else if (e.key === 'ArrowRight') turn(1);
+  else if (e.key === 'ArrowUp') step(-1);
+  else if (e.key === 'ArrowDown') step(1);
+  else if (e.key.toLowerCase() === 'z') current.look.click();
+  else return;
+  e.preventDefault();
 });
 await route(); await poll();
 setTimeout(async () => { state = await act('state') ?? state; menu(); }, 6000);  // the answer about new versions arrives later

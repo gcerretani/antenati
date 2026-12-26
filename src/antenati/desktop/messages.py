@@ -38,7 +38,6 @@ MESSAGES: tuple[tuple[str, str, str, str], ...] = (
     ('Download stopped. Start it again to complete it: the pages already here are kept.', 'Download interrotto. Avvialo di nuovo per completarlo: le pagine già scaricate restano.', 'Téléchargement interrompu. Relancez-le pour le terminer : les pages déjà présentes sont conservées.', 'Descarga interrumpida. Iníciala de nuevo para completarla: las páginas ya descargadas se conservan.'),
     ('Downloading', 'Download in corso', 'Téléchargement', 'Descargando'),
     ('Find it on the Portale Antenati, copy its address and paste it here. Then you can search for surnames in its pages.', 'Trovalo sul Portale Antenati, copia il suo indirizzo e incollalo qui. Poi potrai cercare i cognomi nelle sue pagine.', 'Trouvez-le sur le Portale Antenati, copiez son adresse et collez-la ici. Vous pourrez ensuite chercher des noms de famille dans ses pages.', 'Búscalo en el Portale Antenati, copia su dirección y pégala aquí. Después podrás buscar apellidos en sus páginas.'),
-    ('Fit', 'Adatta', 'Ajuster', 'Ajustar'),
     ('Folder not found: {folder}', 'Cartella non trovata: {folder}', 'Dossier introuvable : {folder}', 'Carpeta no encontrada: {folder}'),
     ('For those who have a ChatGPT subscription and the Codex program.', 'Per chi ha un abbonamento ChatGPT e il programma Codex.', 'Pour ceux qui ont un abonnement ChatGPT et le programme Codex.', 'Para quienes tienen una suscripción a ChatGPT y el programa Codex.'),
     ('For those who have a Claude subscription and the Claude Code program.', 'Per chi ha un abbonamento Claude e il programma Claude Code.', 'Pour ceux qui ont un abonnement Claude et le programme Claude Code.', 'Para quienes tienen una suscripción a Claude y el programa Claude Code.'),
@@ -160,6 +159,16 @@ MESSAGES: tuple[tuple[str, str, str, str], ...] = (
     ('{pages} pages', '{pages} pagine', '{pages} pages', '{pages} páginas'),
     ('{person}: is this who you are looking for?', '{person}: è la persona che cerchi?', '{person} : est-ce la personne que vous cherchez ?', '{person}: ¿es la persona que buscas?'),
     ('{recipient} will receive the images of {pages} pages.', '{recipient} riceverà le immagini di {pages} pagine.', '{recipient} recevra les images de {pages} pages.', '{recipient} recibirá las imágenes de {pages} páginas.'),
+    ('Download a model that can read images.', 'Scarica un modello che sappia leggere le immagini.', 'Téléchargez un modèle capable de lire les images.', 'Descarga un modelo que sepa leer imágenes.'),
+    ('Go to the name', 'Vai al nome', 'Aller au nom', 'Ir al nombre'),
+    ('Highlight the names', 'Evidenzia i nomi', 'Surligner les noms', 'Resaltar los nombres'),
+    ('No result on this page', 'Nessun risultato in questa pagina', 'Aucun résultat sur cette page', 'Ningún resultado en esta página'),
+    ('OpenRouter refuses this key.', 'OpenRouter rifiuta questa chiave.', 'OpenRouter refuse cette clé.', 'OpenRouter rechaza esta clave.'),
+    ('The credit of this key is used up.', 'Il credito di questa chiave è esaurito.', 'Le crédit de cette clé est épuisé.', 'El crédito de esta clave está agotado.'),
+    ('The program is installed but not signed in: open a terminal and run {command}.', 'Il programma è installato ma non collegato al tuo account: apri un terminale ed esegui {command}.', 'Le programme est installé mais non connecté à votre compte : ouvrez un terminal et exécutez {command}.', 'El programa está instalado pero no ha iniciado sesión: abre un terminal y ejecuta {command}.'),
+    ('The program is not installed on this computer, or it is not running.', 'Il programma non è installato su questo computer, oppure non è in funzione.', 'Le programme n’est pas installé sur cet ordinateur, ou il n’est pas lancé.', 'El programa no está instalado en este ordenador, o no está en marcha.'),
+    ('The quota is almost used up: a search would wait for its renewal.', 'La quota è quasi esaurita: una ricerca aspetterebbe il rinnovo.', 'Le quota est presque épuisé : une recherche attendrait son renouvellement.', 'La cuota está casi agotada: una búsqueda esperaría a su renovación.'),
+    ('Whole page', 'Pagina intera', 'Page entière', 'Página entera'),
 )
 # fmt: on
 

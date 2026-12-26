@@ -330,3 +330,41 @@ def test_missing_tool_stops_at_once(monkeypatch, no_wait):
     monkeypatch.setattr(engines.cli_tools, 'wait_for_quota', lambda *_: None)
     with pytest.raises(FatalEngineError, match='claude not found'):
         ns.Engine().ask(engines.replace(Q, model='claude-cli/sonnet'), no_wait)
+
+
+def test_places_help_the_eye_and_change_nothing(folder):
+    def place(surname, left, right, written='x'):
+        return {'surname': surname, 'written_as': written, 'left': left, 'top': 100, 'right': right, 'bottom': 120}
+
+    def script(model, page):
+        if model == 'place':
+            return (
+                EngineError('HTTP 503')
+                if page == 3
+                else {'places': [place('Rossi', 200, 300), place('Neri', 1, 9), place('Rossi', 10, 990), place('Rossi', 900, 1100), {'surname': 'Rossi'}]}
+            )
+        return ['Rossi'] if model == 's' else ['1 | | morte | defunto: Rossi, Pia']
+
+    m = Models(script)
+    pages = [p for p in ns.load_pages(folder) if p.number in (2, 3)]
+    report = ns.search(pages, ['Rossi'], m, ns.Recipe(search='s', read='r', locate='place'))
+    assert report.complete
+    assert [(p.findings[0].status, p.findings[0].places) for p in report.pages] == [('confirmed', [[0.2, 0.1, 0.3, 0.12]]), ('confirmed', [])]
+
+
+def test_claude_points_in_pixels(folder):
+    def script(model, page):
+        return (
+            {'found': [{'query': 'Rossi', 'status': 'present', 'written_as': 'Rofsi'}]}
+            if model == 's'
+            else {'places': [{'surname': '', 'written_as': 'Rofsi', 'left': 0, 'top': 0, 'right': 2, 'bottom': 2}]}
+            if 'claude' in model
+            else ['x']
+        )
+
+    m = Models(script)
+    report = ns.search(ns.load_pages(folder)[:1], ['Rossi'], m, ns.Recipe(search='s', read='r', locate='claude-cli/x'))
+    width, height = Image.open(ns.load_pages(folder)[0].path).size
+    text = next(t for model, _page, t in m.asked if 'claude' in model)
+    assert f'{width} x {height} pixel' in text and 'Rossi (scritto Rofsi)' in text
+    assert report.pages[0].findings[0].places == [[0.0, 0.0, round(2 / width, 4), round(2 / height, 4)]]

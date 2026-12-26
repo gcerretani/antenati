@@ -28,6 +28,10 @@ from .recipes import Recipe
 MAX_SURNAMES_PER_QUESTION = 30
 MAX_SIDE = 3072  # pixels; larger images cost more without being read better
 
+# To point at a word, Claude counts pixels, and only up to the size at which it sees the image; the others use thousandths.
+POINTING_SIDE, PIXEL_SIDE = 2000, 1568
+MAX_PLACE = 0.3  # wider than this is a line, not a word
+
 MAX_FAILURES = 8  # failed questions in a row before giving up: the service is down, or refuses everything
 
 CANCELLED = 'cancelled'  # values of `Report.stopped`; any other text is the error that ended the search
@@ -55,6 +59,7 @@ class Finding:
     near: list[dict[str, Any]] = field(default_factory=list)  # similar surnames read on the page
     confirmed_by: str | None = None
     read: bool = False  # at least one blind reading succeeded
+    places: list[list[float]] = field(default_factory=list)  # [left, top, right, bottom] from 0 to 1: approximate
 
 
 @dataclass
@@ -199,6 +204,35 @@ class _Search:
                     f.near += [n for n in near(records, f.surname) if n not in f.near]
         result.blank = any(f.read for f in result.findings) and not saw_records
 
+    def locate(self, model: str, result: PageResult) -> None:
+        """Where the names are written. Only a help for the eye: if it fails, the results stand."""
+        image = images.load(result.page.path)
+        pixels = 'claude' in model
+        side = PIXEL_SIDE if pixels else POINTING_SIDE
+        image.thumbnail((side, side))
+        width, height = image.size if pixels else (1000, 1000)
+        units = prompts.PLACES_PIXELS.format(width=width, height=height) if pixels else prompts.PLACES_PER_MILLE
+        names = [f.surname + (f' (scritto {f.written_as})' if f.written_as and norm(f.written_as) != norm(f.surname) else '') for f in result.findings]
+        text = prompts.PLACES_INSTRUCTIONS.format(names=', '.join(names), units=units)
+        try:
+            data = self.ask(model, text, images.encode(image, None), prompts.PLACES_SCHEMA, 'places', 4000)
+        except EngineError:
+            return
+        answers = data.get('places')
+        for p in answers if isinstance(answers, list) else []:
+            try:
+                left, right = sorted((p['left'] / width, p['right'] / width))
+                top, bottom = sorted((p['top'] / height, p['bottom'] / height))
+                said = {norm(str(p['surname'])), norm(str(p['written_as']))}
+            except (KeyError, TypeError):
+                continue
+            if left < 0 or top < 0 or right > 1 or bottom > 1 or not 0 < right - left <= MAX_PLACE or not 0 < bottom - top <= MAX_PLACE:
+                continue
+            for f in result.findings:
+                if said & {norm(f.surname), norm(f.written_as)}:
+                    f.places.append([round(x, 4) for x in (left, top, right, bottom)])
+                    break
+
     def page(self, page: Page) -> PageResult:
         result = PageResult(page)
         best: dict[str, Finding] = {}
@@ -218,6 +252,8 @@ class _Search:
             result.findings = [best[s] for s in self.report.surnames if s in best]
             if result.findings:
                 self.verify(result)
+                if self.recipe.locate and not result.blank:
+                    self.locate(self.recipe.locate, result)
         except _Stopped as e:
             result.error = str(e)
             result.findings = result.findings or [best[s] for s in self.report.surnames if s in best]

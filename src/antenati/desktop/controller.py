@@ -26,7 +26,7 @@ from antenati.output import ExistingPolicy
 from antenati.search import PageResult, Report, clean_surnames, load_pages, parse_reader, search, select_pages
 from antenati.search import cli_tools as tools
 from antenati.search.catalogue import list_models
-from antenati.search.export import report_payload, save
+from antenati.search.export import finding_payload, report_payload, save
 from antenati.search.readiness import check
 from antenati.search.recipes import SERVICE_NAMES, Reader
 from antenati.updates import UpdateChecker, automatic_check_enabled
@@ -255,7 +255,10 @@ class Controller:
             self._search = job
 
         def on_page(result: PageResult, report: Report) -> None:
-            job.update(done=len(report.pages), cost_usd=report.cost, found=job['found'] + len(result.findings))
+            findings = [finding_payload(result, f) for f in result.findings]
+            if result.complete:  # saved at once, so the first results can be looked at while the others arrive
+                library.save_search(folder, chosen.name, wanted, findings, [result.page.path.name])
+            job.update(done=len(report.pages), cost_usd=report.cost, found=job['found'] + len(findings))
 
         def run() -> None:
             try:
