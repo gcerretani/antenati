@@ -1,8 +1,10 @@
 name: CI
 
 on:
+  # Pull requests are covered by the event below: running on every branch push
+  # too would test each commit twice and queue for the scarce macOS runners.
   push:
-    branches: ['**']
+    branches: [master, develop]
   pull_request:
     branches: ['**']
   workflow_call:
