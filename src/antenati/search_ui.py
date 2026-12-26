@@ -20,6 +20,7 @@ from antenati.cli_ui import console, symbol
 from antenati.i18n import _
 from antenati.search import CANCELLED, CONFIRMED, SIMILAR, SPENDING_LIMIT, TO_CHECK, Finding, PageResult, Reader, Report
 from antenati.search.catalogue import Model
+from antenati.search.cli_tools import quota_limit
 
 OnPage = Callable[[PageResult, Report], None]
 
@@ -46,7 +47,7 @@ def _cost_text(reader: Reader, pages: int) -> str:
     if reader.uses_account:
         if variable := reader.billed_to:
             return _('charged to your API account, because {name} is set', name=variable)
-        return _('no price per page: it uses the quota of your subscription')
+        return _('no price per page: it uses the quota of your subscription, and pauses at {limit}', limit=f'{quota_limit():.0%}')
     recipe = reader.recipe
     if recipe.usd_per_page is None or recipe.usd_per_reading is None:
         return _('unknown for this model')

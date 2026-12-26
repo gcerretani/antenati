@@ -168,6 +168,8 @@ Before sending anything it shows how many pages will leave your computer, who re
 | `codex` | Codex installed and signed in | Quota of your subscription |
 | `ollama:MODEL` | [Ollama](https://ollama.com/) with a model that reads images | Free, on your computer |
 
+With a subscription, the search pauses when 85% of the quota of any time window is used, and goes on by itself when the window is renewed; `ANTENATI_QUOTA_MAX=0.5` lowers the threshold to 50%.
+
 To choose the model, write it after a colon, as in `--with codex:gpt-6.2-sol`; `antenati models codex` lists those available.
 
 Every page flagged by the first look is read again by a model that is not told which surnames you want. The results are divided into:

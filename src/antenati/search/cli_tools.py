@@ -21,11 +21,14 @@ import subprocess
 import tempfile
 import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
 PREFIXES = ('claude-cli/', 'codex-cli/')
+TALK_TIMEOUT = 60  # seconds
 NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 CLAUDE_ARGUMENTS = [
     '-p',
@@ -105,13 +108,60 @@ def _run(cmd: list[str], stdin: str, cwd: str, timeout: int) -> subprocess.Compl
         raise CliError(f'{cmd[0]}: no answer in {timeout} s') from e
 
 
-def _quota_file() -> Path:
-    return Path(tempfile.gettempdir()) / 'antenati-claude-quota.json'
+def talk(tool: str, arguments: list[str], messages: list[dict[str, Any]], wanted: Callable[[dict[str, Any]], bool]) -> dict[str, Any]:
+    """Send JSON lines to a command-line tool and return the first line that satisfies `wanted`."""
+    executable = find(tool)
+    with tempfile.TemporaryDirectory(prefix='antenati-cli-', ignore_cleanup_errors=True) as folder:
+        process = subprocess.Popen(
+            [executable, *arguments],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            encoding='utf-8',
+            errors='replace',
+            cwd=folder,
+            env=child_env(tool),
+            creationflags=NO_WINDOW,
+        )
+        timer = threading.Timer(TALK_TIMEOUT, process.kill)
+        timer.start()
+        try:
+            assert process.stdin is not None and process.stdout is not None
+            process.stdin.write(''.join(json.dumps(m) + '\n' for m in messages))
+            process.stdin.flush()
+            for line in process.stdout:
+                try:
+                    answer = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(answer, dict) and wanted(answer):
+                    return answer
+        except OSError as e:
+            raise CliError(f'{tool}: {e}') from e
+        finally:
+            timer.cancel()
+            process.kill()
+            process.communicate()
+    raise CliError(f'{tool} did not answer: update it and sign in')
+
+
+def _quota_file(tool: str) -> Path:
+    return Path(tempfile.gettempdir()) / f'antenati-{tool}-quota.json'
+
+
+def _store_quota(tool: str, windows: dict[str, Any]) -> None:
+    """The file is shared by all processes, so parallel runs stop together."""
+    try:
+        tmp = _quota_file(tool).with_suffix(f'.{os.getpid()}-{threading.get_ident()}')
+        tmp.write_text(json.dumps(windows), encoding='utf-8')
+        tmp.replace(_quota_file(tool))
+    except OSError as e:
+        logger.debug('Cannot save the quota of %s: %s', tool, e)
 
 
 def save_quota(stdout: str) -> None:
-    """Remember how full the subscription windows are, as Claude Code reports with every answer.
-    The file is shared by all processes, so parallel runs stop together."""
+    """Remember how full the subscription windows are, as Claude Code reports with every answer."""
     for line in stdout.splitlines():
         if '"rate_limit_info"' not in line:
             continue
@@ -120,32 +170,88 @@ def save_quota(stdout: str) -> None:
             windows = dict(info.get('unifiedWindows') or {})
             if info.get('isUsingOverage') or info.get('status') == 'rejected':
                 windows['overage'] = {'utilization': 1.0, 'resetsAt': info['resetsAt']}
-            tmp = _quota_file().with_suffix(f'.{os.getpid()}')
-            tmp.write_text(json.dumps(windows), encoding='utf-8')
-            tmp.replace(_quota_file())
-        except (json.JSONDecodeError, KeyError, TypeError, OSError):
+        except (json.JSONDecodeError, KeyError, TypeError):
             continue
+        _store_quota('claude', windows)
 
 
-def quota_wait(now: float | None = None) -> float:
-    """Seconds to wait so as not to exceed the included quota and fall onto paid credits.
-    The threshold is ANTENATI_CLAUDE_MAX (default 0.85)."""
-    now = time.time() if now is None else now
-    limit = float(os.environ.get('ANTENATI_CLAUDE_MAX') or 0.85)
+CODEX_HANDSHAKE: list[dict[str, Any]] = [
+    {'id': 1, 'method': 'initialize', 'params': {'clientInfo': {'name': 'antenati', 'version': '0'}}},
+    {'method': 'initialized'},
+]
+CODEX_REFRESH = 120  # seconds after which the quota is asked again, while pages go on
+CODEX_STALE = 900  # seconds after which it is too old to start from
+_codex_lock = threading.Lock()
+_told: dict[str, str] = {}  # the pause already announced for each tool
+_told_lock = threading.Lock()
+
+
+def read_codex_quota() -> None:
+    """Codex does not report its quota with the answers: it must be asked, which takes several seconds but uses no quota."""
+    windows = {}
     try:
-        windows = json.loads(_quota_file().read_text(encoding='utf-8'))
-        full = [float(w['resetsAt']) for w in windows.values() if float(w.get('utilization') or 0) >= limit]
+        answer = talk('codex', ['app-server'], [*CODEX_HANDSHAKE, {'id': 2, 'method': 'account/rateLimits/read'}], lambda d: d.get('id') == 2)
+        limits = answer['result']['rateLimits']
+        for name in ('primary', 'secondary'):
+            if (w := limits.get(name)) and w.get('resetsAt'):
+                windows[name] = {'utilization': w['usedPercent'] / 100, 'resetsAt': w['resetsAt']}
+    except (CliError, KeyError, TypeError, AttributeError) as e:
+        logger.warning('Codex does not say how much quota is left, so the search will not pause before using it up (%s)', e)
+    _store_quota('codex', windows)  # even if empty, so as not to ask at every page
+
+
+def _refresh_codex_quota() -> None:
+    def age() -> float:
+        try:
+            return time.time() - _quota_file('codex').stat().st_mtime
+        except OSError:
+            return float('inf')
+
+    if age() > CODEX_STALE:
+        with _codex_lock:  # the first pages wait for the answer
+            if age() > CODEX_STALE:
+                read_codex_quota()
+    elif age() > CODEX_REFRESH and _codex_lock.acquire(blocking=False):
+
+        def refresh() -> None:
+            try:
+                read_codex_quota()
+            finally:
+                _codex_lock.release()
+
+        threading.Thread(target=refresh, daemon=True, name='antenati-codex-quota').start()
+
+
+def quota_limit() -> float:
+    """How full a subscription window may get before the search pauses: ANTENATI_QUOTA_MAX, from 0 to 1."""
+    try:
+        return float(os.environ.get('ANTENATI_QUOTA_MAX') or 0.85)
+    except ValueError:
+        return 0.85
+
+
+def quota_wait(tool: str, now: float | None = None) -> float:
+    """Seconds to wait so as not to exceed the included quota and fall onto paid credits."""
+    now = time.time() if now is None else now
+    try:
+        windows = json.loads(_quota_file(tool).read_text(encoding='utf-8'))
+        full = [float(w['resetsAt']) for w in windows.values() if float(w.get('utilization') or 0) >= quota_limit()]
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return 0.0
     return max([0.0, *(t + 60 - now for t in full)])
 
 
-def wait_for_quota(cancel: threading.Event | None = None) -> None:
-    told = False
-    while (s := quota_wait()) > 0:
-        if not told:
-            logger.warning('Claude subscription almost used up: waiting until %s', time.strftime('%d/%m %H:%M', time.localtime(time.time() + s)))
-            told = True
+def wait_for_quota(tool: str, cancel: threading.Event | None = None) -> None:
+    if billing_variable(tool, dict(os.environ)):
+        return  # charged to an API account: there is no quota
+    if tool == 'codex':
+        _refresh_codex_quota()
+    while (s := quota_wait(tool)) > 0:
+        until = time.strftime('%d/%m %H:%M', time.localtime(round((time.time() + s) / 60) * 60))
+        with _told_lock:  # pages wait together: one of them says it for all
+            if _told.get(tool) != until:
+                _told[tool] = until
+                logger.warning('%s subscription almost used up: waiting until %s. Press Ctrl+C to stop', tool.capitalize(), until)
         if (cancel or threading.Event()).wait(min(s, 60)):
             raise CliError('cancelled')
 
@@ -229,8 +335,7 @@ def call(
             if reasoning:
                 cmd += ['--effort', 'low' if reasoning == 'minimal' else reasoning]
             msg = {'type': 'user', 'message': {'role': 'user', 'content': content}}
-            if not billing_variable('claude', dict(os.environ)):
-                wait_for_quota(cancel)
+            wait_for_quota('claude', cancel)
             r = _run(cmd, json.dumps(msg) + '\n', d, timeout)
             save_quota(r.stdout)
             try:
@@ -238,6 +343,7 @@ def call(
             except CliError as e:
                 raise CliError(f'{e} {r.stderr[-200:]}'.strip()) from e
         else:
+            wait_for_quota('codex', cancel)
             cmd = ['codex', 'exec', '--ephemeral', '--ignore-user-config', '--skip-git-repo-check', '-s', 'read-only', '--json']
             if name != 'default':
                 cmd += ['-m', name]

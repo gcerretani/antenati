@@ -3,13 +3,17 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
+import threading
+import time
+from pathlib import Path
 
 import pytest
 import responses
 
 from antenati.search import cli_tools, parse_reader
-from antenati.search.catalogue import _talk, list_models
+from antenati.search.catalogue import list_models
 from antenati.search.recipes import RECIPES
 
 
@@ -49,14 +53,57 @@ def test_parse_codex() -> None:
         cli_tools.parse_codex(json.dumps({'type': 'turn.failed', 'error': 'limit'}))
 
 
-def test_quota_threshold(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
-    monkeypatch.setattr(cli_tools, '_quota_file', lambda: tmp_path / 'quota.json')
-    assert cli_tools.quota_wait(1000) == 0
+@pytest.fixture
+def quota(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
+    monkeypatch.setattr(cli_tools, '_quota_file', lambda tool: tmp_path / f'{tool}.json')
+    for variable in ('ANTENATI_QUOTA_MAX', 'CODEX_API_KEY'):
+        monkeypatch.delenv(variable, raising=False)
+    return tmp_path / 'codex.json'
+
+
+def test_claude_quota(quota: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    assert cli_tools.quota_wait('claude', 1000) == 0
     window = {'fiveHour': {'utilization': 0.9, 'resetsAt': 1500}}
     cli_tools.save_quota(json.dumps({'rate_limit_info': {'unifiedWindows': window}}))
-    assert cli_tools.quota_wait(1000) == 560
-    monkeypatch.setenv('ANTENATI_CLAUDE_MAX', '0.95')
-    assert cli_tools.quota_wait(1000) == 0
+    assert cli_tools.quota_wait('claude', 1000) == 560 and cli_tools.quota_wait('codex', 1000) == 0
+    monkeypatch.setenv('ANTENATI_QUOTA_MAX', '0.95')
+    assert cli_tools.quota_wait('claude', 1000) == 0
+
+
+def test_codex_quota(quota: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    used, asked = [84, 12], []
+
+    def talk(*_args: object) -> dict:
+        asked.append(1)
+        windows = [{'usedPercent': u, 'resetsAt': time.time() + 1000} for u in used]
+        return {'result': {'rateLimits': {'primary': windows[0], 'secondary': windows[1]}}}
+
+    monkeypatch.setattr(cli_tools, 'talk', talk)
+    cli_tools.wait_for_quota('codex')
+    cli_tools.wait_for_quota('codex')
+    assert len(asked) == 1  # not at every page
+
+    # A little later it is asked again in the background, and the page does not wait for it.
+    used[1] = 85
+    os.utime(quota, (time.time() - 200,) * 2)
+    cli_tools.wait_for_quota('codex')
+    for thread in threading.enumerate():
+        if thread.name == 'antenati-codex-quota':
+            thread.join(5)
+    assert len(asked) == 2 and 1000 < cli_tools.quota_wait('codex') < 1100
+    cancel = threading.Event()
+    cancel.set()
+    with pytest.raises(cli_tools.CliError, match='cancelled'):
+        cli_tools.wait_for_quota('codex', cancel)
+    monkeypatch.setenv('CODEX_API_KEY', 'k')
+    cli_tools.wait_for_quota('codex')  # charged elsewhere: no pause
+
+
+def test_unknown_codex_quota_does_not_block(quota: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture) -> None:
+    monkeypatch.setattr(cli_tools, 'talk', lambda *_args: {'error': {'message': 'not signed in with ChatGPT'}})
+    cli_tools.wait_for_quota('codex')
+    cli_tools.wait_for_quota('codex')
+    assert len(caplog.records) == 1 and 'quota' in caplog.text
 
 
 def test_reader_notation() -> None:
@@ -88,9 +135,9 @@ def test_openrouter_models() -> None:
 def test_talk_reads_the_wanted_answer_and_stops_the_tool(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(cli_tools, 'find', lambda _tool: sys.executable)
     code = 'import sys,time; print("noise"); print(\'{"id": 1}\'); print(sys.stdin.readline(), flush=True); time.sleep(60)'
-    assert _talk('codex', ['-c', code], [{'id': 2, 'x': 'è'}], lambda d: d.get('id') == 2) == {'id': 2, 'x': 'è'}
+    assert cli_tools.talk('codex', ['-c', code], [{'id': 2, 'x': 'è'}], lambda d: d.get('id') == 2) == {'id': 2, 'x': 'è'}
     with pytest.raises(cli_tools.CliError):
-        _talk('codex', ['-c', 'pass'], [], lambda _d: True)
+        cli_tools.talk('codex', ['-c', 'pass'], [], lambda _d: True)
 
 
 def test_missing_tool_is_explained(monkeypatch: pytest.MonkeyPatch) -> None:
