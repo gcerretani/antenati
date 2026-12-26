@@ -22,6 +22,7 @@ from antenati.i18n import _
 from antenati.search import CONFIRMED, SIMILAR, TO_CHECK, PageResult, Reader, Report
 from antenati.search.catalogue import Model
 from antenati.search.cli_tools import quota_limit
+from antenati.search.pages import page_ranges
 from antenati.search.reading import by_act
 
 OnPage = Callable[[PageResult, Report], None]
@@ -158,17 +159,6 @@ def render_findings(findings: list[dict[str, Any]]) -> None:
         console.print(table)
 
 
-def _numbers(pages: list[int]) -> str:
-    """``3-5,9``: the notation accepted by --pages."""
-    ranges: list[list[int]] = []
-    for number in sorted(pages):
-        if ranges and ranges[-1][1] == number - 1:
-            ranges[-1][1] = number
-        else:
-            ranges.append([number, number])
-    return ','.join(str(a) if a == b else f'{a}-{b}' for a, b in ranges)
-
-
 def _render_never_seen(count: int | str, names: list[str]) -> None:
     console.print(Text(_('Pages read: {count}. Never seen: {names}. They may have been missed.', count=count, names=', '.join(names))))
 
@@ -188,7 +178,7 @@ def render_report(result: dict[str, Any], pages: int) -> None:
         }
         console.print(Text(_('Search stopped: {reason}', reason=reasons.get(stopped['code'], _printable(stopped['message']))), style='bold yellow'))
     if unread:
-        console.print(Text(_('Pages NOT read ({count}): {pages}', count=len(unread), pages=_numbers([p['page'] for p in unread])), style='bold red'))
+        console.print(Text(_('Pages NOT read ({count}): {pages}', count=len(unread), pages=page_ranges([p['page'] for p in unread])), style='bold red'))
         error = next((p['error'] for p in unread if p['error'] and not (stopped and p['error'] == stopped['message'])), None)
         if error:
             console.print(Text('  ' + _printable(error), style='dim'))
@@ -203,9 +193,11 @@ def render_results(result: dict[str, Any]) -> None:
     """`result` as made by `library.results`."""
     render_findings(result['findings'])
     console.print()
-    if result['never_seen']:
-        counts = sorted({result['pages_read'][name] for name in result['never_seen']})
-        _render_never_seen('-'.join(map(str, dict.fromkeys((counts[0], counts[-1])))), result['never_seen'])
+    by_pages: dict[str, list[str]] = {}
+    for name in result['never_seen']:
+        by_pages.setdefault(result['pages_read'][name], []).append(name)
+    for pages, names in by_pages.items():
+        _render_never_seen(pages, names)
     if not result['findings']:
         console.print(Text(_('No results to show.')))
 

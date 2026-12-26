@@ -12,7 +12,7 @@ import sys
 import threading
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from enum import Enum
 from pathlib import Path
 from typing import Annotated, Any, NoReturn
@@ -39,6 +39,7 @@ from antenati.search import (
 )
 from antenati.search.catalogue import list_models
 from antenati.search.export import SUFFIXES, base_payload, finding_payload, report_payload, save
+from antenati.search.pages import page_ranges
 from antenati.search.readiness import check
 
 DEFAULT_MAX_COST = 0.50  # USD
@@ -208,10 +209,13 @@ def search_command(
             search_ui.render_plan(reader, wanted, len(selected), max_cost)
         if dry_run:
             if json_mode:
+                known = library.already_read(folder, reader.name, wanted)
                 plan = base_payload(folder, wanted, reader, selected)
                 plan['operation'] = 'dry-run'
                 plan['plan'] = {
-                    'pages': [p.number for p in selected],
+                    'pages': page_ranges(p.number for p in selected),
+                    'already_read': page_ranges(p.number for p in selected if p.path.name in known),
+                    'subscription': reader.uses_account and not reader.billed_to,
                     'recipient': reader.recipient,
                     'usd_search': None if reader.recipe.usd_per_page is None else round(reader.recipe.usd_per_page * len(selected), 6),
                     'usd_per_flagged_page': reader.recipe.usd_per_reading,
@@ -236,6 +240,10 @@ def search_command(
 
         # The results on screen come first: a file that cannot be written must not hide them.
         payload = report_payload(folder, reader, report)
+        with suppress(OSError):
+            marks = library.marks(folder)
+            for f in payload['result']['findings']:
+                f['marks'] = marks.get(f['id'], {})
         if json_mode:
             cli_json.emit(payload)
         else:
@@ -312,7 +320,7 @@ def mark_command(
     except (OSError, ValueError) as exc:
         _fail(exc, output_format)
     if output_format is OutputFormat.JSON:
-        _emit('mark', {'marked': [{'id': f['id'], 'marks': f['marks']} for f in changed]})
+        _emit('mark', {'marked': [{'id': f['id'], 'marks': f['marks'], 'previous': f['previous']} for f in changed]})
     else:
         search_ui.render_findings(changed)
 

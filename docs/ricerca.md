@@ -93,11 +93,13 @@ Ogni pagina viene guardata una prima volta cercando i tuoi cognomi. Quelle segna
 | Esito | Significato | Che cosa fare |
 |---|---|---|
 | **Confermati** | la rilettura ha trovato il cognome, anche in una grafia equivalente (`Rofsi` per `Rossi`) | apri la pagina e verifica l'atto |
-| **Letture simili** | ha trovato un cognome diverso per una lettera | può essere un errore di lettura o un'altra famiglia |
+| **Letture simili** | ha trovato un cognome diverso per una lettera | può essere una variante dell'epoca, un errore di lettura o un'altra famiglia |
 | **Da controllare a occhio** | l'ha visto solo la prima lettura | guarda la pagina, soprattutto se il cognome è raro |
 | **Pagine NON lette** | il servizio non ha risposto | rilancia lo stesso comando |
 
 I numeri di pagina partono da 1 e seguono l'ordine del registro. L'ID, per esempio `pag-06:puccinelli`, contiene il nome del file da aprire.
+
+**Un atto può continuare nella pagina seguente.** Se mancano la data o alcuni nomi, guarda anche le pagine vicine: due risultati possono essere lo stesso atto.
 
 **Un cognome non trovato può esserci lo stesso.** I modelli saltano nomi e sbagliano letture, soprattutto con inchiostro sbiadito o grafie difficili. Se il registro è importante, riprova con un altro servizio o cerca anche il cognome dell'altro coniuge.
 

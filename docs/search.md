@@ -93,11 +93,13 @@ Each page is first looked at for your surnames. Flagged pages are then transcrib
 | Result | Meaning | What to do |
 |---|---|---|
 | **Confirmed** | the second reading found the surname, or an equivalent spelling (`Rofsi` for `Rossi`) | open the page and check the record |
-| **Similar readings** | it found a surname one letter away | it may be a misreading or another family |
+| **Similar readings** | it found a surname one letter away | it may be a variant of the time, a misreading or another family |
 | **To check by eye** | only the first look saw it | look at the page, especially if the surname is rare |
 | **Pages NOT read** | the service did not answer | run the same command again |
 
 Page numbers start from 1 and follow the order of the register. The ID, such as `pag-06:puccinelli`, contains the name of the file to open.
+
+**A record may continue on the next page.** If the date or some names are missing, look at the pages around it too: two results may be the same record.
 
 **A surname that was not found may still be there.** Models skip names and misread them, especially with faded ink or difficult handwriting. If the register matters, try another service, or search for the spouse's surname too.
 

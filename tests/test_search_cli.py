@@ -116,7 +116,7 @@ def test_dry_run_sends_nothing(folder: Path, service: Service, monkeypatch: pyte
     text = run(folder, 'Ferretti', '--dry-run', '--pages', '2,4')
     assert text.exit_code == 0 and 'openrouter.ai' in text.output and 'to read again' in text.output
     payload = json.loads(run(folder, 'Ferretti', '--dry-run', '--pages', '2,4', '--format', 'json').stdout)
-    assert payload['plan']['pages'] == [2, 4] and payload['plan']['recipient'] == 'openrouter.ai'
+    assert payload['plan']['pages'] == '2,4' and payload['plan']['recipient'] == 'openrouter.ai'
     assert not service.asked
 
 

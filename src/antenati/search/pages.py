@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -54,3 +55,14 @@ def select_pages(pages: list[Page], ranges: str) -> list[Page]:
             raise InputError('bad_pages', f'no such pages: {part.strip()}; the folder has pages 1 to {len(pages)}')
         wanted.update(range(first, last + 1))
     return [p for p in pages if p.number in wanted]
+
+
+def page_ranges(numbers: Iterable[int]) -> str:
+    """``3-5,9``: the opposite of `select_pages`."""
+    ranges: list[list[int]] = []
+    for number in sorted(set(numbers)):
+        if ranges and ranges[-1][1] == number - 1:
+            ranges[-1][1] = number
+        else:
+            ranges.append([number, number])
+    return ','.join(str(a) if a == b else f'{a}-{b}' for a, b in ranges)

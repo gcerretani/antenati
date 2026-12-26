@@ -116,7 +116,7 @@ def save_search(folder: Path, reader: str, surnames: list[str], findings: list[d
     """Keep the outcome of a search. `read` lists the files that were read: there, a surname without findings was not seen.
 
     Each reader has its own outcome: what Claude missed does not cancel what OpenRouter found."""
-    found = {(Path(f['path']).name, slugify(f['surname'])): f for f in findings}
+    found = {(Path(f['path']).name, slugify(f['surname'])): {k: v for k, v in f.items() if k != 'marks'} for f in findings}
     with _edit(folder) as data:
         data['searched'] = _now()
         pages = data['readings'].setdefault(reader, {})
@@ -173,7 +173,10 @@ def results(folder: Path, surnames: list[str] | None = None) -> dict[str, Any]:
             raise InputError('never_searched', f'never searched in this register: {", ".join(missing)}', 'antenati search FOLDER SURNAME')
         data['surnames'] = {k: v for k, v in data['surnames'].items() if k in wanted}
         data['readings'] = {r: {f: {k: v for k, v in o.items() if k in wanted} for f, o in p.items()} for r, p in data['readings'].items()}
-    findings = _findings(data, _numbers(folder))
+    from antenati.search.pages import page_ranges
+
+    numbers = _numbers(folder)
+    findings = _findings(data, numbers)
     read: dict[str, set[str]] = {key: set() for key in data['surnames']}
     for pages in data['readings'].values():
         for file, outcome in pages.items():
@@ -182,14 +185,28 @@ def results(folder: Path, surnames: list[str] | None = None) -> dict[str, Any]:
     seen = {slugify(f['surname']) for f in findings}
     return {
         'searched': data.get('searched'),
-        'pages_read': {data['surnames'][key]: len(files) for key, files in read.items()},
+        'pages_read': {data['surnames'][key]: page_ranges(numbers[f] for f in files if f in numbers) for key, files in read.items()},
         'never_seen': [data['surnames'][key] for key, files in read.items() if files and key not in seen],
         'findings': findings,
     }
 
 
+def marks(folder: Path) -> dict[str, Any]:
+    """Every mark in a register, by result ID."""
+    return (_read(_file(folder)) or {'marks': {}})['marks']
+
+
+def already_read(folder: Path, reader: str, surnames: list[str]) -> set[str]:
+    """Files that `reader` has already searched for all of `surnames`: their answers are normally still saved."""
+    pages = (_read(_file(folder)) or {'readings': {}})['readings'].get(reader, {})
+    return {file for file, outcome in pages.items() if all(slugify(s) in outcome for s in surnames)}
+
+
 def mark(folder: Path, ids: list[str], value: str | None, author: str, note: str | None = None) -> list[dict[str, Any]]:
-    """Write down a decision, or remove it if `value` is None. The user and the agent never overwrite each other."""
+    """Write down a decision, or remove it if `value` is None. The user and the agent never overwrite each other.
+
+    Each result comes back with the mark it replaces, if any, as `previous`."""
+    previous: dict[str, Any] = {}
     _load(folder)
     with _edit(folder) as data:
         known = {f['id'] for f in _findings(data)}
@@ -197,11 +214,12 @@ def mark(folder: Path, ids: list[str], value: str | None, author: str, note: str
             raise InputError('unknown_id', f'no such result: {", ".join(missing)}', 'antenati results FOLDER lists them')
         for i in ids:
             marks = data['marks'].setdefault(i, {})
+            previous[i] = marks.get(author)
             if value is None:
                 marks.pop(author, None)
             else:
                 marks[author] = {'mark': value, 'at': _now(), **({'note': note} if note else {})}
-        return [f for f in _findings(data, _numbers(folder)) if f['id'] in ids]
+        return [{**f, 'previous': previous[f['id']]} for f in _findings(data, _numbers(folder)) if f['id'] in ids]
 
 
 def registers() -> list[dict[str, Any]]:

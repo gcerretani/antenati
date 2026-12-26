@@ -49,7 +49,7 @@ def test_searches_add_up(folder: Path) -> None:
     library.save_search(folder, 'openrouter', ['Rossi'], [finding('pag-1.jpg')], ['pag-1.jpg', 'pag-3.jpg'])
     result = library.results(folder)
     assert [(f['id'], f['status'], f['read_by']) for f in result['findings']] == [('pag-1:rossi', 'confirmed', ['claude', 'openrouter'])]
-    assert result['pages_read'] == {'Rossi': 3, 'Neri': 2} and result['never_seen'] == ['Neri']
+    assert result['pages_read'] == {'Rossi': '1-3', 'Neri': '1-2'} and result['never_seen'] == ['Neri']
     library.save_search(folder, 'openrouter', ['Rossi'], [], ['pag-1.jpg'])  # the same reader changed its mind
     assert library.results(folder)['findings'][0]['status'] == 'to_check'
     assert library.results(folder, ['neri'])['findings'] == []
@@ -62,6 +62,9 @@ def test_marks_survive_searches_and_do_not_mix(folder: Path) -> None:
     answer = run('mark', folder, 'no', 'pag-1:rossi', '--note', 'another town', '--format', 'json')
     assert json.loads(answer.stdout)['result']['marked'][0]['marks']['agent']['note'] == 'another town'
     run('mark', folder, 'yes', 'pag-1:rossi', '--by', 'user')
+    again = json.loads(run('mark', folder, 'no', 'pag-1:rossi', '--note', 'another town', '--format', 'json').stdout)
+    assert again['result']['marked'][0]['previous']['mark'] == 'no'
+    assert library.already_read(folder, 'claude', ['Rossi']) == {'pag-1.jpg', 'pag-2.jpg'} and not library.already_read(folder, 'claude', ['Neri'])
     library.save_search(folder, 'claude', ['Rossi'], [finding('pag-1.jpg'), finding('pag-2.jpg')], ['pag-1.jpg', 'pag-2.jpg'])
     marks = library.results(folder)['findings'][0]['marks']
     assert (marks['agent']['mark'], marks['user']['mark']) == ('no', 'yes')
