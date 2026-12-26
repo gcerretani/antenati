@@ -91,11 +91,12 @@ def _ollama() -> dict[str, Any]:
     return {'ready': True}
 
 
-def check(service: str) -> dict[str, Any]:
+def check(service: str, key: str | None = None) -> dict[str, Any]:
+    """`key` replaces the one in the environment."""
     if service not in SERVICE_NAMES:
         raise InputError('unknown_service', f'unknown service {service!r}: choose one of {", ".join(SERVICE_NAMES)}')
     if service == 'openrouter':
-        state = _openrouter(os.environ.get(KEY_VARIABLES['openrouter'], '').strip())
+        state = _openrouter(key or os.environ.get(KEY_VARIABLES['openrouter'], '').strip())
     else:
         state = _ollama() if service == 'ollama' else _tool(service)
     return {'service': service, **state}

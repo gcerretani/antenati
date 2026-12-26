@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import threading
 import time
 from collections.abc import Iterator
@@ -23,7 +24,7 @@ from typing import Any
 from slugify import slugify
 
 from antenati.errors import InputError
-from antenati.filesystem import atomic_replace, user_data_dir
+from antenati.filesystem import atomic_replace, read_shared_text, user_data_dir
 
 logger = logging.getLogger(__name__)
 
@@ -39,9 +40,19 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec='seconds')
 
 
+def register_id(folder: Path) -> str:
+    return sha256(os.path.normcase(folder.resolve()).encode()).hexdigest()[:20]
+
+
 def _file(folder: Path) -> Path:
-    name = sha256(os.path.normcase(folder.resolve()).encode()).hexdigest()[:20]
-    return user_data_dir() / 'registers' / f'{name}.json'
+    return user_data_dir() / 'registers' / f'{register_id(folder)}.json'
+
+
+def folder_of(register: str) -> Path:
+    """The folder of a register in the list, by its ID."""
+    if re.fullmatch('[0-9a-f]{20}', register) and (data := _read(user_data_dir() / 'registers' / f'{register}.json')):
+        return Path(data['folder'])
+    raise InputError('unknown_register', 'this register is not in the list')
 
 
 def finding_id(filename: str, surname: str) -> str:
@@ -51,7 +62,7 @@ def finding_id(filename: str, surname: str) -> str:
 
 def _read(path: Path) -> dict[str, Any] | None:
     try:
-        data = json.loads(path.read_text(encoding='utf-8'))
+        data = json.loads(read_shared_text(path))
     except FileNotFoundError:
         return None
     except ValueError as e:
@@ -236,6 +247,7 @@ def registers() -> list[dict[str, Any]]:
         folder = Path(data['folder'])
         out.append(
             {
+                'id': path.stem,
                 'folder': data['folder'],
                 'exists': folder.is_dir(),
                 **_describe(folder),

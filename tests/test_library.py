@@ -84,6 +84,21 @@ def test_parallel_marks_are_all_kept(folder: Path) -> None:
     assert all(f['marks'] for f in library.results(folder)['findings'])
 
 
+def test_a_file_being_replaced_is_read_again(folder: Path, monkeypatch) -> None:
+    library.remember(folder)
+    real, denied = Path.read_text, []
+
+    def read_text(self, *args, **kwargs):
+        if len(denied) < 3:
+            denied.append(self)
+            raise PermissionError(13, 'Permission denied')
+        return real(self, *args, **kwargs)
+
+    monkeypatch.setattr('antenati.filesystem._IS_WINDOWS', True)
+    monkeypatch.setattr(Path, 'read_text', read_text)
+    assert library.registers()[0]['folder'] == str(folder.resolve())
+
+
 def test_list_and_csv(folder: Path, tmp_path: Path) -> None:
     assert 'No registers yet' in run('list').output
     library.remember(folder)

@@ -40,3 +40,7 @@ The per-image SHA-256 recorded in `.antenati-index.json` (see [README.md](https:
 ## Reporting a vulnerability
 
 Please report security issues privately via a [GitHub security advisory](https://github.com/gcerretani/antenati/security/advisories/new) rather than a public issue. If that's not available to you, open an issue on the [issue tracker](https://github.com/gcerretani/antenati/issues) without including exploit details, and we'll follow up privately.
+
+## Desktop app in preview
+
+`antenati-desktop` shows a page served by the program itself on `127.0.0.1`, on a port that changes every time. Each request needs a secret that only the window receives, and the exact address of the server, so other web pages cannot use it. The page loads nothing from the internet. Images are served only from the registers in the list, by page number. An API key typed in the app stays in memory until it is closed.

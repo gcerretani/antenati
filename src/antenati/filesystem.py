@@ -20,6 +20,18 @@ _MAX_RETRY_DELAY = 0.5
 _TRANSIENT_WINDOWS_ERRORS = {5, 32}
 
 
+def read_shared_text(path: Path) -> str:
+    """Read a file that another thread or program may be replacing: meanwhile, Windows denies access to it."""
+    for attempt in range(_REPLACE_ATTEMPTS):
+        try:
+            return path.read_text(encoding='utf-8')
+        except PermissionError:
+            if not _IS_WINDOWS or attempt == _REPLACE_ATTEMPTS - 1:
+                raise
+            time.sleep(_INITIAL_RETRY_DELAY * (attempt + 1))
+    raise AssertionError('unreachable')
+
+
 def atomic_replace(source: str | PathLike[str], destination: str | PathLike[str]) -> None:
     """Atomically replace the destination, retrying transient Windows locks.
 

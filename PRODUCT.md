@@ -32,6 +32,8 @@ Registers of handwritten Italian civil and parish records, from a handful to hun
 ## Brand Commitments
 Name: Antenati / `antenati`. Independent and unofficial: it must not look like a product of the Portale Antenati or the Ministry.
 
+The look is the familiar one of its category, on purpose: the user chose it over more distinctive directions. MyHeritage and FamilySearch set the level of craft and ease, not an appearance to copy.
+
 ## Evidence on Hand
 Real public example: Viareggio, Matrimoni 1807 (`ark:/12657/an_ua19944535`). No testimonials or user numbers.
 

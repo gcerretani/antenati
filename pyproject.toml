@@ -46,6 +46,7 @@ dependencies = [
 dynamic = ["version"]
 
 [project.optional-dependencies]
+desktop = ["pywebview>=6.2,<7"]
 # Pinned dev tooling. Install with: pip install -e ".[dev]"
 dev = [
     "mypy==2.4.1",
@@ -67,6 +68,7 @@ antenati = "antenati.cli:main"
 
 [project.gui-scripts]
 antenati-gui = "antenati.gui:main"
+antenati-desktop = "antenati.desktop:main"
 
 [tool.hatch.version]
 source = "vcs"

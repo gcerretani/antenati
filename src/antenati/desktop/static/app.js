@@ -1,0 +1,404 @@
+// SPDX-FileCopyrightText: 2018 Giovanni Cerretani
+// SPDX-License-Identifier: GPL-3.0-or-later
+import { Viewer } from './viewer.js';
+
+const $ = (selector, root = document) => root.querySelector(selector);
+const view = $('#view');
+let messages = {}, state, jobs = { download: null, search: null };
+let current = null;         // the register on screen: { data, viewer, finding, page, guided, filter }
+let place = '';
+let supportFor = null;      // the register whose latest search found something, until the user leaves its results
+
+// Text and elements. Everything that comes from pages or models goes through textContent, never through HTML.
+function t(message, values = {}) {
+  return (messages[message] ?? message).replace(/\{(\w+)\}/g, (_, name) => values[name] ?? '');
+}
+function el(tag, attributes = {}, ...children) {
+  const [name, ...classes] = tag.split('.');
+  const node = document.createElement(name);
+  if (classes.length) node.className = classes.join(' ');
+  for (const [key, value] of Object.entries(attributes)) {
+    if (key.startsWith('on')) node.addEventListener(key.slice(2), value);
+    else if (key in node && typeof value !== 'string') node[key] = value;
+    else if (value !== undefined && value !== null && value !== false) node.setAttribute(key, value === true ? '' : value);
+  }
+  fill(node, ...children);
+  return node;
+}
+function fill(node, ...children) {
+  node.replaceChildren(...children.flat(Infinity).filter(c => c !== null && c !== undefined && c !== false));
+}
+const ICONS = {
+  registers: 'M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2zM4 20a2 2 0 0 0 2 1h13v-3M9 7h6', add: 'M12 5v14M5 12h14', reader: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+  about: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v5M12 8v.01', heart: 'M12 20s-7-4.6-9-9c-1.500-3.500.5-7 4-7 2.200 0 3.900 1.200 5 3 1.100-1.800 2.800-3 5-3 3.500 0 5.500 3.500 4 7-2 4.400-9 9-9 9z',
+  confirmed: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 12.500l2.700 2.700L16 9.500', similar: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM7.500 13c1.500-2.200 3-2.200 4.500-1s3 1.200 4.500-1', to_check: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+  next: 'M9 5l7 7-7 7', back: 'M15 5l-7 7 7 7', plus: 'M12 6v12M6 12h12', minus: 'M6 12h12', folder: 'M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z', search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5', save: 'M12 4v11M7 11l5 5 5-5M5 20h14',
+};
+function icon(name, extra = '') {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('class', `i ${extra}`); svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', ICONS[name]); svg.append(path);
+  return svg;
+}
+const link = (url, text) => el('a', { href: url, onclick: e => { e.preventDefault(); act('open_website', { url }); } }, text);
+const usd = value => `${value.toFixed(2)} USD`;
+const time = seconds => new Date(seconds * 1000).toLocaleString(document.documentElement.lang, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+
+async function call(action, body = {}) {
+  let answer;
+  try {
+    answer = await (await fetch(`/api/${action}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json();
+  } catch { throw new Error(t('The app does not answer. Close it and open it again.')); }
+  if (answer.error) throw Object.assign(new Error(explain(answer.error)), { code: answer.error.code });
+  return answer.result;
+}
+async function act(action, body) {  // for buttons: a failure is shown and stops there
+  try { return await call(action, body); } catch (e) { toast(e.message); return undefined; }
+}
+function explain({ code, message }) {
+  const known = {
+    bad_surname: t('Write surnames of at least three letters, without given names, separated by commas.'), bad_pages: t('These pages do not exist in the register. Write for example 1-20, or 3,7,12.'),
+    no_images: t('There are no images in this folder. Choose the one that directly contains them.'), missing_key: t('OpenRouter needs an API key. Add it in "Who reads the pages".'),
+    network: t('The site does not answer. Check the connection and try again.'), url_trust: t('This is not an address of the Portale Antenati. Copy it from the page of the register.'),
+    waf_challenge: t('The portal is refusing automatic requests. Try again later.'), busy: t('Wait for the current operation to finish.'), folder_missing: t('The folder of this register was moved or deleted.'),
+  };
+  return known[code] ?? message;
+}
+let toastTimer;
+function toast(text) {
+  const box = $('#toast'); box.textContent = text; box.classList.add('on');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => box.classList.remove('on'), 6000);
+}
+
+// Menu
+function menu() {
+  const item = (hash, name, text) => el('a', { href: hash, title: text, 'aria-current': place.startsWith(hash) || (hash === '#registers' && place.startsWith('#register/')) ? 'page' : null }, icon(name), el('span', {}, text));
+  fill($('#menu'), 
+    el('div.name', {}, 'Antenati'), item('#registers', 'registers', t('My registers')), item('#add', 'add', t('Add a register')), item('#readers', 'reader', t('Who reads the pages')), ...work(),
+    el('div.end', {}, state.update && el('a', { href: '#about', title: t('New version {version}', { version: state.update.version }) }, icon('save'), el('span', {}, t('New version {version}', { version: state.update.version }))),
+      item('#about', 'about', t('About')), el('a', { href: state.support, title: t('Support the project'), onclick: e => { e.preventDefault(); act('open_website', { url: state.support }); } }, icon('heart'), el('span', {}, t('Support the project')))));
+}
+function work() {
+  const box = (title, job, stop) => el('div.work', {}, el('b', {}, title), el('progress', { max: job.total || 1, value: job.done }), el('span.soft', {}, t('{done} of {total} pages', job)), el('button.b', { onclick: () => act(stop) }, t('Stop')));
+  return [jobs.download?.state === 'running' && box(t('Downloading'), jobs.download, 'cancel_download'), jobs.search?.state === 'running' && box(t('Searching'), jobs.search, 'cancel_search')].filter(Boolean);
+}
+
+// My registers
+async function registersPage() {
+  fill(view, el('div.page', {}, el('h1', {}, t('My registers')), el('div.skeleton'), el('div.skeleton')));
+  const list = await call('registers');
+  const line = r => el('li', {}, el('a', { href: `#register/${r.id}` },
+    r.exists && r.pages ? el('img', { src: `/image/${r.id}/1?width=120`, alt: '', loading: 'lazy' }) : el('span.none'),
+    el('div', {}, el('b', {}, r.title), el('small', {}, r.exists ? t('{pages} pages', r) : t('Folder not found: {folder}', r)), el('small', {}, r.surnames.length ? r.surnames.join(', ') : t('No surname searched yet'))),
+    el('div.counts', {}, r.confirmed > 0 && el('span.tag.confirmed', {}, t('{confirmed} confirmed', r)), r.similar + r.to_check > 0 && el('span.tag', {}, t('{count} to check', { count: r.similar + r.to_check }))), icon('next')));
+  fill(view, el('div.page', {},
+    el('div.head', {}, el('h1.grow', {}, t('My registers')), list.length > 0 && el('a.b.main', { href: '#add' }, icon('add'), t('Add a register'))),
+    list.length ? el('ul.registers', {}, list.map(line)) : el('div.empty', {}, el('h2', {}, t('Start from a register')),
+      el('p', {}, t('Find it on the Portale Antenati, copy its address and paste it here. Then you can search for surnames in its pages.')),
+      el('div.row', {}, el('a.b.main', { href: '#add' }, t('Add a register')), el('button.b', { onclick: () => act('open_website', { url: 'https://antenati.cultura.gov.it/' }) }, t('Open the Portale Antenati'))))));
+}
+
+// Add a register
+function addPage() {
+  const preview = el('div.stack', { 'aria-live': 'polite' }), address = el('input', { type: 'url', placeholder: 'https://antenati.cultura.gov.it/ark:/12657/…', autocomplete: 'off', spellcheck: false });
+  let shown = '';
+  const look = async () => {
+    const url = address.value.trim();
+    if (!url || url === shown) return;
+    shown = url;
+    fill(preview, el('div.skeleton'));
+    try {
+      const found = await call('preview', { url });
+      if (url === shown) fill(preview, downloadForm(url, found));
+    } catch (e) { if (url === shown) { shown = ''; fill(preview, el('div.note.bad', {}, e.message)); } }
+  };
+  address.addEventListener('paste', () => setTimeout(look)); address.addEventListener('change', look);
+  fill(view, el('div.page', {}, el('h1', {}, t('Add a register')),
+    el('form.panel.stack', { onsubmit: e => { e.preventDefault(); look(); } }, el('h2', {}, t('From the Portale Antenati')),
+      el('label', {}, t('Address of the register'), ' ', el('small', {}, t('Copy it from the browser, on the page that shows the images.')), address),
+      el('div.row', {}, el('button.b.main', {}, t('Show the register')), el('button.b.plain', { type: 'button', onclick: () => act('open_website', { url: 'https://antenati.cultura.gov.it/' }) }, t('Open the Portale Antenati')))), preview,
+    el('div.panel.stack', {}, el('h2', {}, t('From this computer')), el('p.soft', {}, t('A folder of photos or scans you already have. The files stay where they are.')),
+      el('div', {}, el('button.b', { onclick: async () => { const id = await act('add_folder'); if (id) location.hash = `#register/${id}`; } }, icon('folder'), t('Choose a folder'))))));
+  address.focus();
+}
+function downloadForm(url, found) {
+  const where = el('input', { value: state.settings.download_folder, readOnly: true }), first = el('input', { type: 'number', min: 1, max: found.pages, value: 1 }), last = el('input', { type: 'number', min: 1, max: found.pages, value: found.pages });
+  const size = el('select', {}, el('option', { value: '0' }, t('Full size')), el('option', { value: '3000' }, '3000 px'), el('option', { value: '2000' }, '2000 px')), names = el('input', { type: 'checkbox' });
+  const wanted = ['Titolo', 'Tipologia', 'Datazione', 'Contesto archivistico', 'Conservato da'];
+  const start = async e => {
+    e.preventDefault();
+    const range = { first: Number(first.value), last: Number(last.value) };
+    if (!(range.first >= 1 && range.first <= range.last && range.last <= found.pages)) return toast(t('These pages do not exist in the register. Write for example 1-20, or 3,7,12.'));
+    if (await act('download', { url, folder: where.value, size: Number(size.value), ...range, descriptive_names: names.checked }) === undefined) return;
+    await poll(); progressPanel(form);
+  };
+  const form = el('form.panel.stack', { onsubmit: start }, el('h2', {}, t('{pages} pages', found)),
+    el('dl', {}, found.metadata.filter(m => wanted.includes(m.label)).map(m => [el('dt', {}, m.label), el('dd', {}, m.value)])),
+    el('label', {}, t('Save in'), el('div.row', {}, el('div.grow', {}, where), el('button.b', { type: 'button', onclick: async () => {
+      const chosen = await act('choose_folder');
+      if (chosen) { where.value = chosen; state.settings = await act('set_settings', { download_folder: chosen }) ?? state.settings; }
+    } }, t('Change')))),
+    el('details', {}, el('summary', {}, t('Options')), el('div.stack', {}, el('div.fields', {}, el('label', {}, t('From page'), first), el('label', {}, t('To page'), last), el('label', {}, t('Image size'), size)),
+      el('label.check', {}, names, t('Add the archive codes to the file names')))),
+    el('div', {}, el('button.b.main', {}, icon('save'), t('Download'))));
+  return form;
+}
+function progressPanel(form) {
+  const bar = el('progress', { max: 1, value: 0 }), text = el('p', { role: 'status' }), panel = el('div.panel.stack', {}, el('h2', {}, t('Downloading')), bar, text);
+  form.replaceWith(panel);
+  const update = () => {
+    if (!panel.isConnected) return;
+    const job = jobs.download;
+    bar.max = job.total || 1; bar.value = job.done; text.textContent = t('{done} of {total} pages', job);
+    if (job.state === 'running') return setTimeout(update, 400);
+    const open = job.register && el('a.b.main', { href: `#register/${job.register}` }, t('Open the register'));
+    if (job.state === 'done' && !job.failed) { fill(panel, el('div.note.good', {}, t('The register is on your computer.')), el('div', {}, open)); return; }
+    fill(panel, el('div.note.warn', {}, job.error ?? (job.failed ? t('{failed} pages could not be downloaded. Download the register again to complete it: the others are kept.', job) : t('Download stopped. Start it again to complete it: the pages already here are kept.'))), el('div', {}, open));
+  };
+  update();
+}
+
+// One register: results on the left, the page on the right
+const person = f => f.acts.length ? f.acts.flatMap(a => a.people.map(p => p.name)).join(', ') : `“${f.written_as}”`;
+const details = f => {
+  const act = f.acts[0];
+  if (!act) return f.reread ? t('Seen once, not found when reading again') : t('Seen once, not read again');
+  return [f.acts.length === 1 && act.people.length === 1 && act.people[0].role, act.event, act.date].filter(Boolean).join(', ');
+};
+async function registerPage(id) {
+  if (current?.data.id !== id) fill(view, el('div.page', {}, el('div.skeleton'), el('div.skeleton')));
+  const data = await call('register', { register: id });
+  const same = current?.data.id === id ? current : null;
+  current = { data, viewer: null, finding: same?.finding ?? null, page: same?.page ?? 1, guided: same?.guided ?? false, filter: same?.filter ?? 'all' };
+  const side = el('div.side'), about = el('div.about'), stage = el('div.stage');
+  fill(view, el('div.register', {}, side, el('div.viewer', {}, about, stage)));
+  current.viewer = new Viewer(stage, { t, el, icon, onpage: step => showPage(current.page + step) });
+  current.side = side; current.about = about;
+  const findings = shown();
+  current.finding = findings.find(f => f.id === current.finding?.id) ?? findings[0] ?? null;
+  if (current.finding) current.page = current.finding.page;
+  sidePanel(); showPage(current.page, current.finding);
+}
+function shown() {
+  const all = current.data.results.findings;
+  return current.filter === 'todo' ? all.filter(f => !f.marks.user) : all;
+}
+function sidePanel() {
+  const { data, side } = current;
+  if (current.guided) return guidedPanel();
+  const groups = [['confirmed', t('Confirmed'), t('Read twice, the second time without knowing the surname')], ['similar', t('Similar readings'), t('A variant, a misreading or another family')], ['to_check', t('To check by eye'), t('Seen only once: look at the page')]];
+  const findings = shown(), never = data.results.never_seen;
+  const line = f => el('li', {}, el('button', { class: f.marks.user?.mark === 'no' ? 'done-no' : '', 'aria-current': f.id === current.finding?.id ? 'true' : null, onclick: () => choose(f) },
+    icon(f.status, `${f.status}-i`), el('span', {}, el('b', {}, person(f)), el('small', {}, details(f)), f.marks.user && el('span.tag', { class: `tag ${f.marks.user.mark}` }, markName(f.marks.user.mark))), el('small', {}, t('page {page}', f))));
+  const scroll = side.scrollTop;
+  fill(side, 
+    el('div', {}, el('h1', {}, data.title), el('p.soft', {}, t('{pages} pages', data))),
+    !data.exists && el('div.note.bad', {}, t('Folder not found: {folder}', data)),
+    searchPanel(),
+    data.results.findings.length > 0 && el('div.row', {}, el('button.b.grow', { onclick: () => { current.guided = true; current.filter = 'todo'; choose(shown()[0] ?? null); } }, t('Review one at a time')),
+      el('button.b.icon', { title: t('Save the results in a file'), 'aria-label': t('Save the results in a file'), onclick: async () => { const path = await act('export', { register: data.id }); if (path) toast(t('Saved in {path}', { path })); } }, icon('save')),
+      el('button.b.icon', { title: t('Open the folder'), 'aria-label': t('Open the folder'), onclick: () => act('open_folder', { register: data.id }) }, icon('folder'))),
+    data.results.findings.length > 0 && el('label.check', {}, el('input', { type: 'checkbox', checked: current.filter === 'todo', onchange: e => { current.filter = e.target.checked ? 'todo' : 'all'; sidePanel(); } }), t('Only those still to judge')),
+    el('div.results', {}, groups.map(([status, title, hint]) => { const list = findings.filter(f => f.status === status); return list.length ? el('section', {}, el('h2', {}, `${title} (${list.length})`, el('span.hint', {}, hint)), el('ul', {}, list.map(line))) : null; })),
+    never.length > 0 && el('p.note', {}, t('Never seen: {names}. They may have been missed.', { names: never.map(n => `${n} (${t('pages')} ${data.results.pages_read[n]})`).join(', ') })));
+  side.scrollTop = scroll;
+}
+function choose(finding) {
+  current.finding = finding;
+  sidePanel(); showPage(finding?.page ?? current.page, finding);
+}
+const markName = mark => ({ yes: t('Right person'), no: t('Not this one'), later: t('To see again') })[mark];
+async function setMark(value) {
+  const f = current.finding, again = f.marks.user?.mark === value;
+  const changed = await act('mark', { register: current.data.id, id: f.id, value: again ? null : value });
+  if (!changed) return;
+  f.marks = changed.marks;
+  if (current.guided) { const list = shown(), index = list.findIndex(x => x.id === f.id); choose(index >= 0 ? f : list[0] ?? null); return; }
+  sidePanel(); aboutPanel();
+}
+const markButtons = () => ['yes', 'no', 'later'].map(m => el(`button.b.${m}`, { 'aria-pressed': String(current.finding.marks.user?.mark === m), onclick: () => setMark(m) }, markName(m)));
+function agentNote(f) {
+  const m = f.marks.agent;
+  return m && el('p.soft', {}, `${t('An AI agent says')}: ${markName(m.mark)}${m.note ? `. ${m.note}` : ''}`);
+}
+function guidedPanel() {
+  const { side, finding: f, data } = current, left = shown().length;
+  const back = el('button.b.plain', { onclick: () => { current.guided = false; current.filter = 'all'; if (!current.finding) current.finding = data.results.findings[0] ?? null; choose(current.finding); } }, icon('back'), t('Back to the list'));
+  if (!f) return fill(side, el('div', {}, back), el('div.note.good', {}, t('You have judged every result of this register.')));
+  const act = f.acts[0], others = act?.others.length ? act.others.join(', ') : '';
+  return fill(side, el('div', {}, back), el('div.ask', {}, el('p.soft', {}, t('{left} still to judge, page {page}', { left, page: f.page })),
+    el('h2', {}, act ? t('{person}: is this who you are looking for?', { person: person(f) }) : t('Do you read {surname} on this page?', f)),
+    el('p', {}, details(f)), others && el('p', {}, `${t('With')} ${others}`), agentNote(f),
+    el('p.note', { class: f.status === 'confirmed' ? 'note good' : 'note warn' }, { confirmed: t('Surname read twice.'), similar: t('Similar surname: compare it with the image.'), to_check: t('Seen only once: it may be a mistake.') }[f.status]),
+    markButtons(), el('p.hint', {}, t('A record may continue on the next page.'))));
+}
+function showPage(number, finding = current.data.results.findings.find(f => f.page === number && f.id === current.finding?.id)) {
+  const { data, viewer } = current, page = data.page_list.find(p => p.number === number);
+  if (!page) { if (!data.page_list.length) viewer.empty(t('The images are not here.')); return; }
+  current.page = number;
+  if (finding !== undefined) current.finding = finding;
+  viewer.show(page.exists ? `/image/${data.id}/${number}?width=2400` : null, `${number} / ${data.page_list.length}`, t('Page {number} of the register', page), number > 1, number < data.page_list.length);
+  aboutPanel();
+}
+function aboutPanel() {
+  const f = current.finding, { about, page, data } = current;
+  about.hidden = current.guided;
+  if (current.guided) return;
+  if (!f || f.page !== page) {
+    const here = data.results.findings.filter(x => x.page === page);
+    fill(about, el('div.row', {}, el('h2.grow', {}, t('Page {number}', { number: page })), here.map(x => el('button.b', { onclick: () => choose(x) }, person(x)))));
+    return;
+  }
+  const act = f.acts[0];
+  fill(about, el('div', {}, el('h2', {}, person(f)), el('p.soft', {}, details(f), act?.others.length ? `. ${t('With')} ${act.others.join(', ')}` : ''), agentNote(f)),
+    el('div.marks', {}, markButtons(), f.url?.startsWith('https://') && el('button.b.plain', { onclick: () => act_open(f.url) }, t('See it on the portal'))));
+}
+const act_open = url => act('open_website', { url });
+
+// Search
+function searchPanel() {
+  const { data } = current, job = jobs.search;
+  if (job?.state === 'running' && job.register === data.id) {
+    const status = el('p', { role: 'status', id: 'searching' });
+    const box = el('div.panel.stack', { id: 'search-job' }, el('h2', {}, t('Searching')), el('progress', { max: job.total, value: job.done }), status, el('div', {}, el('button.b', { onclick: () => act('cancel_search') }, t('Stop'))));
+    return box;
+  }
+  if (!data.exists) return null;
+  const names = el('input', { placeholder: 'Rossi, De Luca', autocomplete: 'off', spellcheck: false }), reader = el('select', {}, state.services.map(s => el('option', { value: s, selected: s === state.settings.service }, SERVICE[s]().name)));
+  const model = el('input', { autocomplete: 'off', spellcheck: false, placeholder: t('Recommended') }), pages = el('input', { placeholder: t('All') }), limit = el('input', { type: 'number', min: 0, step: 0.1, value: state.settings.max_cost });
+  const plan = el('div', { 'aria-live': 'polite' }), send = el('button.b.main', { disabled: true }, icon('search'), t('Search'));
+  const request = () => ({ register: data.id, surnames: names.value.split(',').map(s => s.trim()).filter(Boolean), reader: reader.value + (model.value.trim() ? `:${model.value.trim()}` : ''), pages: pages.value });
+  let timer, asked = 0;
+  const refresh = () => {
+    send.disabled = true; clearTimeout(timer);
+    timer = setTimeout(async () => {
+      const mine = ++asked;
+      if (!names.value.trim()) { fill(plan); return; }
+      try {
+        const p = await call('plan', request());
+        if (mine !== asked) return;
+        fill(plan, planText(p)); send.disabled = p.needs_key;
+        send.lastChild.textContent = p.recipient ? t('Send {pages} pages to {recipient}', p) : t('Search in {pages} pages', p);
+      } catch (e) { if (mine === asked) fill(plan, el('div.note.warn', {}, e.code === 'model_required' ? t('Write the name of an Ollama model in the options.') : e.message)); }
+    }, 350);
+  };
+  for (const field of [names, model, pages]) field.addEventListener('input', refresh);
+  reader.addEventListener('change', async () => { refresh(); state.settings = await act('set_settings', { service: reader.value }) ?? state.settings; });
+  const form = el('form.stack', { onsubmit: async e => {
+    e.preventDefault(); if (send.disabled) return; send.disabled = true;
+    const max_cost = Number(limit.value) || 0;
+    if (await act('search', { ...request(), max_cost }) === undefined) { send.disabled = false; return; }
+    if (max_cost !== state.settings.max_cost) state.settings = await act('set_settings', { max_cost }) ?? state.settings;
+    await poll(); sidePanel();
+  } }, el('label', {}, t('Surnames'), ' ', el('small', {}, t('separated by commas')), names), el('label', {}, t('Read by'), reader),
+    el('details', {}, el('summary', {}, t('Options')), el('div.fields', {}, el('label', {}, t('Pages'), pages), el('label', {}, t('Spending limit (USD)'), limit), el('label', {}, t('Model'), model))), plan, el('div', {}, send));
+  const result = job && job.register === data.id && job.state !== 'running' ? outcome(job) : null;
+  return el('div.stack', {}, result, el('details.panel', { open: !data.results.findings.length }, el('summary', {}, t('Search for surnames')), form));
+}
+function planText(p) {
+  const lines = [p.recipient ? t('{recipient} will receive the images of {pages} pages.', p) : t('The pages stay on this computer.')];
+  if (p.already_read) lines.push(t('{already_read} were already read for these surnames.', p));
+  if (p.subscription) lines.push(t('It uses the quota of your subscription, and pauses at {limit}%.', { limit: Math.round(p.pause_at * 100) }));
+  else if (p.billed_to) lines.push(t('It will be charged to your API account, because {name} is set.', { name: p.billed_to }));
+  else if (p.usd_search !== null) lines.push(t('About {search}, plus {reading} for each page to read again.', { search: usd(p.usd_search), reading: usd(p.usd_per_flagged_page) }));
+  else if (p.recipient) lines.push(t('The cost of this model is unknown.'));
+  if (!p.measured) lines.push(t('This model was never measured: it may miss more names.'));
+  return el('div.note', { class: p.needs_key ? 'note warn' : 'note' }, p.needs_key ? [t('OpenRouter needs an API key.'), ' ', el('a', { href: '#readers' }, t('Add it'))] : lines.join(' '));
+}
+function outcome(job) {
+  if (job.state === 'failed') return el('div.note.bad', {}, job.error);
+  const r = job.result, stop = r.stopped?.code;
+  const found = t('Found: {confirmed} confirmed, {similar} similar, {to_check} to check.', r);
+  if (r.complete) return el('div.note.good', {}, found);
+  const why = { cancelled: t('Search stopped.'), spending_limit: t('Spending limit reached.') }[stop] ?? r.stopped?.message ?? r.reason ?? '';
+  return el('div.note.warn', {}, `${why} ${found} ${t('Pages not read: {unread}. Search again to continue: what was already read is not paid for twice.', r)}`);
+}
+
+// Who reads the pages
+const SERVICE = {
+  openrouter: () => ({ name: 'OpenRouter', text: t('Pay for what you use: about 1.40 USD for 1000 pages, plus the pages read again. You need an API key.'), url: 'https://openrouter.ai/settings/keys', to: 'OpenRouter' }),
+  claude: () => ({ name: 'Claude', text: t('For those who have a Claude subscription and the Claude Code program.'), url: 'https://code.claude.com/docs/en/setup', to: 'Anthropic' }),
+  codex: () => ({ name: 'Codex', text: t('For those who have a ChatGPT subscription and the Codex program.'), url: 'https://developers.openai.com/codex/cli', to: 'OpenAI' }),
+  ollama: () => ({ name: 'Ollama', text: t('Models on your computer: free and private, but they need a powerful computer and were not measured.'), url: 'https://ollama.com/download', to: null }),
+};
+function readersPage() {
+  const card = s => {
+    const info = SERVICE[s](), chosen = state.settings.service === s, status = el('p.soft', { role: 'status' }), key = el('input', { type: 'password', autocomplete: 'off', placeholder: 'sk-or-…' });
+    const tell = r => {
+      const lines = [r.ready ? t('Ready.') : r.hint ?? t('Not ready.')];
+      for (const w of r.quota ?? []) lines.push(t('Quota used: {used}%, renewed on {time}.', { used: Math.round(w.used * 100), time: time(Date.parse(w.resets_at) / 1000) }));
+      if (typeof r.credit_usd === 'number') lines.push(t('Credit left: {credit}.', { credit: usd(r.credit_usd) }));
+      status.className = r.ready ? 'note good' : 'note warn'; status.textContent = lines.join(' ');
+    };
+    const test = async button => { button.disabled = true; status.className = 'soft'; status.textContent = t('Checking…'); const r = await act('check', { service: s }); button.disabled = false; if (r) tell(r); else status.textContent = ''; };
+    return el('section.service', { class: chosen ? 'service chosen' : 'service' }, el('div.row', {}, el('h2.grow', {}, info.name), chosen ? el('span.tag.confirmed', {}, t('In use')) : el('button.b', { onclick: async () => { const saved = await act('set_settings', { service: s }); if (saved) { state.settings = saved; readersPage(); } } }, t('Use this'))),
+      el('p', {}, info.text, ' ', info.to ? t('The images go to {recipient}.', { recipient: info.to }) : ''),
+      s === 'openrouter' && el('form.row', { onsubmit: async e => { e.preventDefault(); if (!key.value.trim()) return; const r = await act('set_key', { service: s, key: key.value }); key.value = ''; if (r) tell(r); } }, el('label.grow', {}, t('API key'), ' ', el('small', {}, t('kept only until you close the app')), key), el('button.b', {}, t('Use the key'))),
+      status, el('div.row', {}, el('button.b', { onclick: e => test(e.currentTarget) }, t('Check')), el('button.b.plain', { onclick: () => act('open_website', { url: info.url }) }, s === 'openrouter' ? t('Get a key') : t('How to install it'))));
+  };
+  fill(view, el('div.page', {}, el('div.stack', {}, el('h1', {}, t('Who reads the pages')), el('p', {}, t('The search uses models that can read old handwriting. Choose who runs them: before each search you will see how many pages are sent, to whom and at what cost.'))), el('div.services', {}, state.services.map(card))));
+}
+
+function aboutPage() {
+  const ask = el('input', { type: 'checkbox', checked: state.settings.ask_support, onchange: async e => { state.settings = await act('set_settings', { ask_support: e.target.checked }) ?? state.settings; } });
+  fill(view, el('div.page', {}, el('h1', {}, 'Antenati'), el('p', {}, t('Version {version}', state)),
+    state.update && el('div.note.row', {}, el('span.grow', {}, t('Version {version} is available.', state.update)), el('button.b', { onclick: () => act('open_website', { url: state.update.url }) }, t('Go to the download'))),
+    el('p', {}, t('Independent and unofficial program, not connected to the Portale Antenati or the Ministry of Culture. The images remain subject to the terms of use of the portal.')),
+    el('div.row', {}, link('https://gcerretani.github.io/antenati/', t('Guide')), link('https://github.com/gcerretani/antenati/issues', t('Report a problem')), link(state.support, t('Support the project'))),
+    el('label.check', {}, ask, t('After a useful search, remind me that I can support the project'))));
+}
+
+// Only when leaving results that were useful, once for each search, and never a condition for anything.
+function maybeAskSupport(from, to) {
+  if (!supportFor || from !== `#register/${supportFor}` || to === from) return;
+  supportFor = null;
+  if (!state.settings.ask_support) return;
+  const box = $('#dialog'), never = el('input', { type: 'checkbox' });
+  const close = async () => { box.close(); if (never.checked) state.settings = await act('set_settings', { ask_support: false }) ?? state.settings; };
+  fill(box, el('div.stack', {}, el('h2', {}, t('Did the search help you?')), el('p', {}, t('Antenati is free and made in spare time. If it saved you some, you can support it with a donation. Nothing changes in the app if you do not.')),
+    el('label.check', {}, never, t('Do not ask me again')), el('div.row', {}, el('button.b.main', { onclick: () => { act('open_website', { url: state.support }); close(); } }, icon('heart'), t('Support the project')), el('button.b', { onclick: close }, t('Not now')))));
+  box.showModal();
+}
+
+// Running operations
+let pollTimer, before = null;
+async function poll() {
+  clearTimeout(pollTimer);
+  try { jobs = await call('jobs'); } catch { pollTimer = setTimeout(poll, 3000); return; }
+  menu();
+  const s = jobs.search, panel = $('#search-job');
+  if (panel && s) {
+    $('progress', panel).value = s.done;
+    $('#searching').textContent = s.stopping ? t('Stopping: waiting for the pages already sent.') : s.waiting_until ? t('Quota almost used up: it resumes by itself on {time}.', { time: time(s.waiting_until) }) : [t('{done} of {total} pages', s), t('{found} results', s), s.cost_usd > 0 && usd(s.cost_usd)].filter(Boolean).join(', ');
+  }
+  if (before === 'running' && s?.state !== 'running') {
+    if (s.result?.confirmed) supportFor = s.register;
+    if (location.hash === `#register/${s.register}`) registerPage(s.register); else toast(t('The search is finished.'));
+  }
+  before = s?.state ?? null;
+  if (s?.state === 'running' || jobs.download?.state === 'running') pollTimer = setTimeout(poll, 700);
+}
+
+async function route() {
+  const hash = location.hash || '#registers', from = place;
+  place = hash;
+  $('#dialog').close(); menu();
+  if (!hash.startsWith('#register/')) current = null;
+  try {
+    if (hash.startsWith('#register/')) await registerPage(hash.slice(10));
+    else await ({ '#add': addPage, '#readers': readersPage, '#about': aboutPage }[hash] ?? registersPage)();
+  } catch (e) { fill(view, el('div.page', {}, el('div.note.bad', {}, e.message), el('div', {}, el('a.b', { href: '#registers' }, t('My registers'))))); }
+  maybeAskSupport(from, hash);
+}
+
+const text = await (await fetch('/messages')).json();
+messages = text.messages; document.documentElement.lang = text.language;
+state = await call('state');
+addEventListener('hashchange', route);
+addEventListener('keydown', e => {
+  if (!current || e.target.closest('input, select, dialog') || e.ctrlKey || e.altKey || e.metaKey) return;
+  if (e.key === 'ArrowLeft') showPage(current.page - 1); else if (e.key === 'ArrowRight') showPage(current.page + 1);
+});
+await route(); await poll();
+setTimeout(async () => { state = await act('state') ?? state; menu(); }, 6000);  // the answer about new versions arrives later
