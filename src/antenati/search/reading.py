@@ -73,3 +73,12 @@ def match(records: list[dict], query: str, tolerant: bool = True) -> list[dict]:
 def near(records: list[dict], query: str) -> list[dict]:
     """Readings a letter away from the wanted surname: they confirm nothing, but tell the user where to look."""
     return _select(records, lambda p: not _is(query, p) and near_surname(query, str(p.get('surname') or '')))
+
+
+def by_act(records: list[dict]) -> list[list[dict]]:
+    """Records of the same act together: `match` returns one for each person who bears the surname."""
+    acts: dict[tuple, list[dict]] = {}
+    for r in records:
+        everyone = sorted([f'{r.get("person")} ({r.get("role") or "?"})', *(r.get('others') or [])])
+        acts.setdefault((r.get('number'), r.get('date'), r.get('event'), *everyone), []).append(r)
+    return list(acts.values())

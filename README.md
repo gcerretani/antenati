@@ -159,6 +159,8 @@ antenati search ./viareggio-1836 Rossi "De Luca"
 antenati search ./viareggio-1836 Rossi --with claude --pages 18,40-45 -o results.csv
 ```
 
+**Step-by-step guide:** [English](https://gcerretani.github.io/antenati/docs/search) · [Italiano](https://gcerretani.github.io/antenati/docs/ricerca)
+
 Before sending anything it shows how many pages will leave your computer, who receives them and what it may cost, then asks for confirmation. Add `--dry-run` to see only that.
 
 | `--with` | Needs | Cost |

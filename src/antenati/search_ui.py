@@ -21,6 +21,7 @@ from antenati.i18n import _
 from antenati.search import CANCELLED, CONFIRMED, SIMILAR, SPENDING_LIMIT, TO_CHECK, Finding, PageResult, Reader, Report
 from antenati.search.catalogue import Model
 from antenati.search.cli_tools import quota_limit
+from antenati.search.reading import by_act
 
 OnPage = Callable[[PageResult, Report], None]
 
@@ -34,11 +35,29 @@ def _usd(value: float) -> str:
     return f'{value:.2f} USD' if value == 0 or value >= 0.01 else f'{value:.4f} USD'
 
 
-def record_text(record: dict[str, Any]) -> str:
-    """Who the person is: ``Anna Rossi, sposa, matrimonio, 6 maggio 1847``."""
-    number = record.get('number') and _('no. {number}', number=record['number'])
-    parts = (record.get('person'), record.get('role'), record.get('event'), record.get('date'), number)
-    return _printable(', '.join(str(p) for p in parts if p))
+def _person(record: dict[str, Any]) -> str:
+    role = record.get('role')
+    return _printable(f'{record.get("person")} ({role})' if role else record.get('person'))
+
+
+def act_text(act: list[dict[str, Any]]) -> Text:
+    """Who bears the surname, then the act: ``Anna Rossi (sposa), Ugo Rossi (padre) · matrimonio, 6 maggio 1847``."""
+    first = act[0]
+    out = Text(', '.join(_person(r) for r in act), style='bold')
+    number = first.get('number') and _('no. {number}', number=first['number'])
+    if details := ', '.join(str(x) for x in (first.get('event'), first.get('date'), number) if x):
+        out.append(f' {symbol("·", "-")} {_printable(details)}', style='not bold')
+    return out
+
+
+def _others(act: list[dict[str, Any]]) -> str:
+    """The other people named, without those already shown as bearing the surname."""
+    shown = [f'{r.get("person")} ({r.get("role") or "?"})' for r in act]
+    others = list(act[0].get('others') or [])
+    for person in shown:
+        if person in others:
+            others.remove(person)
+    return _printable(', '.join(others))
 
 
 def _cost_text(reader: Reader, pages: int) -> str:
@@ -93,7 +112,7 @@ def progress(total: int, *, enabled: bool = True) -> Iterator[OnPage | None]:
                 if f.status == CONFIRMED:
                     line = Text(f'{symbol("✓", "OK")} ', style='green')
                     line.append(_('{surname}, page {page}', surname=f.surname, page=result.page.number), style='bold')
-                    line.append(f': {record_text(f.records[0])}')
+                    line.append(': ').append(act_text(by_act(f.records)[0]))
                     console.print(line)
             bar.update(task, advance=1, cost=_usd(report.cost) if report.cost else '')
 
@@ -103,10 +122,10 @@ def progress(total: int, *, enabled: bool = True) -> Iterator[OnPage | None]:
 def _details(result: PageResult, finding: Finding) -> Text:
     out = Text()
     if finding.records:
-        for record in finding.records:
-            out.append(('\n' if out else '') + record_text(record))
-            if record.get('others'):
-                out.append('\n  ' + _('with {people}', people=_printable(', '.join(record['others']))), style='dim')
+        for act in by_act(finding.records):
+            out.append('\n' if out else '').append(act_text(act))
+            if others := _others(act):
+                out.append('\n  ' + _('with {people}', people=others), style='dim')
         return out
     if not finding.read:
         out.append(_('seen as "{text}", not read again', text=_printable(finding.written_as)))
@@ -114,8 +133,8 @@ def _details(result: PageResult, finding: Finding) -> Text:
         out.append(_('seen as "{text}", perhaps a cover', text=_printable(finding.written_as)))
     else:
         out.append(_('seen as "{text}", not found when reading again', text=_printable(finding.written_as)))
-    for record in finding.near:
-        out.append('\n  ' + _('close reading: {text}', text=record_text(record)), style='dim')
+    for act in by_act(finding.near):
+        out.append('\n  ' + _('close reading: {text}', text=act_text(act).plain), style='dim')
     return out
 
 

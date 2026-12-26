@@ -1,0 +1,147 @@
+# Cercare cognomi in un registro
+
+[English version](search.md)
+
+`antenati search` cerca uno o più cognomi nelle pagine di un registro che hai già scaricato, usando modelli di intelligenza artificiale capaci di leggere la grafia antica. Ti dice **quali pagine guardare**: la lettura definitiva resta tua.
+
+Per ora la ricerca si usa da riga di comando. Serve `antenati` [installato da PyPI](https://github.com/gcerretani/antenati#2-install-from-pypi--recommended-for-pythoncommand-line-users).
+
+## In breve
+
+```text
+antenati https://antenati.cultura.gov.it/ark:/12657/an_ua19944535/w9DWR8x -o viareggio-1807
+antenati search viareggio-1807 Puccinelli Convalle --dry-run
+antenati search viareggio-1807 Puccinelli Convalle -o risultati.csv
+```
+
+1. Il primo comando scarica il registro.
+2. Il secondo mostra quante pagine verrebbero inviate, a chi e a quale costo. Non invia nulla.
+3. Il terzo chiede conferma, cerca e salva i risultati.
+
+Funziona anche con una cartella di foto o scansioni tue: JPEG, PNG, TIFF o WebP, lette in ordine di nome. I cognomi con uno spazio vanno tra virgolette: `"De Luca"`.
+
+## Scegliere chi legge le pagine
+
+Si sceglie con `--with`.
+
+| | Che cosa serve | Costo | Dove vanno le immagini |
+|---|---|---|---|
+| `openrouter` (predefinito) | una chiave API con del credito | a consumo | OpenRouter e le aziende dei modelli |
+| `claude` | Claude Code e un abbonamento | quota dell'abbonamento | Anthropic |
+| `codex` | Codex e un abbonamento ChatGPT | quota dell'abbonamento | OpenAI |
+| `ollama:MODELLO` | un computer adatto | nessuno | restano sul tuo computer |
+
+Se hai già uno dei due abbonamenti, parti da quello. Altrimenti usa OpenRouter. Scegli Ollama se le immagini non devono uscire dal tuo computer.
+
+### OpenRouter
+
+1. Crea un account su [openrouter.ai](https://openrouter.ai/) e aggiungi qualche dollaro di credito.
+2. Crea una chiave nella [pagina delle chiavi](https://openrouter.ai/settings/keys).
+3. Lancia la ricerca. La chiave ti viene chiesta senza mostrarla e non viene salvata.
+
+Per non scriverla ogni volta, mettila nella variabile d'ambiente `OPENROUTER_API_KEY`. In questo modo vale fino alla chiusura del terminale:
+
+```text
+$env:OPENROUTER_API_KEY = "la-tua-chiave"     (Windows, PowerShell)
+export OPENROUTER_API_KEY="la-tua-chiave"     (macOS e Linux)
+```
+
+Se la tieni in un'altra variabile, indicala con `--key-env NOME`. Non condividere la chiave: chi la possiede può spendere il tuo credito.
+
+### Claude
+
+[Installa Claude Code](https://code.claude.com/docs/en/setup), lancia `claude` una volta per accedere, poi:
+
+```text
+antenati search viareggio-1807 Puccinelli --with claude
+```
+
+### Codex
+
+[Installa Codex](https://developers.openai.com/codex/cli), accedi con `codex login`, poi:
+
+```text
+antenati search viareggio-1807 Puccinelli --with codex
+```
+
+### Ollama
+
+[Installa Ollama](https://ollama.com/download), scarica un [modello che legge le immagini](https://ollama.com/search?c=vision) e indicane il nome:
+
+```text
+antenati search viareggio-1807 Puccinelli --with ollama:MODELLO
+```
+
+Nessun modello locale è stato ancora misurato per questo uso: provalo prima su poche pagine che conosci.
+
+### Cambiare modello
+
+`antenati models claude` elenca i modelli disponibili; lo stesso vale per `codex`, `openrouter` e `ollama`. Il modello si scrive dopo i due punti, per esempio `--with codex:gpt-6.2-sol`. Senza modello viene usata la combinazione provata su registri già annotati. Se ne scegli un'altra, il comando ti avvisa che non è stata misurata.
+
+## Costi e limiti
+
+**Con OpenRouter** si paga in due momenti: circa 1,40 USD ogni 1000 pagine per la prima lettura, più circa 0,01 USD per ogni pagina segnalata e quindi riletta. Sono stime: i prezzi dei modelli cambiano. La ricerca si ferma quando raggiunge `--max-cost`, cioè 0,50 USD se non lo cambi. Le richieste già partite possono farlo superare di poco.
+
+**Con Claude e Codex** non c'è un prezzo a pagina. La ricerca va in pausa quando hai usato l'85% della quota di una finestra di tempo e riprende da sola al rinnovo. Con `ANTENATI_QUOTA_MAX=0.5` la soglia scende al 50%. Se hai impostato una chiave API per quei programmi, l'uso viene addebitato lì: il comando te lo segnala prima di partire.
+
+**Interrompere non fa perdere nulla.** Premi Ctrl+C e più tardi rilancia lo stesso comando: le risposte già ricevute non si pagano due volte.
+
+## Leggere i risultati
+
+Ogni pagina viene guardata una prima volta cercando i tuoi cognomi. Quelle segnalate vengono poi trascritte da capo **senza dire al modello quali cognomi cerchi**, così non può vederli per suggestione.
+
+| Esito | Significato | Che cosa fare |
+|---|---|---|
+| **Confermati** | la rilettura ha trovato il cognome, anche in una grafia equivalente (`Rofsi` per `Rossi`) | apri la pagina e verifica l'atto |
+| **Letture simili** | ha trovato un cognome diverso per una lettera | può essere un errore di lettura o un'altra famiglia |
+| **Da controllare a occhio** | l'ha visto solo la prima lettura | guarda la pagina, soprattutto se il cognome è raro |
+| **Pagine NON lette** | il servizio non ha risposto | rilancia lo stesso comando |
+
+I numeri di pagina partono da 1 e seguono l'ordine del registro. Accanto trovi sempre il nome del file da aprire.
+
+**Un cognome non trovato può esserci lo stesso.** I modelli saltano nomi e sbagliano letture, soprattutto con inchiostro sbiadito o grafie difficili. Se il registro è importante, riprova con un altro servizio o cerca anche il cognome dell'altro coniuge.
+
+## Opzioni
+
+| Opzione | Effetto | Predefinito |
+|---|---|---|
+| `--with SERVIZIO[:MODELLO]` | chi legge le pagine | `openrouter` |
+| `--pages 18,40-45` | solo queste pagine, contate da 1 | tutte |
+| `--max-cost USD` | tetto di spesa | 0,50 |
+| `--key-env NOME` | variabile d'ambiente con la chiave | quella del servizio |
+| `-o`, `--output FILE` | salva in `.csv` o `.json` | solo a schermo |
+| `--dry-run` | mostra pagine, destinatario e costo, senza inviare | |
+| `-y`, `--yes` | non chiede conferma | |
+| `-n`, `--workers N` | pagine lette insieme | 4 |
+| `--format json` | risultato per altri programmi | testo |
+
+Nel CSV c'è una riga per ogni persona trovata, quindi un atto può occuparne più d'una. Le pagine non lette hanno una riga `not_read`.
+
+## Usarla da uno script o con un assistente
+
+```text
+antenati search viareggio-1807 Puccinelli --with claude --yes --format json
+```
+
+`--yes` salta la conferma, ma il tetto di spesa resta attivo. Il codice di uscita è `0` se tutte le pagine sono state lette, anche senza risultati; `1` se ne manca qualcuna o c'è un errore; `130` se hai interrotto.
+
+## Privacy
+
+- Le immagini vengono inviate solo dopo la tua conferma, e solo al servizio indicato.
+- Prima di cercare in documenti recenti o privati, leggi le condizioni di quel servizio. Per OpenRouter vedi anche le [impostazioni sulla privacy](https://openrouter.ai/settings/privacy).
+- Le risposte contengono trascrizioni e restano sul tuo computer, nella cartella `antenati/search` sotto `%LOCALAPPDATA%` (Windows), `~/Library/Application Support` (macOS) o `~/.local/share` (Linux). Puoi cancellarla quando vuoi; ripetere le ricerche costerà di nuovo.
+- Le immagini del Portale Antenati restano soggette alle sue [condizioni d'uso](https://antenati.cultura.gov.it/note-legali/).
+
+I dettagli sono in [SECURITY.md](https://github.com/gcerretani/antenati/blob/master/SECURITY.md).
+
+## Problemi comuni
+
+| Messaggio o sintomo | Che cosa fare |
+|---|---|
+| Manca la chiave API | imposta `OPENROUTER_API_KEY`, oppure lancia il comando in un terminale interattivo |
+| Limite di spesa raggiunto | rilancia con un `--max-cost` più alto: riparte da dove era |
+| Ricerca in pausa per la quota | aspetta il rinnovo, oppure premi Ctrl+C e riprendi più tardi |
+| Codex parte lentamente | la prima richiesta della quota può durare circa mezzo minuto |
+| Alcune pagine non lette | rilancia lo stesso comando; se succede ancora, abbassa `-n` |
+
+Per altri problemi apri una [segnalazione](https://github.com/gcerretani/antenati/issues), senza includere chiavi API.
