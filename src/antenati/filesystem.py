@@ -6,8 +6,10 @@ from __future__ import annotations
 
 import logging
 import os
+import sys
 import time
 from os import PathLike
+from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
@@ -49,3 +51,14 @@ def atomic_replace(source: str | PathLike[str], destination: str | PathLike[str]
             )
             time.sleep(delay)
             delay = min(delay * 2, _MAX_RETRY_DELAY)
+
+
+def user_data_dir() -> Path:
+    """The private folder where the operating system expects antenati to keep its data. It may not exist yet."""
+    if _IS_WINDOWS:
+        base = os.environ.get('LOCALAPPDATA') or Path.home() / 'AppData' / 'Local'
+    elif sys.platform == 'darwin':
+        base = Path.home() / 'Library' / 'Application Support'
+    else:
+        base = os.environ.get('XDG_DATA_HOME') or Path.home() / '.local' / 'share'
+    return Path(base) / 'antenati'

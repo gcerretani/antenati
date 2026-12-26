@@ -32,7 +32,8 @@ class OutputFormat(str, Enum):
     JSON = 'json'
 
 
-_EPILOG = f'{__copyright__} · {cli_ui.symbol("♥", "<3")} {_("Support this project")}: {__support__}'
+_SEARCH_HELP = _('To search surnames in a downloaded register: antenati search --help')
+_EPILOG = f'{_SEARCH_HELP}\n\n{__copyright__} · {cli_ui.symbol("♥", "<3")} {_("Support this project")}: {__support__}'
 
 app = typer.Typer(
     add_completion=False,
@@ -344,6 +345,12 @@ def cli(
 
 
 def main() -> None:
+    # A gallery URL is never one of these words, so `antenati URL` keeps working as it always did.
+    if sys.argv[1:2] in (['search'], ['models']):
+        from antenati import search_cli  # imports the image library, useless for downloads
+
+        search_cli.main()
+        return
     app(prog_name='antenati')
 
 

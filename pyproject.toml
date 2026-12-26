@@ -37,6 +37,7 @@ classifiers = [
     "Topic :: Utilities",
 ]
 dependencies = [
+    "pillow>=11,<14",
     "rich>=14,<16",
     "typer>=0.27,<1",
     "python-slugify>=8.0.4,<10",

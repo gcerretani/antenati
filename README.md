@@ -150,6 +150,36 @@ antenati https://antenati.cultura.gov.it/ark:/12657/an_ua19944535/w9DWR8x --exis
 
 `--dry-run --format json` returns the planned filenames, canvas IDs and IIIF source URLs instead of downloading anything.
 
+## Search surnames
+
+`antenati search` looks for surnames in the pages you downloaded, using AI models that read old handwriting:
+
+```text
+antenati search ./viareggio-1836 Rossi "De Luca"
+antenati search ./viareggio-1836 Rossi --with claude --pages 18,40-45 -o results.csv
+```
+
+Before sending anything it shows how many pages will leave your computer, who receives them and what it may cost, then asks for confirmation. Add `--dry-run` to see only that.
+
+| `--with` | Needs | Cost |
+|---|---|---|
+| `openrouter` (default) | An [OpenRouter](https://openrouter.ai/) API key, in `OPENROUTER_API_KEY` or typed when asked | Per page, up to `--max-cost` (0.50 USD unless changed) |
+| `claude` | Claude Code installed and signed in | Quota of your subscription |
+| `codex` | Codex installed and signed in | Quota of your subscription |
+| `ollama:MODEL` | [Ollama](https://ollama.com/) with a model that reads images | Free, on your computer |
+
+To choose the model, write it after a colon, as in `--with codex:gpt-6.2-sol`; `antenati models codex` lists those available.
+
+Every page flagged by the first look is read again by a model that is not told which surnames you want. The results are divided into:
+
+- **Confirmed** — the second reading found the surname, in the same or an equivalent spelling (`Rofsi` for `Rossi`).
+- **Similar readings** — it found a surname one letter away: a misreading, or another family.
+- **To check by eye** — only the first look saw it.
+
+Models make mistakes: always check the image, and do not take a surname that was not found as proof that it is absent. Pages that could not be read are listed separately.
+
+Press Ctrl+C to stop. The same command later continues from there, because answers already received are kept on your computer and not paid for again. The exit code is `0` if every page was read, `1` if some were not, `130` if you stopped it. Scripts need `--yes`, and can use `--format json`. See [SECURITY.md](https://github.com/gcerretani/antenati/blob/master/SECURITY.md) for where images, keys and answers go.
+
 ## Desktop app
 
 If you downloaded a standalone release executable, launch that application directly. If you installed from PyPI, run:

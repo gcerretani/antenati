@@ -10,6 +10,14 @@ To download registers, `antenati` only talks to the Portale Antenati and hosts i
 
 There is one exception, unrelated to downloads: at startup, or from **File > Check for updates** in the desktop app, `antenati` asks the GitHub API over HTTPS for the latest `antenati` release. The request carries no information about you, the installed version or your registers, although GitHub sees your IP address as with any connection. It only shows a notice, and the desktop app can open the release page in your browser; it never downloads or runs an update. Set `ANTENATI_NO_UPDATE_CHECK=1` to disable the automatic check. The command line skips it outside an interactive terminal and with `--format json`.
 
+The other exception is the optional `antenati search` command, which sends page images to the service you choose. It tells you who will receive them and asks for confirmation first (`--yes` skips the question):
+
+- **`openrouter`** (default): images go to `openrouter.ai`, which forwards them to the companies running the models. The API key is read from an environment variable or typed without being shown, is sent to no other host, and is never saved.
+- **`claude`**, **`codex`**: antenati runs the unmodified Claude Code or Codex program already installed and signed in on your computer, which sends the images to Anthropic or OpenAI. antenati never reads their credentials. If you configured an API key for them, usage is charged there, and the command says so.
+- **`ollama`**: images go to the Ollama server at `localhost:11434`, and antenati contacts no other host.
+
+Answers contain transcriptions of the pages. They are kept so that a repeated search costs nothing, in the `antenati/search` folder under `%LOCALAPPDATA%` (Windows), `~/Library/Application Support` (macOS) or `~/.local/share` (Linux). You can delete that folder at any time.
+
 Generic IIIF support, if added in the future, would use an explicit source profile rather than weakening this trust chain.
 
 ## Content integrity
