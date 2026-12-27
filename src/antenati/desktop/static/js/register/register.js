@@ -265,7 +265,8 @@ export class RegisterScreen extends Screen {
     this.viewer.names(this.highlight ? here.flatMap(f => f.places.map(box => ({ box, finding: f, name: person(f), current: f.id === this.finding?.id }))) : []);
     this.toggle.setAttribute('aria-pressed', String(this.highlight)); this.toggle.disabled = !here.length;
     const find = this.toFind();
-    this.look.disabled = find ? Boolean(this.finding_name) : !this.highlight || !here.some(f => f.id === this.finding?.id);
+    this.look.ariaDisabled = String(Boolean(find && this.finding_name));  // not `disabled`, which would lose the keyboard focus
+    this.look.disabled = !find && (!this.highlight || !here.some(f => f.id === this.finding?.id));
     this.look.title = !find ? `${t('Go to the name')} (Z)` : this.findHint();
     this.look.setAttribute('aria-label', !find ? t('Go to the name') : t('Find the name'));
     this.look.lastChild.textContent = !find ? t('Go to the name') : this.finding_name ? t('Looking for it…') : t('Find the name');
@@ -279,6 +280,7 @@ export class RegisterScreen extends Screen {
   }
 
   async findName() {
+    if (this.finding_name) return;
     const wanted = this.finding;
     this.finding_name = true; this.drawNames(); if (this.review) this.drawSide();
     const found = await act('locate', { register: this.data.id, id: wanted.id });

@@ -28,7 +28,7 @@ export function fill(node, ...children) {
   const active = document.activeElement, inside = active && active !== node && node.contains(active), key = inside && focusKey(active);
   node.replaceChildren(...children.flat(Infinity).filter(c => c !== null && c !== undefined && c !== false));
   if (!inside) return;
-  const again = active.isConnected ? active : [...node.querySelectorAll(FOCUSABLE)].find(n => focusKey(n) === key && n.getClientRects().length);  // not one that is folded away
+  const again = active.isConnected ? active : [...node.querySelectorAll(FOCUSABLE)].find(n => focusKey(n) === key && !n.disabled && n.getClientRects().length);  // not one that is folded away
   const title = $('#view h1');  // where everything else starts
   if (title) title.tabIndex = -1;
   const caret = again && again !== active && active.selectionStart;

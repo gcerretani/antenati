@@ -201,7 +201,7 @@ export class SearchForm {
     if (this.send.disabled || !this.agreed) return;
     this.send.disabled = true;
     const max_cost = Number(this.limit.value) || 0;
-    if (await act('search', { plan: this.agreed, max_cost }) === undefined) { this.changed(); return; }  // a new plan, for another try
+    if (await act('search', { plan: this.agreed, max_cost }) === undefined) { this.names.focus(); this.changed(); this.eager = true; return; }  // a new plan, for another try
     if (max_cost !== app.state.settings.max_cost) await saveSettings({ max_cost });
     app.drafts.delete(this.draft);
     await poll();

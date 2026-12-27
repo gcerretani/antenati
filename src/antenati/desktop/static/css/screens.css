@@ -85,7 +85,7 @@ form:has(> .how[open]) > .sending { position: static; }  /* it would cover the o
 .done-no b { text-decoration: line-through; text-decoration-thickness: 1px; }
 
 .which small { display: block; } .which { border: 0; padding: 8px 10px 12px 41px; display: grid; gap: 6px; min-width: 0; } .which legend { float: left; padding: 0; font-weight: 600; } .which legend + * { clear: both; } .ask .which { padding: 0; }
-.filters > summary { display: flex; align-items: center; gap: 10px; list-style-position: inside; }
+.filters > summary .tag { margin-left: 10px; }
 
 /* The review one at a time */
 .ask { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }

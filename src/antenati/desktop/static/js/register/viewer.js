@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2018 Giovanni Cerretani
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The image of a page with the names found on it. It opens whole; the wheel, the buttons or a click on a name zoom in.
-import { el } from '../dom.js';
+import { el, fill } from '../dom.js';
 import { t } from '../text.js';
 
 const MARGIN = 20, LARGEST = 6;
@@ -95,9 +95,9 @@ export class Viewer {
   // places: [{ box: [left, top, right, bottom] from 0 to 1, finding, name, current }]
   names(places) { this.places = places; this.next = 0; if (!this.sheet.hidden) this.draw(); }
   draw() {
-    this.marks.replaceChildren(...this.places.map(({ box: [left, top, right, bottom], name: text, current }, index) => {
+    fill(this.marks, this.places.map(({ box: [left, top, right, bottom], finding, name: text, current }, index) => {
       const px = (right - left) * .16, py = (bottom - top) * .18;  // the models may be off by a few letters
-      const name = el('button', { type: 'button', class: current ? 'match current' : 'match', title: text, 'aria-label': text, 'data-index': String(index), onclick: e => { if (e.detail === 0) this.pick(index); } });  // the mouse is handled by the stage
+      const name = el('button', { type: 'button', class: current ? 'match current' : 'match', title: text, 'aria-label': text, 'data-index': String(index), 'data-key': `match-${finding.id}-${left}`, onclick: e => { if (e.detail === 0) this.pick(index); } });  // the mouse is handled by the stage
       Object.assign(name.style, { left: `${(left - px) * 100}%`, top: `${(top - py) * 100}%`, width: `${(right - left + 2 * px) * 100}%`, height: `${(bottom - top + 2 * py) * 100}%` });
       return name;
     }));

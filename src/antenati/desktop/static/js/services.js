@@ -53,15 +53,18 @@ export function readinessText(r) {
 
 /** The form for the OpenRouter key. `done` runs when the key works. It is used here and inside the search form. */
 export function keyForm(done) {
-  const key = el('input', { type: 'password', autocomplete: 'off', placeholder: 'sk-or-…' }), remember = el('input', { type: 'checkbox' }), problem = el('p', { role: 'alert', hidden: true });
+  const key = el('input', { type: 'password', autocomplete: 'off', placeholder: 'sk-or-…' }), remember = el('input', { type: 'checkbox' }), problem = el('p', { id: 'wrong-key', role: 'alert', hidden: true });
+  key.setAttribute('aria-describedby', 'wrong-key');
   const send = el('button.b', { type: 'button', onclick: async () => {
+    if (send.ariaDisabled === 'true') return;
     if (!key.value.trim()) { key.focus(); return; }
-    send.disabled = true;
+    send.ariaDisabled = 'true';
     let state;
     try { state = await call('set_key', { service: 'openrouter', key: key.value, remember: remember.checked }); } catch (error) { state = { problem: 'error', error }; }
-    send.disabled = false;
+    send.ariaDisabled = 'false';
     const refused = ['bad_key', 'error'].includes(state.problem);  // with any other problem the key was accepted
     problem.hidden = !refused;
+    key.setAttribute('aria-invalid', String(refused));
     if (refused) { fill(problem, problemText(state)); return; }
     answers.set('openrouter', Promise.resolve(state));
     await refreshState();

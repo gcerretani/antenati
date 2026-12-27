@@ -26,6 +26,9 @@ export class Review {
     if (at !== this.at) this.who = false;
     this.at = Math.max(0, Math.min(this.ids.length, at));
     this.screen.choose(this.finding);
+    // Another question: it must be seen, and read aloud, before anything can be answered.
+    this.screen.side.scrollTop = 0;
+    ($('[data-landing]', this.screen.side) ?? $('h1', this.screen.side))?.focus();
   }
 
   async answer(value) {
@@ -77,7 +80,7 @@ export class Review {
       el('h1', { tabindex: -1, 'data-landing': true, 'data-key': 'question' }, !f.acts.length ? t('Do you read {surname} on page {page}?', f) : many(f) ? t('Is anyone here who you are looking for?') : t('{person}: is this who you are looking for?', { person: person(f) })),
       el('div.records', {}, records(f, { others: true })), agentNote(f),
       el('p', { class: f.status === 'confirmed' ? 'note good' : 'note warn' }, evidence),
-      screen.toFind() && el('p.where', {}, t('Where it is written on the page is not known.'), ' ', el('button.b', { type: 'button', disabled: Boolean(screen.finding_name), title: screen.findHint(), onclick: () => screen.findName() }, icon('target'), screen.finding_name ? t('Looking for it…') : t('Find the name'))),
+      screen.toFind() && el('p.where', {}, t('Where it is written on the page is not known.'), ' ', el('button.b', { type: 'button', 'aria-disabled': String(Boolean(screen.finding_name)), title: screen.findHint(), onclick: () => screen.findName() }, icon('target'), screen.finding_name ? t('Looking for it…') : t('Find the name'))),
       el('div.answers', {}, this.away() && el('div.note.stack', {}, el('p', {}, t('You are looking at page {number}, the question is about page {page}.', { number: screen.page, page: f.page })), el('div', {}, el('button.b', { type: 'button', onclick: () => this.comeBack() }, icon('back'), t('Back to page {page}', f), app.state.settings.shortcuts && el('kbd', { 'aria-hidden': 'true' }, 'Z')))),
         screen.markButtons(m => this.answer(m), { keys: true })),
       el('div.row', {}, el('button.b.plain', { type: 'button', disabled: this.at === 0, onclick: () => this.go(this.at - 1) }, t('Previous')), el('button.b.plain', { type: 'button', onclick: () => this.go(this.at + 1) }, t('Skip'))),

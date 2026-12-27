@@ -23,6 +23,7 @@ import { RegisterScreen } from './register/register.js';
 // The part of the address after "#" says what is on screen: "#register/ID" opens a register. The Back button works by itself.
 const SCREENS = { registers: RegistersScreen, surnames: SurnamesScreen, search: SearchScreen, add: AddScreen, readers: ReadersScreen, about: AboutScreen, help: HelpScreen, register: RegisterScreen };
 let screen = null;
+let opening = null, looking = false;  // the screen that is arriving, and whether the user will write in its field
 let offered = null;  // the message in the corner about a job that ended: which job, and where it leads
 
 async function route() {
@@ -82,6 +83,7 @@ function endOfMany(name, jobs) {
 
 const WRITING = 'input:not([type=checkbox], [type=radio])';  // where every key is for the text
 addEventListener('keydown', event => {
+  if (looking) return;
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z' && !$('dialog[open]') && !event.target.closest(WRITING) && screen.undo) { event.preventDefault(); screen.undo(); return; }
   if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey || $('dialog[open]') || event.target.closest(`${WRITING}, select, #menu, #toast`)) return;
   if ([' ', 'Enter'].includes(event.key) && event.target.closest('input, summary')) return;  // they press it
@@ -93,13 +95,19 @@ addEventListener('keydown', event => {
 });
 
 async function lookForRegister() {
-  if (!(screen instanceof RegistersScreen)) { location.hash = '#registers'; await new Promise(done => setTimeout(done, 300)); }
+  if (!(screen instanceof RegistersScreen)) {
+    looking = true;
+    location.hash = '#registers';
+    await new Promise(done => addEventListener('hashchange', done, { once: true }));
+    await opening;
+    looking = false;
+  }
   $('input[type=search]', $('#view'))?.focus();
 }
 
 await loadMessages();
 await refreshState();
-addEventListener('hashchange', route);
+addEventListener('hashchange', () => { opening = route(); });
 readiness(app.state.settings.service);  // it takes some seconds: with luck it is known before the user needs it
 await route();
 await poll();

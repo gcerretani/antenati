@@ -55,7 +55,7 @@ export class HelpScreen extends Screen {
     fill(this.view, el('div.page', {}, el('h1', { tabindex: -1 }, t('Guide')), el('div', {}, search), none,
       el('div.questions', {}, Object.entries(TOPICS()).map(([key, [question, lines, picture]]) => el('details', { open: key === (wanted ?? 'start'), 'data-topic': key }, el('summary', {}, el('h2', {}, question)), el('ul', {}, lines.map(line => el('li', {}, line))), picture?.()))),
       el('section.stack', { 'data-topic': 'keys' }, el('h2', {}, t('Keys')), keyList(SHORTCUTS())),
-      el('p', {}, link('https://gcerretani.github.io/antenati/', t('The complete guide, on the internet')), ' · ', link('https://github.com/gcerretani/antenati/issues', t('Report a problem')))));
+      el('div.row.links', {}, link('https://gcerretani.github.io/antenati/', t('The complete guide, on the internet')), link('https://github.com/gcerretani/antenati/issues', t('Report a problem')))));
     if (wanted) $(`[data-topic="${CSS.escape(wanted)}"]`, this.view)?.scrollIntoView({ block: 'nearest' });
   }
 }
