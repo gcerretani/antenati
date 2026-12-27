@@ -26,9 +26,11 @@ echo "The window has $colours colours"
 test "$colours" -gt 50
 
 python3 -m pip install --quiet --target /tmp/tools pytest==9.2.0 responses==0.26.3
-mkdir /tmp/work
+# pytest colours differences with a part of Pygments that the package leaves out.
+mkdir /tmp/work /tmp/whole
+cp -r /tmp/tools/pygments /tmp/whole/
 cp -r /src/tests /src/pyproject.toml /src/docs /src/skills /src/README.md /src/CHANGELOG.md /tmp/work/
-(cd /tmp/work && PYTHONPATH=/usr/lib/antenati:/tmp/tools python3 -m pytest -q -p no:cacheprovider -m 'not integration')
+(cd /tmp/work && PYTHONPATH=/tmp/whole:/usr/lib/antenati:/tmp/tools python3 -m pytest -q -p no:cacheprovider -m 'not integration')
 
 apt-get remove -y -qq antenati > /dev/null
 test ! -e /usr/lib/antenati
