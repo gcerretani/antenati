@@ -114,8 +114,7 @@ export class RegistersScreen extends Screen {
     fill(this.chips, chips.length > 1 && chips.map(([key, f, count]) => el('button', { type: 'button', 'data-key': `filter-${key}`, 'aria-pressed': String(filter === key), onclick: () => { filter = key; this.drawList(); } }, `${f.name()} (${count})`)));
   }
 
-  // One register alone needs no titles above it.
-  get grouped() { return this.registers.length > 1 ? app.state.settings.group_by : 'none'; }
+  get grouped() { return app.state.settings.group_by; }
 
   showAll() { filter = 'all'; wanted = ''; this.draw(); }
 
@@ -181,7 +180,7 @@ export class RegistersScreen extends Screen {
       r.later > 0 && el('span.tag.later', {}, t('{count} not sure', { count: r.later })),
       results > 0 && !r.to_judge && !r.later && el('span.tag', {}, t('All judged')),
     ];
-    const byPlace = this.registers.length > 1 && this.grouped !== 'archive' && archive(r);  // the title does not say it
+    const byPlace = this.grouped !== 'archive' && archive(r);  // the title does not say it
     const about = r.damaged ? t('The data of this register cannot be read: {folder}', r) : r.exists ? [byPlace, pagesText(r), !inPlace && t('used on {day}', { day: day(r.used) })].filter(Boolean).join(' · ') : t('Folder not found: {folder}', r);
     const title = r.damaged ? t('Unreadable register') : inPlace ? kindAndYear(r) : r.title;
     const main = [

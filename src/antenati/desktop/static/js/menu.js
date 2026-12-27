@@ -19,7 +19,6 @@ function bar(name) {
     const node = el('div.work', {}, where, what, turn, parts.bar, parts.text, queue, stop);
     bars[name] = { node, update: job => {
       const now = app.jobs[name], many = now.batch.of > 1;
-      requestAnimationFrame(() => { node.hidden = !many && Boolean($('#view [data-running]')); });  // the screen already shows it
       parts.update(job); stop.ariaDisabled = String(job.stopping); turn.hidden = !many;
       if (many) turn.textContent = t('Register {at} of {of}', now.batch);
       what.textContent = name === 'search' ? `${job.request.surnames.join(', ')}: ${job.title}` : job.title;

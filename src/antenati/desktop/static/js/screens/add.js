@@ -115,7 +115,7 @@ export class AddScreen extends Screen {
     fill(this.stop, icon('stop'), t('Stop'));
     this.stop.classList.remove('icon');
     this.name = el('p'); this.queue = el('div');
-    fill(this.work, el('div.panel.stack', { 'data-running': true }, el('h2', {}, t('Downloading')), this.name, this.bar.bar, el('p', { 'aria-live': 'off' }, this.bar.text), el('p.soft', {}, t('In the meantime you can use the rest of the app, or add another register.')), this.queue, el('div', {}, this.stop)));
+    fill(this.work, el('div.panel.stack', {}, el('h2', {}, t('Downloading')), this.name, this.bar.bar, el('p', { 'aria-live': 'off' }, this.bar.text), el('p.soft', {}, t('In the meantime you can use the rest of the app, or add another register.')), this.queue, el('div', {}, this.stop)));
     this.drawQueue(app.jobs.download);
   }
 
