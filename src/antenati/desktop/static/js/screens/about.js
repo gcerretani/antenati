@@ -22,6 +22,7 @@ export class AboutScreen extends Screen {
     fill(this.view, el('div.page', {}, el('h1', { tabindex: -1 }, 'Antenati'), el('p', {}, t('Version {version}', app.state)),
       update && el('div.note.row', {}, el('span.grow', {}, t('Version {version} is available.', update)), el('button.b', { type: 'button', onclick: () => openWebsite(update.url) }, t('Go to the download'))),
       el('p', {}, t('Independent and unofficial program, not connected to the Portale Antenati or the Ministry of Culture.'), ' ', t('The images come directly from the portal to your computer, and do not pass through servers of the project. They remain subject to the terms of use of the portal.'), ' ', link('https://antenati.cultura.gov.it/note-legali/', t('Terms of use'))),
+      el('p', {}, t('Free software under the GPL 3 licence or later, distributed without any warranty.'), ' ', link('https://github.com/gcerretani/antenati/blob/master/LICENSE', t('Licence'))),
       el('div.row.links', {}, el('a', { href: '#help' }, t('Guide')), link('https://github.com/gcerretani/antenati/issues', t('Report a problem')), link(support, t('Support the project'))),
       el('div.row', {}, el('label.beside', {}, t('Colours'), theme), el('label.beside', {}, t('Language'), language)),
       el('label.check', {}, keys, t('Use single keys, such as 1, 2, 3 and N, as commands')),
