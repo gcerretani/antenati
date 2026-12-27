@@ -35,6 +35,7 @@ The per-image SHA-256 recorded in `.antenati-index.json` (see [README.md](https:
 - CI runs [`pip-audit`](https://github.com/gcerretani/antenati/blob/master/.github/workflows/security.yml) against runtime and release-tooling dependencies on every push/PR and on a weekly schedule, so known vulnerable dependencies fail the build.
 - Release build/packaging tooling (`build`, `pyinstaller`, `cyclonedx-bom`) is pinned to exact versions in `requirements/release.txt`.
 - Each PyInstaller executable published in a GitHub release is accompanied by a CycloneDX SBOM (`.cdx.json`) describing its Python dependency tree.
+- Release files carry a signed [attestation](https://docs.github.com/actions/security-guides/using-artifact-attestations-to-establish-provenance-for-builds) of the workflow and commit that built them, from version 8.0: `gh attestation verify FILE --repo gcerretani/antenati`.
 - PyPI publication uses [Trusted Publishing](https://docs.pypi.org/trusted-publishers/) (OIDC); no long-lived PyPI API token is stored in repository secrets.
 
 ## Reporting a vulnerability
