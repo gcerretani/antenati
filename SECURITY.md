@@ -12,7 +12,7 @@ There is one exception, unrelated to downloads: at startup, or from **File > Che
 
 The other exception is the optional `antenati search` command, which sends page images to the service you choose. It tells you who will receive them and asks for confirmation first (`--yes` skips the question):
 
-- **`openrouter`** (default): images go to `openrouter.ai`, which forwards them to the companies running the models. The API key is read from an environment variable or typed without being shown, is sent to no other host, and is never saved.
+- **`openrouter`** (default): images go to `openrouter.ai`, which forwards them to the companies running the models. The API key is read from an environment variable, or typed without being shown, and is sent to no other host. It is saved only if you ask, with `antenati key save` or **Remember it on this computer** in the desktop app, and only in the credential store of the operating system, never in a file. `antenati key delete` removes it.
 - **`claude`**, **`codex`**: antenati runs the unmodified Claude Code or Codex program already installed and signed in on your computer, which sends the images to Anthropic or OpenAI. antenati never reads their credentials. If you configured an API key for them, usage is charged there, and the command says so.
 - **`ollama`**: images go to the Ollama server at `localhost:11434`, and antenati contacts no other host.
 
@@ -43,4 +43,4 @@ Please report security issues privately via a [GitHub security advisory](https:/
 
 ## Desktop app in preview
 
-`antenati-desktop` shows a page served by the program itself on `127.0.0.1`, on a port that changes every time. Each request needs a secret that only the window receives, and the exact address of the server, so other web pages cannot use it. The page loads nothing from the internet. Images are served only from the registers in the list, by page number. An API key typed in the app stays in memory until it is closed.
+`antenati-desktop` shows a page served by the program itself on `127.0.0.1`, on a port that changes every time. Each request needs a secret that only the window receives, and the exact address of the server, so other web pages cannot use it. The page loads nothing from the internet. Images are served only from the registers in the list, by page number. An API key typed in the app stays in memory until it is closed, unless you ask to remember it. **Connect your account** opens the sign-in of Claude Code or Codex in its own window: antenati sees neither the password nor the credentials.

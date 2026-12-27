@@ -19,6 +19,7 @@ from antenati.desktop import searches, settings
 from antenati.desktop.api import Api
 from antenati.desktop.messages import MESSAGES
 from antenati.desktop.server import STATIC, serve
+from antenati.download_worker import Failed
 
 
 @pytest.fixture
@@ -49,8 +50,11 @@ def folder(tmp_path):
 
 
 def test_every_text_is_translated_with_the_same_values():
-    source = ''.join((STATIC / name).read_text(encoding='utf-8') for name in ('app.js', 'viewer.js'))
-    used = set(re.findall(r"\bt\('((?:[^'\\]|\\.)*)'", source))
+    source = ''.join(p.read_text(encoding='utf-8') for p in Path(STATIC, 'js').rglob('*.js'))
+    text = r"'((?:[^'\\]|\\.)*)'"
+    pairs = re.findall(r"\btn\((?:[^'()]|\([^)]*\))*?" + text + r',\s*' + text, source)  # tn(count, 'one', 'many')
+    used = {*re.findall(r'\bt\(' + text, source), *(t for pair in pairs for t in pair)}
+    used |= set(re.findall(r'words\[' + text, Path(STATIC).with_name('window.py').read_text(encoding='utf-8')))
     assert used == {row[0] for row in MESSAGES}
     for row in MESSAGES:
         fields = [{f for _t, f, _s, _c in Formatter().parse(text) if f} for text in row]
@@ -109,6 +113,7 @@ def test_settings_are_kept_but_keys_are_not(app, tmp_path):
     assert call('set_settings', nonsense=1).status_code == 400
     api.searches.keys['openrouter'] = 'secret-key'
     call('set_settings', service='claude')
+    assert call('state').json()['result']['keys'] == {'openrouter': 'session'}
     saved = settings._file().read_text(encoding='utf-8')
     assert json.loads(saved)['service'] == 'claude' and 'secret-key' not in saved
     assert Api().state()['settings']['max_cost'] == 1.0
@@ -133,8 +138,16 @@ def test_search_runs_in_the_background_and_is_saved(app, folder, monkeypatch):
     assert library.registers()[0]['surnames'] == ['Rossi']
 
 
-def test_static_files_are_complete():
-    assert {p.name for p in Path(STATIC).iterdir()} == {'index.html', 'app.css', 'app.js', 'viewer.js'}
+def test_every_file_of_the_page_exists_and_is_served(app):
+    _api, server, session, _call = app
+    static = Path(STATIC)
+    wanted = {'index.html', *re.findall(r'(?:href|src)="/?((?:css|js)/[^"]+)"', (static / 'index.html').read_text(encoding='utf-8'))}
+    for script in static.rglob('*.js'):
+        for name in re.findall(r"^import .*from '([^']+)'", script.read_text(encoding='utf-8'), re.M):
+            wanted.add((script.parent / name).resolve().relative_to(static.resolve()).as_posix())
+    assert wanted == {p.relative_to(static).as_posix() for p in static.rglob('*') if p.is_file()}
+    for name in wanted:
+        assert session.get(f'http://{server.host}/{"" if name == "index.html" else name}').status_code == 200, name
 
 
 def test_a_name_is_located_by_who_already_read_the_page(app, folder, monkeypatch):
@@ -159,3 +172,57 @@ def test_a_name_is_located_by_who_already_read_the_page(app, folder, monkeypatch
     assert asked == [(1, [('Rossi', 'Rofsi')])]
     assert library.results(folder)['findings'][0]['places'] == [[0.1, 0.1, 0.2, 0.12]]
     assert call('locate', register=register, id='x').json()['error']['code'] == 'unknown_id'
+
+
+def test_a_key_is_remembered_only_if_asked(app, monkeypatch):
+    from antenati.desktop import api as api_module
+    from antenati.search import keys
+
+    _api, _server, _session, call = app
+    monkeypatch.delenv('OPENROUTER_API_KEY', raising=False)
+    monkeypatch.setattr(api_module, 'check', lambda *a, **k: {'service': 'openrouter', 'ready': True, 'problem': None})
+    source = lambda: call('state').json()['result']['keys']['openrouter']  # noqa: E731
+    assert call('set_key', service='openrouter', key='sk-1').json()['result']['ready'] and source() == 'session' and keys.find('openrouter') is None
+    call('set_key', service='openrouter', key='sk-1', remember=True)
+    assert source() == 'saved' and keys.find('openrouter') == ('sk-1', 'saved')
+    call('forget_key', service='openrouter')
+    assert source() is None and keys.find('openrouter') is None
+
+
+def test_pages_already_read_are_not_sent_again(app, folder, monkeypatch):
+    _api, _server, _session, call = app
+    monkeypatch.setenv('OPENROUTER_API_KEY', 'x')
+    request = {'register': library.register_id(folder), 'surnames': ['Rossi'], 'reader': 'openrouter'}
+    library.save_search(folder, 'openrouter', ['Rossi'], [], ['pag-01.jpg'])
+    plan = call('plan', **request).json()['result']
+    assert (plan['pages'], plan['already_read']) == (1, 1)
+    library.save_search(folder, 'openrouter', ['Rossi'], [], ['pag-02.jpg'])
+    assert call('plan', **request).json()['result']['pages'] == 0
+    assert call('search', **request).json()['error']['code'] == 'all_read'
+    assert call('recent_surnames').json()['result'] == ['Rossi']
+
+
+def test_a_register_is_forgotten_restored_and_found_again(app, folder):
+    api, _server, _session, call = app
+    register = library.register_id(folder)
+    call('forget', register=register)
+    assert call('registers').json()['result'] == []
+    call('restore', register=register)
+    moved = folder.rename(folder.with_name('moved'))
+    assert not call('registers').json()['result'][0]['exists']
+    api.pick_folder = lambda: str(moved)
+    assert call('relocate', register=register).json()['result'] == library.register_id(moved)
+    [row] = call('registers').json()['result']
+    assert row['exists'] and row['folder'] == str(moved.resolve())
+
+
+def test_completing_a_register_is_tied_to_it_from_the_start(app, folder, monkeypatch):
+    """So that it can be tried again even if it stops before the first page."""
+    api, _server, _session, call = app
+    started = []
+    monkeypatch.setattr(library, 'origin', lambda register: {'folder': str(folder), 'url': 'https://x/ark:/1/2', 'size': 0, 'descriptive_names': False})
+    monkeypatch.setattr(api.downloads._worker, 'start', started.append)
+    register = library.register_id(folder)
+    assert call('complete', register=register).status_code == 200
+    assert started[0].output_dir == str(folder) and call('jobs').json()['result']['download']['register'] == register
+    api.downloads._worker.events.put(Failed('stopped', 'network'))

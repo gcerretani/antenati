@@ -1,0 +1,61 @@
+// SPDX-FileCopyrightText: 2018 Giovanni Cerretani
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Pieces used by more than one screen.
+import { $, el, fill, icon } from './dom.js';
+import { t } from './text.js';
+import { openWebsite } from './api.js';
+
+/** A button with only an icon: its name is read aloud and shown when the mouse is over it. */
+export const iconButton = (name, label, onclick, more = {}) => el('button.b.icon', { type: 'button', title: label, 'aria-label': label, onclick, ...more }, icon(name));
+export const link = (url, text) => el('a', { href: url, onclick: e => { e.preventDefault(); openWebsite(url); } }, text);
+export const skeleton = () => el('div.page', { 'aria-busy': 'true' }, el('div.skeleton'), el('div.skeleton'));
+
+/** A short message in a corner, perhaps with a button. `lasting` keeps it until it is closed. */
+let hiding;
+export function toast(text, action = null, { lasting = false } = {}) {
+  const box = $('#toast'), hide = () => { box.classList.remove('on'); hiding = setTimeout(() => fill(box), 300); };
+  clearTimeout(hiding);
+  fill(box, el('span', {}, text),
+    action && el('button', { type: 'button', onclick: () => { hide(); action.run(); } }, action.label),
+    (action || lasting) && el('button', { type: 'button', 'aria-label': t('Close'), onclick: hide }, icon('remove')));
+  box.classList.add('on');
+  if (!lasting) hiding = setTimeout(hide, action ? 10000 : 6000);
+}
+
+/** Say something to those who use a screen reader, without showing it. */
+export function announce(text) { $('#live').textContent = text; }
+
+/** A question in the middle of the window. The answer is true only if the user presses the main button. */
+export function ask({ title, body, yes, danger = false }) {
+  const box = $('#dialog');
+  return new Promise(answer => {
+    let agreed = false;
+    fill(box, el('form.stack', { method: 'dialog', onsubmit: () => { agreed = true; } },
+      el('h2', { id: 'dialog-title' }, title), body,
+      el('div.row.end', {}, el('button.b', { type: 'button', onclick: () => box.close() }, t('Cancel')), el(danger ? 'button.b.danger' : 'button.b.main', {}, yes))));
+    box.setAttribute('aria-labelledby', 'dialog-title');
+    box.addEventListener('close', () => answer(agreed), { once: true });
+    box.showModal();
+  });
+}
+
+/** A button that opens a list of commands: [{ icon, text, run, disabled }]. */
+export function menuButton(label, items) {
+  const menu = el('details.menu', {
+    onkeydown: e => { if (e.key === 'Escape' && menu.open) { e.stopPropagation(); menu.open = false; $('summary', menu).focus(); } },
+    onfocusout: e => { if (!menu.contains(e.relatedTarget)) menu.open = false; },
+  }, el('summary.b.icon', { title: label, 'aria-label': label }, icon('more')),
+    el('div', {}, items.filter(Boolean).map(i => el('button', { type: 'button', disabled: Boolean(i.disabled), onclick: () => { menu.open = false; i.run(); } }, icon(i.icon), i.text))));
+  return menu;
+}
+
+/** A progress bar with its text. `update` takes a job as sent by Python. */
+export function progress(job) {
+  const bar = el('progress', { max: 1, value: 0 }), text = el('span');
+  const update = j => {
+    if (j.total) { bar.max = j.total; bar.value = j.done; } else bar.removeAttribute('value');
+    text.textContent = j.stopping ? t('Stopping…') : j.total ? t('{done} of {total} pages', j) : t('Getting ready…');
+  };
+  update(job);
+  return { bar, text, update };
+}

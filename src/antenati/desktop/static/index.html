@@ -5,13 +5,16 @@
 <meta name="viewport" content="width=device-width">
 <title>Antenati</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/components.css">
+<link rel="stylesheet" href="css/screens.css">
 </head>
 <body>
 <nav id="menu"></nav>
 <main id="view" tabindex="-1"></main>
-<div id="toast" role="status" aria-live="polite"></div>
+<div id="toast" role="status"></div>
+<div id="live" class="unseen" role="status"></div>
 <dialog id="dialog"></dialog>
-<script type="module" src="app.js"></script>
+<script type="module" src="js/main.js"></script>
 </body>
 </html>

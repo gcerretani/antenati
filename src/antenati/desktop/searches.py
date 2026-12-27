@@ -4,18 +4,19 @@
 
 from __future__ import annotations
 
-import os
 import threading
 import time
 from pathlib import Path
 from typing import Any
 
 from antenati import library
+from antenati.cli_json import error_code
 from antenati.errors import InputError
 from antenati.filesystem import user_data_dir
-from antenati.search import PageResult, Report, clean_surnames, load_pages, locate, parse_reader, search, select_pages
+from antenati.search import PageResult, Report, clean_surnames, keys, load_pages, locate, parse_reader, search, select_pages
 from antenati.search import cli_tools as tools
 from antenati.search.export import finding_payload, report_payload
+from antenati.search.pages import Page
 from antenati.search.recipes import Reader
 
 
@@ -24,28 +25,41 @@ class Searches:
 
     def __init__(self) -> None:
         self.job: dict[str, Any] | None = None
-        self.keys: dict[str, str] = {}  # API keys, only for this session: never written anywhere
+        self.keys: dict[str, str] = {}  # API keys the user did not want to save: only for this session
         self._lock = threading.Lock()
         self._cancel = threading.Event()
 
     def key(self, reader: Reader) -> str | None:
-        if not reader.key_variable:
-            return None
-        return self.keys.get(reader.service) or os.environ.get(reader.key_variable, '').strip() or None
+        found = (self.keys[reader.service], 'session') if reader.service in self.keys else keys.find(reader.service)
+        return found[0] if found else None
 
-    def plan(self, register: str, surnames: list[str], reader: str, pages: str = '', quick: bool = False, highlight: bool = True) -> dict[str, Any]:
-        """Who would receive how many pages, and what it may cost. Nothing is sent."""
+    def key_source(self, service: str) -> str | None:
+        """Where the key of a service comes from: ``session``, ``environment`` or ``saved``."""
+        if service in self.keys:
+            return 'session'
+        return found[1] if (found := keys.find(service)) else None
+
+    def _selected(self, register: str, surnames: list[str], reader: str, pages: str, quick: bool) -> tuple[Path, list[str], Reader, list[Page], int]:
+        """Only the pages that this reader has not read yet for these surnames: what is known is not sent again."""
         folder = library.folder_of(register)
+        if not folder.is_dir():
+            raise InputError('folder_missing', f'The folder {folder} does not exist.')
         wanted, chosen = clean_surnames(surnames), parse_reader(reader)
         selected = load_pages(folder)
         if pages.strip():
             selected = select_pages(selected, pages)
         known = library.already_read(folder, chosen.name, wanted, quick=quick)
+        new = [p for p in selected if p.path.name not in known]
+        return folder, wanted, chosen, new, len(selected) - len(new)
+
+    def plan(self, register: str, surnames: list[str], reader: str, pages: str = '', quick: bool = False, highlight: bool = True) -> dict[str, Any]:
+        """Who would receive how many pages, and what it may cost. Nothing is sent."""
+        _folder, wanted, chosen, selected, already_read = self._selected(register, surnames, reader, pages, quick)
         recipe = chosen.recipe
         return {
             'surnames': wanted,
             'pages': len(selected),
-            'already_read': sum(p.path.name in known for p in selected),
+            'already_read': already_read,
             'recipient': chosen.recipient,
             'subscription': chosen.uses_account and not chosen.billed_to,
             'billed_to': chosen.billed_to,
@@ -61,11 +75,9 @@ class Searches:
         self, register: str, surnames: list[str], reader: str, pages: str = '', max_cost: float = 0.50, quick: bool = False, highlight: bool = True
     ) -> None:
         """Only called after the user saw the plan and agreed."""
-        folder = library.folder_of(register)
-        wanted, chosen = clean_surnames(surnames), parse_reader(reader)
-        selected = load_pages(folder)
-        if pages.strip():
-            selected = select_pages(selected, pages)
+        folder, wanted, chosen, selected, _already_read = self._selected(register, surnames, reader, pages, quick)
+        if not selected:
+            raise InputError('all_read', 'These pages were already read for these surnames.')
         key = self.key(chosen)
         if chosen.key_variable and not key:
             raise InputError('missing_key', 'The API key is missing.')
@@ -80,6 +92,7 @@ class Searches:
                 'request': {'surnames': wanted, 'reader': chosen.name, 'pages': pages, 'quick': quick},
             }  # fmt: skip
             self.job = job
+        library.begin_search(folder, chosen.name, wanted, [p.path.name for p in selected], quick=quick)
 
         def on_page(result: PageResult, report: Report) -> None:
             findings = [finding_payload(result, f) for f in result.findings]
@@ -109,7 +122,7 @@ class Searches:
                 )
                 job['state'] = 'done'
             except Exception as e:
-                job.update(error=str(e), state='failed')
+                job.update(error={'code': error_code(e), 'message': str(e)}, state='failed')
 
         threading.Thread(target=run, daemon=True, name='antenati-search').start()
 

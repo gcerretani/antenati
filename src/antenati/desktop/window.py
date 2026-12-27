@@ -23,11 +23,19 @@ def main() -> None:
         sys.exit('The desktop app needs pywebview: pip install "antenati[desktop]"')
 
     from antenati.desktop.api import Api
+    from antenati.desktop.messages import catalog
     from antenati.desktop.server import serve
+    from antenati.i18n import get_language
 
     api = Api()
     server = serve(api)
-    window = webview.create_window('Antenati', server.url, width=1360, height=860, min_size=(980, 640))
+    words = catalog(get_language())
+    closing = {
+        'global.quitConfirmation': words['A search or a download is in progress. Close anyway? What is already done is kept.'],
+        'global.quit': words['Close'],
+        'global.cancel': words['Cancel'],
+    }
+    window = webview.create_window('Antenati', server.url, width=1360, height=860, min_size=(800, 500), text_select=True, zoomable=True, localization=closing)
     assert window is not None
 
     def pick(kind: webview.FileDialog, save_filename: str = '') -> str | None:
@@ -36,6 +44,11 @@ def main() -> None:
 
     api.pick_folder = lambda: pick(webview.FileDialog.FOLDER)
     api.pick_file = lambda name: pick(webview.FileDialog.SAVE, save_filename=name)
+
+    def ask_if_busy() -> None:
+        window.confirm_close = api.busy()  # read by pywebview just after this event
+
+    window.events.closing += ask_if_busy
     webview.start()
     api.close()
     server.shutdown()

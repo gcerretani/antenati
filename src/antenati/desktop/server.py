@@ -69,7 +69,10 @@ class Handler(BaseHTTPRequestHandler):
         for name, value in {**fixed, **{k.replace('_', '-'): v for k, v in headers.items()}}.items():
             self.send_header(name, value)
         self.end_headers()
-        self.wfile.write(body)
+        try:
+            self.wfile.write(body)
+        except ConnectionError:  # the page went elsewhere before the image arrived
+            logger.debug('The window did not wait for %s', self.path)
 
     def _json(self, status: int, data: Any) -> None:
         self._send(status, json.dumps(data, ensure_ascii=False).encode(), 'application/json')
@@ -109,7 +112,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             _empty, _image, register, number = path.split('/')
             width = int(query.get('width', ['2400'])[0])
-            page = next(p for p in load_pages(library.folder_of(register)) if p.number == int(number))
+            page = next(p for p in load_pages(library.folder_of(register)) if number == 'first' or p.number == int(number))
             if width not in WIDTHS:
                 return self._refuse(400)
             render = _thumbnail if width == WIDTHS[0] else _picture

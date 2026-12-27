@@ -1,0 +1,23 @@
+// SPDX-FileCopyrightText: 2018 Giovanni Cerretani
+// SPDX-License-Identifier: GPL-3.0-or-later
+// About the program.
+import { el, fill } from '../dom.js';
+import { t } from '../text.js';
+import { openWebsite } from '../api.js';
+import { link } from '../widgets.js';
+import { Screen } from '../screen.js';
+import { app, saveSettings } from '../state.js';
+
+export class AboutScreen extends Screen {
+  get title() { return t('About'); }
+
+  async open() {
+    const { settings, support, update } = app.state;
+    const ask = el('input', { type: 'checkbox', checked: settings.ask_support, onchange: () => saveSettings({ ask_support: ask.checked }) });
+    fill(this.view, el('div.page', {}, el('h1', { tabindex: -1 }, 'Antenati'), el('p', {}, t('Version {version}', app.state)),
+      update && el('div.note.row', {}, el('span.grow', {}, t('Version {version} is available.', update)), el('button.b', { type: 'button', onclick: () => openWebsite(update.url) }, t('Go to the download'))),
+      el('p', {}, t('Independent and unofficial program, not connected to the Portale Antenati or the Ministry of Culture. The images remain subject to the terms of use of the portal.')),
+      el('div.row.links', {}, link('https://gcerretani.github.io/antenati/', t('Guide')), link('https://github.com/gcerretani/antenati/issues', t('Report a problem')), link(support, t('Support the project'))),
+      el('label.check', {}, ask, t('After a useful search, remind me that I can support the project'))));
+  }
+}

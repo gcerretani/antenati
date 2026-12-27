@@ -1,0 +1,46 @@
+/* Colours, text and the frame of the window: menu on the left, one screen on the right. */
+:root {
+  --ink: #16202e; --soft: #4b5768; --line: #dde2e9; --edge: #7b8796; --ground: #f5f7fa; --white: #fff;
+  --blue: #1a5fd0; --blue-dark: #144ca8; --blue-tint: #e8f0fd; --blue-chosen: #dbe8fd;
+  --green: #15794a; --green-tint: #e4f4eb; --green-ink: #0e5533;
+  --amber: #8a5300; --amber-tint: #fdf0d8; --amber-ink: #5f3a00;
+  --red: #b3261e; --red-tint: #fce9e7; --red-ink: #7e1a14;
+  --grey-tint: #e9edf2; --stage: #e9edf2;
+  --smooth: cubic-bezier(.16, 1, .3, 1);
+  color-scheme: light; accent-color: var(--blue);
+}
+* { box-sizing: border-box; margin: 0; scrollbar-color: #8f9bab transparent; }
+html, body { height: 100%; }
+body { display: grid; grid-template-columns: 236px minmax(0, 1fr); font: 15px/1.45 system-ui, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--white); font-variant-numeric: tabular-nums; }
+::selection { background: #c9dcfb; }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+main:focus, h1:focus { outline: none; }
+h1 { font-size: 26px; line-height: 1.2; font-weight: 650; letter-spacing: -.01em; text-wrap: balance; }
+h2 { font-size: 18px; line-height: 1.3; font-weight: 650; }
+h3 { font-size: 16px; font-weight: 650; }
+p { max-width: 70ch; text-wrap: pretty; }
+a { color: var(--blue); text-underline-offset: 3px; }
+ul, ol { list-style: none; padding: 0; }
+[hidden] { display: none !important; }
+
+main { overflow: auto; }
+.page { max-width: 980px; padding: 34px 40px 60px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-content: start; }
+
+/* Arranging things */
+.row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.row.end { justify-content: end; }
+.row.fields-end { align-items: end; flex-wrap: nowrap; }
+.row.links a { padding: 6px 0; margin-right: 10px; }
+.stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.stack:empty { display: none; }
+.head { display: flex; align-items: end; gap: 16px; flex-wrap: wrap; }
+.grow { flex: 1; min-width: 0; }
+.wrap { overflow-wrap: anywhere; white-space: normal !important; }
+.soft { color: var(--soft); }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (max-width: 1120px) {
+  body { grid-template-columns: 104px minmax(0, 1fr); }
+  .page { padding: 26px 28px 50px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } .skeleton { animation: none; } .spinner { animation-duration: 4s; } }

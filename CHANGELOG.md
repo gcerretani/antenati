@@ -10,14 +10,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - `antenati search FOLDER SURNAME...` looks for surnames in the pages of a downloaded register, using AI models that read handwriting: through OpenRouter, the user's own Claude Code or Codex, or Ollama on the same computer (`--with SERVICE[:MODEL]`). Flagged pages are read again by a model that does not know the surnames, and results are divided into confirmed, similar readings and to check. Nothing is sent without confirmation or `--yes`
 - `antenati models SERVICE` lists the models a service offers, and `antenati check` tells which services are ready
-- `antenati register list|add|relocate|forget` manages the list of the registers on this computer. A moved download is recognised by itself, and results follow a folder that is found again
+- `antenati register list|add|complete|relocate|forget` manages the list of the registers on this computer. A moved download is recognised by itself, and results follow a folder that is found again
 - `antenati results FOLDER` and `antenati mark FOLDER yes|no|later ID...` show what was found in a register, and the judgement of the user or of an AI agent, kept apart
 - `--pages 20-40` downloads a range of pages counted from 1
+- `antenati key save|delete` keeps the API key in the credential store of the operating system, only if the user asks; so does the desktop app
+- An interrupted search is remembered and can be continued, and results tell which pages were not read yet for each surname
+- Pages keep the number they have in the whole register, also after a partial download
 - A skill for AI agents, in `skills/antenati`
 - The desktop app highlights where each surname is written on the page, approximately. It can be turned off, or asked for one page with **Find the name**; on the command line, `--locate` adds `places` to the JSON output
 - After a search that confirmed something, the desktop app shows the name cut out of its page and invites to leave a tip: at most once a day, never again if the user prefers, and nothing depends on it
 - A quick search, `--quick` or in the desktop app, only flags the pages to look at. Searching again in full reuses its answers
-- `antenati-desktop`, a new desktop app in preview (`pip install "antenati[desktop]"`): the registers on this computer, downloads, the surname search, and each result beside the image of its page, to judge from a list or one at a time. The page is served only to its own window, API keys are never saved, and `antenati-gui` is unchanged
+- `antenati-desktop`, a new desktop app in preview (`pip install "antenati[desktop]"`): the registers on this computer, downloads, the surname search, and each result beside the image of its page, to judge from a list or one at a time. The page is served only to its own window, and `antenati-gui` is unchanged
 - Pillow is now a runtime dependency
 - The desktop app and the command line check GitHub for a newer release in the background and show an unobtrusive notice with a link to it; **File > Check for updates** in the desktop app runs the same check on demand. The command line skips the check outside an interactive terminal and with `--format json`. Nothing is downloaded or installed automatically, and `ANTENATI_NO_UPDATE_CHECK=1` disables the automatic check
 

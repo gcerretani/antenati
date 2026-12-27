@@ -1,0 +1,75 @@
+// SPDX-FileCopyrightText: 2018 Giovanni Cerretani
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The left side of a register: its title, the search, what was read, and the list of results.
+import { el, fill, icon } from '../dom.js';
+import { countPages, t, tn } from '../text.js';
+import { complete, findFolder, goTo, pagesText, registerMenu } from '../registers.js';
+import { STATUSES, agentNote, details, markName, markOf, others, person, statusHint, statusTitle } from './findings.js';
+
+/** `screen` is the RegisterScreen. */
+export function drawResults(screen) {
+  const { data, findings } = screen, any = findings.length > 0;
+  fill(screen.side,
+    el('div.title', {}, el('div.grow', {}, el('h1', { tabindex: -1 }, data.title), el('p.soft', {}, pagesText(data))),
+      registerMenu(data, { after: () => goTo('#registers'), hasResults: any })),
+    !data.exists && missingFolder(data),
+    data.exists && screen.search.node,
+    !screen.searching && coverage(screen),
+    any && tools(screen),
+    any && list(screen));
+}
+
+function missingFolder(data) {
+  return el('div.note.bad.stack', {}, el('b', {}, t('The folder of this register was moved or deleted.')), el('p', {}, t('Results and marks are still here. If you moved the folder, show where it is now.')), el('small.wrap', {}, data.folder),
+    el('div.row', {}, el('button.b', { type: 'button', onclick: () => findFolder(data) }, icon('folder'), t('Find the folder')), data.url && el('button.b', { type: 'button', onclick: () => complete(data) }, icon('download'), t('Download it again'))));
+}
+
+// Which pages were read for each surname. Without it, a register read only in part would look finished.
+function coverage(screen) {
+  const { results, pages } = screen.data, groups = new Map();
+  for (const name of Object.keys(results.pages_read)) {
+    const missing = results.pages_missing[name] ?? '';
+    if (results.unfinished?.surnames.includes(name)) continue;  // the search panel offers to continue it
+    groups.set(missing, [...groups.get(missing) ?? [], name]);
+  }
+  const lines = [...groups].map(([missing, names]) => {
+    const left = countPages(missing), seen = names.filter(n => !results.never_seen.includes(n)), never = names.filter(n => results.never_seen.includes(n));
+    return el('div', {},
+      el('p', {}, el('b', {}, names.join(', ')), ': ', left ? t('{read} of {pages} pages read.', { read: pages - left, pages }) : t('all pages read.'), ' ',
+        never.length > 0 && (seen.length ? t('Never seen: {names}. They may have been missed.', { names: never.join(', ') }) : tn(never.length, 'It was not seen, but it may have been missed.', 'They were not seen, but they may have been missed.'))),
+      left > 0 && screen.data.exists && el('button.b.plain', { type: 'button', onclick: () => screen.search.prefill({ surnames: names, pages: missing }) }, tn(left, 'Read the other page', 'Read the other {count} pages')));
+  });
+  return lines.length > 0 && el('div.coverage', {}, lines);
+}
+
+function tools(screen) {
+  const { filter, findings } = screen, names = [...new Set(findings.map(f => f.surname))].sort(), left = findings.filter(f => !markOf(f)), later = findings.filter(f => markOf(f) === 'later');
+  const change = changes => { Object.assign(filter, changes); screen.drawSide(); };
+  const queue = left.length ? left : later;
+  return el('div.stack', {},
+    queue.length > 0 ? el('button.b', { type: 'button', onclick: () => screen.startReview(screen.shown().filter(f => queue.includes(f)).concat(queue.filter(f => !screen.shown().includes(f)))) }, left.length ? t('Review one at a time ({count})', { count: left.length }) : t('Review those left open ({count})', { count: later.length }))
+      : el('p.note.good', {}, t('You have judged every result of this register.')),
+    names.length > 1 && el('div.chips', { role: 'group', 'aria-label': t('Surnames') }, [null, ...names].map(name => el('button', { type: 'button', 'aria-pressed': String(filter.surname === name), onclick: () => change({ surname: name }) }, name ?? t('All of them')))),
+    findings.length > 3 && el('div.row', {}, el('label.check.grow', {}, el('input', { type: 'checkbox', checked: filter.todo, 'data-key': 'todo', onchange: e => change({ todo: e.target.checked }) }), t('Only those still to judge')),
+      el('select', { 'aria-label': t('Order'), 'data-key': 'sort', onchange: e => change({ sort: e.target.value }) }, el('option', { value: 'status', selected: filter.sort === 'status' }, t('Surest first')), el('option', { value: 'page', selected: filter.sort === 'page' }, t('By page')))));
+}
+
+function list(screen) {
+  const shown = screen.shown();
+  const first = shown.some(f => f.id === screen.finding?.id) ? screen.finding.id : shown[0]?.id;  // the one the Tab key reaches
+  const items = findings => el('ul', {}, findings.map(f => item(screen, f, f.id === first)));
+  if (!shown.length) return el('p.soft', {}, t('No result with these filters.'));
+  if (screen.filter.sort === 'page') return el('div.results', {}, items(shown));
+  return el('div.results', {}, STATUSES.map(status => {
+    const findings = shown.filter(f => f.status === status);
+    return findings.length > 0 && el('section', {}, el('h2', {}, `${statusTitle(status)} (${findings.length})`, el('span.hint', {}, statusHint(status))), items(findings));
+  }));
+}
+
+function item(screen, f, reachable) {
+  const chosen = f.id === screen.finding?.id, mark = markOf(f);
+  return el('li', {}, el('button', { type: 'button', 'data-key': `result-${f.id}`, tabindex: reachable ? 0 : -1, class: mark === 'no' ? 'done-no' : '', 'aria-current': chosen ? 'true' : null, onclick: () => screen.choose(f) },
+    icon(f.status), el('span', {}, el('b', {}, person(f)), el('small', {}, details(f)), chosen && others(f) && el('small.others', {}, others(f)), chosen && agentNote(f, 'small'),
+      mark && el(`span.tag.${mark}`, {}, markName(mark)), !screen.known.has(f.id) && el('span.tag.new', {}, t('New'))),
+    el('small', {}, t('page {page}', f))));
+}

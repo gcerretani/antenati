@@ -23,11 +23,11 @@ from antenati.desktop import settings
 from antenati.desktop.downloads import Downloads
 from antenati.desktop.searches import Searches
 from antenati.errors import InputError
-from antenati.search import load_pages
+from antenati.search import keys, load_pages
 from antenati.search.catalogue import list_models
 from antenati.search.export import save
-from antenati.search.readiness import check
-from antenati.search.recipes import SERVICE_NAMES, Reader, Recipe
+from antenati.search.readiness import check, sign_in
+from antenati.search.recipes import KEY_VARIABLES, SERVICE_NAMES, Reader, Recipe
 from antenati.updates import UpdateChecker, automatic_check_enabled
 
 WEBSITES = ('antenati.cultura.gov.it', 'openrouter.ai', 'code.claude.com', 'developers.openai.com', 'ollama.com')
@@ -40,6 +40,14 @@ def action(method: Method) -> Method:
     """The page may call this method; no other can be reached from it."""
     method.is_action = True  # type: ignore[attr-defined]
     return method
+
+
+def _open(path: Path) -> None:
+    """With the program that the operating system uses for it."""
+    if sys.platform == 'win32':
+        os.startfile(path)
+    else:
+        subprocess.Popen(['open' if sys.platform == 'darwin' else 'xdg-open', str(path)])
 
 
 class UnknownActionError(Exception):
@@ -55,6 +63,7 @@ class Api:
         self.searches = Searches()
         self._updates = UpdateChecker()
         self._update: dict[str, str] | None = None
+        self._exported: Path | None = None
         if automatic_check_enabled():
             self._updates.start()
 
@@ -68,6 +77,10 @@ class Api:
         """The window was closed: what was already read is kept, because each answer is saved as it arrives."""
         self.downloads.cancel()
         self.searches.cancel()
+        self.downloads.finish(timeout=15)
+
+    def busy(self) -> bool:
+        return any(job and job['state'] == 'running' for job in (self.downloads.job, self.searches.job))
 
     # General state
 
@@ -78,6 +91,7 @@ class Api:
         limited = [s for s in SERVICE_NAMES if Reader(s, Recipe('')).spending_limit]
         return {
             'version': __version__, 'settings': settings.load(), 'update': self._update, 'services': SERVICE_NAMES, 'limited': limited, 'support': __support__,
+            'keys': {s: self.searches.key_source(s) for s in KEY_VARIABLES}, 'can_sign_in': sys.platform == 'win32',
         }  # fmt: skip
 
     @action
@@ -121,18 +135,42 @@ class Api:
     def register(self, register: str) -> dict[str, Any]:
         folder = library.folder_of(register)
         pages = [{'number': p.number, 'file': p.path.name, 'exists': p.path.is_file()} for p in load_pages(folder)] if folder.is_dir() else []
-        described = next(r for r in library.registers() if r['id'] == register)
-        return {**described, 'page_list': pages, 'results': library.results(folder)}
+        return {**library.describe(register), 'page_list': pages, 'results': library.results(folder)}
+
+    @action
+    def recent_surnames(self) -> list[str]:
+        """Those searched for lately in any register: whoever studies a family looks for it everywhere."""
+        return list(dict.fromkeys(name for r in library.registers() for name in reversed(r['surnames'])))[:12]
+
+    @action
+    def forget(self, register: str, delete_results: bool = False) -> None:
+        library.forget(register, delete_results=delete_results)
+
+    @action
+    def restore(self, register: str) -> None:
+        library.restore(register)
+
+    @action
+    def relocate(self, register: str) -> str | None:
+        """The user points at where the folder is now. Answers the new ID, or nothing if they gave up."""
+        return library.relocate(register, Path(chosen)) if (chosen := self.pick_folder()) else None
+
+    @action
+    def drop_request(self, register: str) -> None:
+        library.drop_request(library.folder_of(register))
 
     @action
     def open_folder(self, register: str) -> None:
         folder = library.folder_of(register)
         if not folder.is_dir():
             raise InputError('folder_missing', f'The folder {folder} does not exist.')
-        if sys.platform == 'win32':
-            os.startfile(folder)
-        else:
-            subprocess.Popen(['open' if sys.platform == 'darwin' else 'xdg-open', str(folder)])
+        _open(folder)
+
+    @action
+    def open_export(self) -> None:
+        """Open the file just saved, with the program the user has for it. The page cannot choose another file."""
+        if self._exported and self._exported.is_file():
+            _open(self._exported)
 
     @action
     def mark(self, register: str, id: str, value: str | None) -> dict[str, Any]:
@@ -148,6 +186,7 @@ class Api:
         path = Path(chosen)
         path = path if path.suffix.lower() in ('.csv', '.json') else path.with_name(path.name + '.csv')
         save(path, {'schema_version': 1, 'operation': 'results', 'source': {'directory': str(folder)}, 'result': library.results(folder)})
+        self._exported = path
         return str(path)
 
     # Download
@@ -159,6 +198,10 @@ class Api:
     @action
     def download(self, **options: Any) -> None:
         self.downloads.start(**options)
+
+    @action
+    def complete(self, register: str) -> None:
+        self.downloads.complete(register)
 
     @action
     def cancel_download(self) -> None:
@@ -175,11 +218,28 @@ class Api:
         return [{'name': m.name, 'description': m.description, 'default': m.default} for m in list_models(service)]
 
     @action
-    def set_key(self, service: str, key: str) -> dict[str, Any]:
-        if service != 'openrouter':
+    def set_key(self, service: str, key: str, remember: bool = False) -> dict[str, Any]:
+        """Try a key, and keep it only if it works: for this session, or in the credential store if the user wants."""
+        if service not in KEY_VARIABLES:
             raise InputError('unknown_service', f'{service} needs no key')
-        self.searches.keys[service] = key.strip()
-        return self.check(service)
+        state = check(service, key.strip())
+        if state.get('problem') == 'bad_key':
+            return state
+        if remember:
+            keys.save(service, key)
+            self.searches.keys.pop(service, None)
+        else:
+            self.searches.keys[service] = key.strip()
+        return state
+
+    @action
+    def forget_key(self, service: str) -> None:
+        self.searches.keys.pop(service, None)
+        keys.delete(service)
+
+    @action
+    def sign_in(self, service: str) -> None:
+        sign_in(service)
 
     # Search
 

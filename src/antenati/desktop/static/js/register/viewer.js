@@ -1,16 +1,20 @@
 // SPDX-FileCopyrightText: 2018 Giovanni Cerretani
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The image of a page with the names found on it. It opens whole; the wheel, the buttons or a click on a name zoom in.
+import { el } from '../dom.js';
+import { t } from '../text.js';
+
 const MARGIN = 20, LARGEST = 6;
 
 export class Viewer {
-  constructor(stage, { el, t, onplace }) {
-    Object.assign(this, { stage, t, el, onplace, x: 0, y: 0, scale: 1, whole: true, source: null, width: 0, height: 0, places: [], next: 0 });
+  constructor(stage, { onchoose }) {
+    Object.assign(this, { stage, onchoose, x: 0, y: 0, scale: 1, whole: true, source: null, width: 0, height: 0, places: [], next: 0 });
     this.image = el('img', { alt: '', draggable: false });
     this.marks = el('div.names');
     this.sheet = el('div.sheet', { hidden: true }, this.image, this.marks);
     this.message = el('div.message', { role: 'status' });
     stage.append(this.sheet, this.message);
+    stage.addEventListener('keydown', e => this.key(e));
     const at = e => { const box = stage.getBoundingClientRect(); return [e.clientX - box.left, e.clientY - box.top]; };
     stage.addEventListener('wheel', e => { e.preventDefault(); this.zoom(Math.exp(-e.deltaY * (e.deltaMode ? .05 : .0015)), ...at(e), false); }, { passive: false });
     stage.addEventListener('pointerdown', e => { if (e.button === 0) { stage.setPointerCapture(e.pointerId); this.drag = { x: e.clientX, y: e.clientY, from: [this.x, this.y], moved: false }; } });
@@ -23,21 +27,35 @@ export class Viewer {
     stage.addEventListener('pointerup', e => {
       const clicked = this.drag && !this.drag.moved && document.elementsFromPoint(e.clientX, e.clientY).find(n => n.classList.contains('match'));
       this.drag = null;
-      if (clicked) { const place = this.places[Number(clicked.dataset.index)]; this.onplace(place.finding); this.look(place); }
+      if (clicked) { this.pick(Number(clicked.dataset.index)); }
     });
     stage.addEventListener('pointercancel', () => { this.drag = null; });
     stage.addEventListener('dblclick', e => this.zoom(2, ...at(e)));
     new ResizeObserver(() => { if (this.whole) this.fit(false); }).observe(stage);
   }
 
+  pick(index) { const place = this.places[index]; this.onchoose(place.finding); this.look(place); }
+
+  // The arrows move the page only when it is enlarged; otherwise they turn it, as everywhere else in the screen.
+  key(event) {
+    const step = 80, move = { ArrowLeft: [step, 0], ArrowRight: [-step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] }[event.key];
+    if (event.ctrlKey || event.altKey || event.metaKey) return;
+    if (move && !this.whole) this.move(this.x + move[0], this.y + move[1], this.scale, true);
+    else if (event.key === '+') this.zoom(1.4);
+    else if (event.key === '-') this.zoom(1 / 1.4);
+    else if (event.key === '0') this.fit();
+    else return;
+    event.preventDefault();
+  }
+
   // `source` is the page at screen size, `original` the file itself, asked for only when zooming in.
   show(source, original, description) {
-    if (!source) { this.source = null; this.empty(this.t('This image is no longer in the folder.')); return; }
+    if (!source) { this.source = null; this.empty(t('This image is no longer in the folder.')); return; }
     if (source === this.source) return;
     this.source = source; this.next = 0;
     // The page on screen stays until the next one is ready, so that nothing flashes.
     const loader = new Image();
-    const late = setTimeout(() => { if (this.source === source) { this.sheet.hidden = true; this.message.hidden = false; this.message.textContent = this.t('Loading the page…'); } }, 400);
+    const late = setTimeout(() => { if (this.source === source) { this.sheet.hidden = true; this.message.hidden = false; this.message.textContent = t('Loading the page…'); } }, 400);
     loader.onload = () => {
       clearTimeout(late);
       if (this.source !== source) return;
@@ -47,17 +65,17 @@ export class Viewer {
       this.sheet.hidden = false; this.message.hidden = true;
       this.draw(); this.fit(false);
     };
-    loader.onerror = () => { clearTimeout(late); if (this.source === source) this.empty(this.t('This image cannot be opened.')); };
+    loader.onerror = () => { clearTimeout(late); if (this.source === source) this.empty(t('This image cannot be opened.')); };
     loader.src = source;
   }
   empty(text) { this.sheet.hidden = true; this.message.hidden = false; this.message.textContent = text; }
 
-  // places: [{ box: [left, top, right, bottom] from 0 to 1, finding, current }]
+  // places: [{ box: [left, top, right, bottom] from 0 to 1, finding, name, current }]
   names(places) { this.places = places; this.next = 0; if (!this.sheet.hidden) this.draw(); }
   draw() {
-    this.marks.replaceChildren(...this.places.map(({ box: [left, top, right, bottom], current }, index) => {
+    this.marks.replaceChildren(...this.places.map(({ box: [left, top, right, bottom], name: text, current }, index) => {
       const px = (right - left) * .16, py = (bottom - top) * .18;  // the models may be off by a few letters
-      const name = this.el('div', { class: current ? 'match current' : 'match', 'data-index': String(index) });
+      const name = el('button', { type: 'button', class: current ? 'match current' : 'match', title: text, 'aria-label': text, 'data-index': String(index), onclick: e => { if (e.detail === 0) this.pick(index); } });  // the mouse is handled by the stage
       Object.assign(name.style, { left: `${(left - px) * 100}%`, top: `${(top - py) * 100}%`, width: `${(right - left + 2 * px) * 100}%`, height: `${(bottom - top + 2 * py) * 100}%` });
       return name;
     }));
