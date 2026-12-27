@@ -36,7 +36,7 @@
 .pick { display: grid; place-items: center; width: 40px; height: 40px; flex: none; cursor: pointer; } .pick input { width: 20px; height: 20px; }
 .registers .choosing { grid-template-columns: 40px minmax(0, 1fr) auto; } .registers .choosing > .row { grid-column: 2; } .registers .choosing > .menu { grid-column: 3; }
 .chosen { position: sticky; bottom: 0; z-index: 3; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 14px 0; background: var(--white); border-top: 1px solid var(--line); }
-@media (max-width: 760px) { .group-head { flex-wrap: wrap; } .group-head > h2, .group-head > h3, .group-head > h4 { flex-basis: 100%; } .group-head > .pick + * { flex-basis: calc(100% - 60px); } .fields-end { flex-wrap: wrap !important; } .registers .main { grid-template-columns: 42px minmax(0, 1fr); } .counts { grid-column: 2; justify-content: start; } }
+@media (max-width: 760px) { .beside { flex: 1 1 100%; } .beside > select { flex: 1; } .group-head { flex-wrap: wrap; } .group-head > h2, .group-head > h3, .group-head > h4 { flex-basis: 100%; } .group-head > .pick + * { flex-basis: calc(100% - 60px); } .fields-end { flex-wrap: wrap !important; } .registers .main { grid-template-columns: 42px minmax(0, 1fr); } .counts { grid-column: 2; justify-content: start; } }
 
 /* Plain lists: the surnames, the chosen registers, those in a queue */
 .simple { border-top: 1px solid var(--line); }

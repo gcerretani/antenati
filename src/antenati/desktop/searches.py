@@ -126,14 +126,10 @@ class Searches(Queue):
                 library.save_search(folder, chosen.name, wanted, findings, [result.page.path.name])
             job.update(done=len(report.pages), cost_usd=report.cost, found=job['found'] + len(findings))
 
-        try:
-            report = search(
-                selected, wanted, chosen.engine(self.key(chosen), cache=user_data_dir() / 'search'), chosen.recipe,
-                quick=quick, locate=locating, max_cost=budget['left'], cancel=cancel, on_page=on_page,
-            )  # fmt: skip
-        except Exception:
-            self.drop_waiting()  # the others would fail in the same way
-            raise
+        report = search(
+            selected, wanted, chosen.engine(self.key(chosen), cache=user_data_dir() / 'search'), chosen.recipe,
+            quick=quick, locate=locating, max_cost=budget['left'], cancel=cancel, on_page=on_page,
+        )  # fmt: skip
         budget['left'] = max(0.0, budget['left'] - report.cost)
         if report.stopped:
             self.drop_waiting()

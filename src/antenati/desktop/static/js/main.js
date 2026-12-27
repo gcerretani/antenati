@@ -47,9 +47,11 @@ onJob(async (name, job, change, ended) => {
 });
 
 function endOfOne(name, job) {
-  const text = name === 'search' ? t('The search is finished.') : job.state === 'done' && !job.failed ? t('The register is on your computer.') : job.error ? explain(job.error) : t('The download is not complete.');
+  const text = name === 'search' ? howItEnded(job) : job.state === 'done' && !job.failed ? t('The register is on your computer.') : job.error ? explain(job.error) : t('The download is not complete.');
   return job.register ? [text, t('Open the register'), `#register/${job.register}`] : [text, t('Add a register'), '#add'];
 }
+
+const howItEnded = job => job.error ? explain(job.error) : job.result.stopped ? t('The search has stopped.') : t('The search is finished.');
 
 function endOfMany(name, jobs) {
   const count = jobs.length;
@@ -57,8 +59,8 @@ function endOfMany(name, jobs) {
     const whole = jobs.filter(j => j.state === 'done' && !j.failed).length;
     return [whole === count ? t('{count} registers are on your computer.', { count }) : t('{whole} of {count} registers are complete.', { whole, count }), t('My registers'), '#registers'];
   }
-  const found = jobs.reduce((sum, j) => sum + j.found, 0), last = jobs.at(-1);
-  const text = [last.error ? explain(last.error) : last.result?.stopped ? t('The search has stopped.') : t('The search is finished.'), `${tn(count, '{count} register', '{count} registers')}, ${tn(found, '{count} result', '{count} results')}.`];
+  const found = jobs.reduce((sum, j) => sum + j.found, 0), last = jobs.at(-1), wrong = jobs.find(j => j.error) ?? last;
+  const text = [wrong.error && `${wrong.title}:`, howItEnded(wrong), `${tn(count, '{count} register', '{count} registers')}, ${tn(found, '{count} result', '{count} results')}.`].filter(Boolean);
   return [text.join(' '), t('See them'), `#surnames/${encodeURIComponent(last.request.surnames[0])}`];
 }
 
