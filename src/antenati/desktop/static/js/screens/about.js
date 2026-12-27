@@ -14,10 +14,13 @@ export class AboutScreen extends Screen {
   async open() {
     const { settings, support, update } = app.state;
     const ask = el('input', { type: 'checkbox', checked: settings.ask_support, onchange: () => saveSettings({ ask_support: ask.checked }) });
+    const theme = el('select', { onchange: async () => { document.documentElement.dataset.theme = theme.value; await saveSettings({ theme: theme.value }); } },
+      Object.entries({ auto: t('Like the system'), light: t('Light'), dark: t('Dark') }).map(([value, text]) => el('option', { value, selected: value === settings.theme }, text)));
     fill(this.view, el('div.page', {}, el('h1', { tabindex: -1 }, 'Antenati'), el('p', {}, t('Version {version}', app.state)),
       update && el('div.note.row', {}, el('span.grow', {}, t('Version {version} is available.', update)), el('button.b', { type: 'button', onclick: () => openWebsite(update.url) }, t('Go to the download'))),
       el('p', {}, t('Independent and unofficial program, not connected to the Portale Antenati or the Ministry of Culture. The images remain subject to the terms of use of the portal.')),
-      el('div.row.links', {}, link('https://gcerretani.github.io/antenati/', t('Guide')), link('https://github.com/gcerretani/antenati/issues', t('Report a problem')), link(support, t('Support the project'))),
+      el('div.row.links', {}, el('a', { href: '#help' }, t('Guide')), link('https://github.com/gcerretani/antenati/issues', t('Report a problem')), link(support, t('Support the project'))),
+      el('label.beside', {}, t('Colours'), theme),
       el('label.check', {}, ask, t('After a useful search, remind me that I can support the project'))));
   }
 }

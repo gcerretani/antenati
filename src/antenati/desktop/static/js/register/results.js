@@ -4,6 +4,7 @@
 import { el, fill, icon } from '../dom.js';
 import { countPages, t, tn } from '../text.js';
 import { complete, findFolder, goTo, pagesText, registerMenu } from '../registers.js';
+import { SHORTCUTS, keyList } from '../shortcuts.js';
 import { STATUSES, agentNote, markName, markOf, records, statusHint, statusTitle } from './findings.js';
 
 /** `screen` is the RegisterScreen. */
@@ -21,8 +22,8 @@ export function drawResults(screen) {
 }
 
 function keys() {
-  const line = (names, text) => el('div', {}, el('dt', {}, names.map(n => el('kbd', {}, n))), el('dd', {}, text));
-  return el('details.keys', {}, el('summary', {}, t('Keys')), el('dl', {}, line(['1', '2', '3'], t('Judge the chosen result')), line(['↑', '↓'], t('Another result')), line(['←', '→'], t('Another page')), line(['Z'], t('Go to the name')), line(['+', '−', '0'], t('Enlarge, reduce, whole page'))));
+  const mine = SHORTCUTS().slice(0, 5);  // the others are for the other screens
+  return el('details', {}, el('summary', {}, t('Keys')), keyList(mine));
 }
 
 function missingFolder(data) {
@@ -70,7 +71,7 @@ function list(screen) {
   const items = findings => el('ul', {}, findings.map(f => item(screen, f, f.id === first)));
   if (!shown.length) return el('p.soft', {}, t('No result with these filters.'));
   if (screen.filter.sort === 'page') return el('div.results', {}, items(shown));
-  return el('div.results', {}, STATUSES.map(status => {
+  return el('div.results', {}, el('a.what', { href: '#help/results' }, t('What do the results mean?')), STATUSES.map(status => {
     const findings = shown.filter(f => f.status === status);
     return findings.length > 0 && el('section', {}, el('h2', {}, `${statusTitle(status)} (${findings.length})`, el('span.hint', {}, statusHint(status))), items(findings));
   }));

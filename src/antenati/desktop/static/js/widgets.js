@@ -39,6 +39,14 @@ export function ask({ title, body, yes, danger = false }) {
   });
 }
 
+/** Something to read in the middle of the window. Escape closes it. */
+export function tell(title, body) {
+  const box = $('#dialog');
+  fill(box, el('form.stack', { method: 'dialog' }, el('h2', { id: 'dialog-title' }, title), body, el('div.row.end', {}, el('button.b.main', {}, t('Close')))));
+  box.setAttribute('aria-labelledby', 'dialog-title');
+  box.showModal();
+}
+
 /** A button that opens a list of commands: [{ icon, text, run, disabled }]. */
 export function menuButton(label, items) {
   const menu = el('details.menu', {

@@ -8,7 +8,7 @@ const MARGIN = 20, LARGEST = 6;
 
 export class Viewer {
   constructor(stage, { onchoose }) {
-    Object.assign(this, { stage, onchoose, x: 0, y: 0, scale: 1, whole: true, source: null, width: 0, height: 0, places: [], next: 0 });
+    Object.assign(this, { stage, onchoose, x: 0, y: 0, scale: 1, whole: true, source: null, fingers: new Map(), width: 0, height: 0, places: [], next: 0 });
     this.image = el('img', { alt: '', draggable: false });
     this.marks = el('div.names');
     this.sheet = el('div.sheet', { hidden: true }, this.image, this.marks);
@@ -17,21 +17,40 @@ export class Viewer {
     stage.addEventListener('keydown', e => this.key(e));
     const at = e => { const box = stage.getBoundingClientRect(); return [e.clientX - box.left, e.clientY - box.top]; };
     stage.addEventListener('wheel', e => { e.preventDefault(); this.zoom(Math.exp(-e.deltaY * (e.deltaMode ? .05 : .0015)), ...at(e), false); }, { passive: false });
-    stage.addEventListener('pointerdown', e => { if (e.button === 0) { stage.setPointerCapture(e.pointerId); this.drag = { x: e.clientX, y: e.clientY, from: [this.x, this.y], moved: false }; } });
+    stage.addEventListener('pointerdown', e => { if (this.pinch(e, at)) return; if (e.button === 0) { stage.setPointerCapture(e.pointerId); this.drag = { x: e.clientX, y: e.clientY, from: [this.x, this.y], moved: false }; } });
     stage.addEventListener('pointermove', e => {
+      if (this.pinch(e, at)) return;
       const d = this.drag;
       if (!d || (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 4)) return;
       d.moved = true; this.whole = false;
       this.move(d.from[0] + e.clientX - d.x, d.from[1] + e.clientY - d.y, this.scale, false);
     });
     stage.addEventListener('pointerup', e => {
+      this.fingers.delete(e.pointerId);
       const clicked = this.drag && !this.drag.moved && document.elementsFromPoint(e.clientX, e.clientY).find(n => n.classList.contains('match'));
       this.drag = null;
       if (clicked) { this.pick(Number(clicked.dataset.index)); }
     });
-    stage.addEventListener('pointercancel', () => { this.drag = null; });
+    for (const name of ['pointercancel', 'lostpointercapture']) stage.addEventListener(name, e => { this.fingers.delete(e.pointerId); this.drag = null; });
     stage.addEventListener('dblclick', e => this.zoom(2, ...at(e)));
     new ResizeObserver(() => { if (this.whole) this.fit(false); }).observe(stage);
+  }
+
+  // Two fingers enlarge and move the page, around the point between them. Answers whether there are two.
+  pinch(event, at) {
+    if (event.pointerType !== 'touch' || (event.type === 'pointermove' && !this.fingers.has(event.pointerId))) return false;
+    const middle = () => { const [[a, b], [c, d]] = this.fingers.values(); return { x: (a + c) / 2, y: (b + d) / 2, wide: Math.hypot(a - c, b - d) || 1 }; };
+    const before = this.fingers.size === 2 && this.fingers.has(event.pointerId) ? middle() : null;
+    if (event.type === 'pointerdown') this.stage.setPointerCapture(event.pointerId);
+    this.fingers.set(event.pointerId, at(event));
+    if (this.fingers.size !== 2) return false;
+    this.drag = null;
+    if (before) {
+      const now = middle();
+      this.x += now.x - before.x; this.y += now.y - before.y;
+      this.zoom(now.wide / before.wide, now.x, now.y, false);
+    }
+    return true;
   }
 
   pick(index) { const place = this.places[index]; this.onchoose(place.finding); this.look(place); }
@@ -116,7 +135,8 @@ export class Viewer {
     this.x = Math.min(w - edge, Math.max(edge - this.width * scale, x));
     this.y = Math.min(h - edge, Math.max(edge - this.height * scale, y));
     this.sheet.classList.toggle('glide', glide);
-    this.sheet.style.setProperty('--line', `${2 / scale}px`);
+    this.stage.classList.toggle('whole', this.whole);
+    this.sheet.style.setProperty('--thick', `${2 / scale}px`);
     this.sheet.style.transform = `translate(${this.x}px, ${this.y}px) scale(${scale})`;
     if (scale > 1.05 && this.original) {  // sharper than the screen version
       const { original, source } = this, sharp = new Image();

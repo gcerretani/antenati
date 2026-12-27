@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from typing import Any
 
@@ -57,15 +58,17 @@ def _tool(tool: str) -> dict[str, Any]:
         cli_tools.find(tool)
     except cli_tools.CliError:
         return {'ready': False, 'problem': 'install', 'hint': f'Install it: {INSTALL[tool]}'}
-    try:
-        if not billed_to and not _signed_in(tool):
-            return {'ready': False, 'problem': 'sign_in', 'hint': f'Sign in: {SIGN_IN[tool][1]}'}
-    except cli_tools.CliError as e:
-        return {'ready': False, 'problem': 'tool_failed', 'hint': str(e)}
     if billed_to:
         return {'ready': True, 'billed_to': billed_to}
-    if tool == 'codex':
-        cli_tools.read_codex_quota()
+    with ThreadPoolExecutor(1) as pool:  # Codex takes some seconds for each question
+        quota = pool.submit(cli_tools.read_codex_quota) if tool == 'codex' else None
+        try:
+            if not _signed_in(tool):
+                return {'ready': False, 'problem': 'sign_in', 'hint': f'Sign in: {SIGN_IN[tool][1]}'}
+        except cli_tools.CliError as e:
+            return {'ready': False, 'problem': 'tool_failed', 'hint': str(e)}
+        if quota:
+            quota.result()
     windows = [
         {'used': w['utilization'], 'resets_at': datetime.fromtimestamp(w['resetsAt']).astimezone().isoformat(timespec='minutes')}
         for w in cli_tools.quota_windows(tool)

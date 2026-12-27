@@ -9,9 +9,9 @@ import { Screen } from '../screen.js';
 import { app, isRunning, isWaiting, saveSettings } from '../state.js';
 import { complete, findFolder, goTo, pagesText, registerMenu } from '../registers.js';
 import { archive, group, kindAndYear, plain, years } from '../grouping.js';
-import { SERVICES, readiness, readinessText } from '../services.js';
+import { SERVICES, checking, readiness, readinessText } from '../services.js';
 
-const MANY = 6;      // from here on, the list is grouped and can be filtered
+const MANY = 6;      // from here on, the list can also be searched and filtered
 const TOO_MANY = 24; // from here on, the places are closed until they are opened
 
 const FILTERS = {
@@ -74,7 +74,7 @@ export class RegistersScreen extends Screen {
         registers.length > 1 && el('button.b', { type: 'button', 'aria-pressed': String(selecting), onclick: () => { selecting = !selecting; if (!selecting) app.selection.clear(); this.draw(); } }, selecting ? t('Stop choosing') : t('Choose several')),
         any && !selecting && el('a.b.main', { href: '#add' }, icon('add'), t('Add a register'))),
       !registers.some(r => r.surnames.length) && this.steps(),
-      this.many && this.tools(),
+      registers.length > 1 && this.tools(),
       this.list, this.bar));
     this.drawList();
   }
@@ -82,7 +82,7 @@ export class RegistersScreen extends Screen {
   // Shown until the first search: what is needed, in order, and what is already there.
   steps() {
     const { registers } = this, first = registers.find(r => r.exists), service = app.state.settings.service;
-    const state = el('small', {}, t('Checking…')), reader = el('li', {}, el('div', {}, el('b', {}, t('Choose who reads the pages')), state), el('a.b', { href: '#readers' }, t('Choose')));
+    const state = el('small', {}, checking(service)), reader = el('li', {}, el('div', {}, el('b', {}, t('Choose who reads the pages')), state), el('a.b', { href: '#readers' }, t('Choose')));
     readiness(service).then(r => {
       state.textContent = `${SERVICES[service]().name}: ${readinessText(r)}`;
       reader.classList.toggle('done', r.ready);
@@ -102,7 +102,8 @@ export class RegistersScreen extends Screen {
     const by = el('select', { onchange: async () => { await saveSettings({ group_by: by.value }); this.drawList(); } },
       Object.entries({ archive: t('Archive, as on the portal'), place: t('Place'), none: t('None, latest first') }).map(([value, text]) => el('option', { value, selected: value === app.state.settings.group_by }, text)));
     this.chips = el('div.chips', { role: 'group', 'aria-label': t('Show') });
-    return el('div.stack', {}, el('div.row.fields-end', {}, el('div.grow', {}, search), el('label.beside', {}, t('Group by'), by)), this.chips);
+    const group = el('label.beside', {}, t('Group by'), by);
+    return this.many ? el('div.stack', {}, el('div.row.fields-end', {}, el('div.grow', {}, search), group), this.chips) : el('div.row', {}, group);
   }
 
   // How many registers each filter would show, among those that match what was written.
@@ -110,6 +111,9 @@ export class RegistersScreen extends Screen {
     const chips = Object.entries(FILTERS).map(([key, f]) => [key, f, matching.filter(f.keep).length]).filter(([key, , count]) => key === 'all' || key === filter || count);
     fill(this.chips, chips.length > 1 && chips.map(([key, f, count]) => el('button', { type: 'button', 'data-key': `filter-${key}`, 'aria-pressed': String(filter === key), onclick: () => { filter = key; this.drawList(); } }, `${f.name()} (${count})`)));
   }
+
+  // One register alone needs no titles above it.
+  get grouped() { return this.registers.length > 1 ? app.state.settings.group_by : 'none'; }
 
   showAll() { filter = 'all'; wanted = ''; this.draw(); }
 
@@ -123,7 +127,7 @@ export class RegistersScreen extends Screen {
     this.shown = matching.filter(keep);
     if (this.many) this.drawFilters(matching);
     this.narrowed = words.length > 0 || filter !== 'all';
-    const by = this.many ? app.state.settings.group_by : 'none';
+    const by = this.grouped;
     fill(this.list, !this.registers.length ? el('p.soft', {}, t('Your registers will be listed here.'), ' ', el('button.b.plain', { type: 'button', onclick: () => openWebsite('https://antenati.cultura.gov.it/') }, t('Open the Portale Antenati')))
       : !this.shown.length ? el('div.row', {}, el('p.soft', {}, t('No register matches.')), el('button.b.plain', { type: 'button', onclick: () => this.showAll() }, t('Show them all')))
         : by === 'none' ? this.rows(this.shown) : group(this.shown, by).map(g => this.group(g, 2)));
@@ -146,7 +150,7 @@ export class RegistersScreen extends Screen {
       inside.hidden = !now; toggle.setAttribute('aria-expanded', String(now));
       if (now) put();
     } }, icon('open'), g.name);
-    return el(`section.group.level-${level}`, {}, el('div.group-head', {}, selecting && this.box(g.registers, g.name), el(`h${level}`, {}, toggle), el('span.soft', {}, about), el('span.grow'),
+    return el(`section.group.level-${level}`, {}, el('div.group-head', {}, selecting && this.box(g.registers, g.name), el(`h${level}`, {}, toggle), (count > 1 || !collection) && el('span.soft', {}, about), el('span.grow'),
       todo > 0 && !collection && el('span.tag.todo', {}, t('{count} to judge', { count: todo })),
       !todo && later > 0 && !collection && el('span.tag.later', {}, t('{count} not sure', { count: later })),
       !collection && !selecting && g.registers.some(r => r.exists) && el('button.b.plain', { type: 'button', 'data-key': `search-${g.key}`, 'aria-label': `${t('Search here')}: ${g.name}`, onclick: () => { app.selection = new Set(g.registers.filter(r => r.exists).map(r => r.id)); location.hash = '#search'; } }, icon('search'), t('Search here'))), inside);
@@ -174,7 +178,7 @@ export class RegistersScreen extends Screen {
       r.later > 0 && el('span.tag.later', {}, t('{count} not sure', { count: r.later })),
       results > 0 && !r.to_judge && !r.later && el('span.tag', {}, t('All judged')),
     ];
-    const byPlace = this.many && app.state.settings.group_by !== 'archive' && archive(r);  // the title does not say it
+    const byPlace = this.registers.length > 1 && this.grouped !== 'archive' && archive(r);  // the title does not say it
     const about = r.damaged ? t('The data of this register cannot be read: {folder}', r) : r.exists ? [byPlace, pagesText(r), !inPlace && t('used on {day}', { day: day(r.used) })].filter(Boolean).join(' · ') : t('Folder not found: {folder}', r);
     const title = r.damaged ? t('Unreadable register') : inPlace ? kindAndYear(r) : r.title;
     const main = [

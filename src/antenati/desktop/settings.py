@@ -20,10 +20,13 @@ DEFAULTS: dict[str, Any] = {
     'quick': False,
     'highlight': True,
     'group_by': 'archive',  # the list of registers: archive, place or none
+    'theme': 'auto',  # auto, light or dark
     'ask_support': True,
     'support_after': '',  # not before this day, as 2026-12-31
 }
 
+
+CHOICES = {'theme': ('auto', 'light', 'dark'), 'group_by': ('archive', 'place', 'none')}  # the others are free
 
 _lock = threading.Lock()  # the page may change two settings at the same moment
 
@@ -37,13 +40,17 @@ def _default_download_folder() -> str:
     return str((documents if documents.is_dir() else Path.home()) / 'Antenati')
 
 
+def _valid(key: str, value: Any) -> bool:
+    return key in DEFAULTS and type(value) is type(DEFAULTS[key]) and (key not in CHOICES or value in CHOICES[key])
+
+
 def load() -> dict[str, Any]:
     """Anything missing, damaged or of the wrong kind falls back to its default."""
     try:
         saved = json.loads(read_shared_text(_file()))
     except (OSError, ValueError):
         saved = {}
-    known = {k: v for k, v in saved.items() if k in DEFAULTS and type(v) is type(DEFAULTS[k])} if isinstance(saved, dict) else {}
+    known = {k: v for k, v in saved.items() if _valid(k, v)} if isinstance(saved, dict) else {}
     settings = {**DEFAULTS, **known}
     settings['download_folder'] = settings['download_folder'] or _default_download_folder()
     return settings
@@ -53,7 +60,7 @@ def update(changes: dict[str, Any]) -> dict[str, Any]:
     if type(changes.get('max_cost')) is int:
         changes['max_cost'] = float(changes['max_cost'])  # JSON does not tell 1.0 from 1
     for key, value in changes.items():
-        if key not in DEFAULTS or type(value) is not type(DEFAULTS[key]):
+        if not _valid(key, value):
             raise InputError('bad_setting', f'not a setting: {key}')
     path = _file()
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)

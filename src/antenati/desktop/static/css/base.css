@@ -1,18 +1,10 @@
-/* Colours, text and the frame of the window: menu on the left, one screen on the right. */
-:root {
-  --ink: #16202e; --soft: #4b5768; --line: #dde2e9; --edge: #7b8796; --ground: #f5f7fa; --white: #fff;
-  --blue: #1a5fd0; --blue-dark: #144ca8; --blue-tint: #e8f0fd; --blue-chosen: #dbe8fd;
-  --green: #15794a; --green-tint: #e4f4eb; --green-ink: #0e5533;
-  --amber: #8a5300; --amber-tint: #fdf0d8; --amber-ink: #5f3a00;
-  --red: #b3261e; --red-tint: #fce9e7; --red-ink: #7e1a14;
-  --grey-tint: #e9edf2; --stage: #e9edf2;
-  --smooth: cubic-bezier(.16, 1, .3, 1);
-  color-scheme: light; accent-color: var(--blue);
-}
-* { box-sizing: border-box; margin: 0; scrollbar-color: #8f9bab transparent; }
+/* Text and the frame of the window: menu on the left, one screen on the right. */
+:root { --smooth: cubic-bezier(.16, 1, .3, 1); --control: 40px; accent-color: var(--blue); }
+@media (pointer: coarse) { :root { --control: 44px; } }  /* fingers need more room than a mouse */
+* { box-sizing: border-box; margin: 0; scrollbar-color: var(--scrollbar) transparent; }
 html, body { height: 100%; }
-body { display: grid; grid-template-columns: 236px minmax(0, 1fr); font: 15px/1.45 system-ui, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--white); font-variant-numeric: tabular-nums; }
-::selection { background: #c9dcfb; }
+body { display: grid; grid-template-columns: 236px minmax(0, 1fr); font: 15px/1.45 system-ui, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--paper); font-variant-numeric: tabular-nums; }
+::selection { background: var(--selection); }
 :focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
 main:focus, h1:focus { outline: none; }
 h1 { font-size: 26px; line-height: 1.2; font-weight: 650; letter-spacing: -.01em; text-wrap: balance; }

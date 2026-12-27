@@ -8,6 +8,8 @@ import { toast } from './widgets.js';
 import { app, onJob, poll, refreshState } from './state.js';
 import { drawMenu } from './menu.js';
 import { goTo } from './registers.js';
+import { readiness } from './services.js';
+import { showKeys } from './shortcuts.js';
 import { inviteToSupport } from './support.js';
 import { RegistersScreen } from './screens/registers.js';
 import { SurnamesScreen } from './screens/surnames.js';
@@ -15,10 +17,11 @@ import { SearchScreen } from './screens/search.js';
 import { AddScreen } from './screens/add.js';
 import { ReadersScreen } from './screens/readers.js';
 import { AboutScreen } from './screens/about.js';
+import { HelpScreen } from './screens/help.js';
 import { RegisterScreen } from './register/register.js';
 
 // The part of the address after "#" says what is on screen: "#register/ID" opens a register. The Back button works by itself.
-const SCREENS = { registers: RegistersScreen, surnames: SurnamesScreen, search: SearchScreen, add: AddScreen, readers: ReadersScreen, about: AboutScreen, register: RegisterScreen };
+const SCREENS = { registers: RegistersScreen, surnames: SurnamesScreen, search: SearchScreen, add: AddScreen, readers: ReadersScreen, about: AboutScreen, help: HelpScreen, register: RegisterScreen };
 let screen = null;
 
 async function route() {
@@ -73,11 +76,20 @@ function endOfMany(name, jobs) {
 addEventListener('keydown', event => {
   if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey || $('dialog[open]') || event.target.closest('input, select, summary, #menu, #toast')) return;
   if (screen.keyPressed(event)) event.preventDefault();
+  else if (event.key === '?') showKeys();
+  else if (event.key.toLowerCase() === 'n') goTo('#add');
+  else if (event.key === '/') { event.preventDefault(); lookForRegister(); }
 });
+
+async function lookForRegister() {
+  if (!(screen instanceof RegistersScreen)) { location.hash = '#registers'; await new Promise(done => setTimeout(done, 300)); }
+  $('input[type=search]', $('#view'))?.focus();
+}
 
 await loadMessages();
 await refreshState();
 addEventListener('hashchange', route);
+readiness(app.state.settings.service);  // it takes some seconds: with luck it is known before the user needs it
 await route();
 await poll();
 setTimeout(async () => { await refreshState(); drawMenu(); }, 6000);  // the answer about new versions arrives later

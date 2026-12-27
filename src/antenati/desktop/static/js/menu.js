@@ -7,7 +7,6 @@ import { openWebsite } from './api.js';
 import { progress } from './widgets.js';
 import { app, cancel, isRunning, onJob } from './state.js';
 
-const GUIDE = 'https://gcerretani.github.io/antenati/';
 const bars = {};  // kept and updated in place
 
 function bar(name) {
@@ -35,7 +34,7 @@ function bar(name) {
 export function drawMenu() {
   const place = location.hash || '#registers', { update, support } = app.state;
   const item = (hash, name, text) => {
-    const here = place === hash || (hash === '#registers' && /^#(register\/|search)/.test(place)) || (hash === '#surnames' && place.startsWith('#surnames/'));
+    const here = place === hash || (hash === '#registers' && /^#(register\/|search)/.test(place)) || (hash !== '#registers' && place.startsWith(`${hash}/`));
     return el('a', { href: hash, 'aria-current': here ? 'page' : null }, icon(name), el('span', {}, text));
   };
   fill($('#menu'),
@@ -44,7 +43,7 @@ export function drawMenu() {
     bar('download'), bar('search'),
     el('div.end', {},
       update && el('a', { href: '#about' }, icon('download'), el('span', {}, t('New version {version}', update))),
-      el('a', { href: GUIDE, onclick: e => { e.preventDefault(); openWebsite(GUIDE); } }, icon('help'), el('span', {}, t('Guide'))),
+      item('#help', 'help', t('Guide')),
       item('#about', 'about', t('About')),
       el('a', { href: support, onclick: e => { e.preventDefault(); openWebsite(support); } }, icon('heart'), el('span', {}, t('Support the project')))));
 }

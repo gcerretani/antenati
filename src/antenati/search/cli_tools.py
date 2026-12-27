@@ -22,13 +22,14 @@ import tempfile
 import threading
 import time
 from collections.abc import Callable
+from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
 logger = logging.getLogger(__name__)
 
 PREFIXES = ('claude-cli/', 'codex-cli/')
-TALK_TIMEOUT = 60  # seconds
+TALK_TIMEOUT = 30  # seconds
 NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 CLAUDE_ARGUMENTS = [
     '-p',
@@ -96,22 +97,39 @@ def find(tool: str) -> str:
 
 
 def run(cmd: list[str], stdin: str, cwd: str, timeout: int) -> subprocess.CompletedProcess:
+    """Run a tool to its end. It writes in files and not in pipes: Codex leaves children that keep a pipe open for many seconds after its answer."""
     exe = find(cmd[0])
+    with tempfile.TemporaryFile() as given, tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+        given.write(stdin.encode())
+        given.seek(0)
+        with subprocess.Popen([exe, *cmd[1:]], stdin=given, stdout=out, stderr=err, env=child_env(cmd[0]), cwd=cwd, creationflags=NO_WINDOW) as process:
+            try:
+                process.wait(timeout)
+            except subprocess.TimeoutExpired as e:
+                process.kill()
+                raise CliError(f'{cmd[0]}: no answer in {timeout} s') from e
+            except BaseException:  # such as Ctrl+C
+                process.kill()
+                raise
+        texts = []
+        for file in (out, err):
+            file.seek(0)
+            texts.append(file.read().decode(errors='replace').replace('\r\n', '\n'))
+    return subprocess.CompletedProcess(cmd, process.returncode, *texts)
+
+
+def _end(process: subprocess.Popen[str]) -> None:
+    """Close a tool that has answered. Its own children may keep the pipes open for long, so nobody waits for them to be empty."""
+    with suppress(OSError):
+        if process.stdin:
+            process.stdin.close()  # it is how these tools are told to leave
     try:
-        return subprocess.run(
-            [exe, *cmd[1:]],
-            input=stdin,
-            capture_output=True,
-            text=True,
-            encoding='utf-8',
-            errors='replace',
-            env=child_env(cmd[0]),
-            cwd=cwd,
-            timeout=timeout,
-            creationflags=NO_WINDOW,
-        )
-    except subprocess.TimeoutExpired as e:
-        raise CliError(f'{cmd[0]}: no answer in {timeout} s') from e
+        process.wait(1)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.wait()
+    if process.stdout:
+        process.stdout.close()
 
 
 def talk(tool: str, arguments: list[str], messages: list[dict[str, Any]], wanted: Callable[[dict[str, Any]], bool]) -> dict[str, Any]:
@@ -147,8 +165,7 @@ def talk(tool: str, arguments: list[str], messages: list[dict[str, Any]], wanted
             raise CliError(f'{tool}: {e}') from e
         finally:
             timer.cancel()
-            process.kill()
-            process.communicate()
+            _end(process)
     raise CliError(f'{tool} did not answer: update it and sign in')
 
 

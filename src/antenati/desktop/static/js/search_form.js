@@ -96,7 +96,8 @@ export class SearchForm {
     fill(this.recent, left.map(name => el('button', { type: 'button', onclick: () => { this.names.value = [...written, name].join(', '); this.changed(); this.drawRecent(); } }, icon('plus'), name)));
   }
 
-  typed() { return this.names.value.split(',').map(s => s.trim()).filter(Boolean); }
+  /** "rossi, de luca" becomes Rossi and De Luca: it is how they will be shown everywhere. */
+  typed() { return this.names.value.split(',').map(s => s.trim()).filter(Boolean).map(name => name === name.toLowerCase() ? name.replace(/(^|[\s'’])\p{L}/gu, first => first.toUpperCase()) : name); }
 
   request() {
     const model = this.model.value, pages = this.registers.length === 1 ? this.pages.value : '';

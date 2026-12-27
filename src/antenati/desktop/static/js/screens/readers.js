@@ -6,7 +6,7 @@ import { t } from '../text.js';
 import { act, openWebsite } from '../api.js';
 import { Screen } from '../screen.js';
 import { app, saveSettings } from '../state.js';
-import { SERVICES, keyForm, keyState, readiness, readinessText } from '../services.js';
+import { SERVICES, checking, keyForm, keyState, readiness, readinessText } from '../services.js';
 
 export class ReadersScreen extends Screen {
   get title() { return t('Who reads the pages'); }
@@ -29,11 +29,11 @@ export class ReadersScreen extends Screen {
 
   card(service) {
     const info = SERVICES[service](), chosen = app.state.settings.service === service;
-    const tag = el('span.tag', {}, t('Checking…')), status = el('p.soft', { role: 'status' }), extra = el('div.stack');
+    const tag = el('span.tag', {}, t('Checking…')), status = el('p.soft', { role: 'status' }, checking(service)), extra = el('div.stack');
     const show = r => {
       tag.className = r.ready ? 'tag yes' : 'tag'; tag.textContent = r.ready ? t('Ready') : t('To set up');
       status.textContent = readinessText(r);
-      const again = () => { tag.textContent = t('Checking…'); readiness(service, { again: true }).then(show); };
+      const again = () => { tag.textContent = t('Checking…'); fill(status, checking(service)); fill(extra); readiness(service, { again: true }).then(show); };
       fill(extra,
         service === 'openrouter' && (app.state.keys.openrouter ? keyState(() => this.draw()) : keyForm(async () => { await saveSettings({ service }); this.draw(); })),
         el('div.row', {},

@@ -26,6 +26,7 @@ from requests import RequestException
 
 from antenati import library
 from antenati.cli_json import error_code
+from antenati.desktop import settings
 from antenati.desktop.api import Api, UnknownActionError
 from antenati.desktop.messages import catalog
 from antenati.errors import AntenatiError
@@ -106,7 +107,10 @@ class Handler(BaseHTTPRequestHandler):
         name = 'index.html' if url.path == '/' else url.path[1:]
         if name not in self.server.files:
             return self._refuse(404)
-        return self._send(200, (STATIC / name).read_bytes(), TYPES[Path(name).suffix])
+        body = (STATIC / name).read_bytes()
+        if name == 'index.html':  # the theme is written in the page, so that it is right from the first drawing
+            body = body.replace(b'data-theme="auto"', f'data-theme="{settings.load()["theme"]}"'.encode())
+        return self._send(200, body, TYPES[Path(name).suffix])
 
     def _image(self, path: str, query: dict[str, list[str]]) -> None:
         """``/image/REGISTER/PAGE?width=120``: only pages of known registers, by number, so no path comes from the request."""

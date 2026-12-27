@@ -13,7 +13,14 @@ export const SERVICES = {
   ollama: () => ({ name: 'Ollama', to: null, text: t('Models on your computer: free and private, but they need a powerful computer and were not measured.'), install: 'https://ollama.com/download' }),
 };
 
-// Checking takes from one to thirty seconds, so the answer is kept until the user asks again.
+/** What is shown while a service is checked. After a while it says why, and what can be done in the meantime. */
+export function checking(service) {
+  const text = el('span', {}, t('Checking that {name} can be used…', SERVICES[service]()));
+  setTimeout(() => { if (text.isConnected) text.textContent = t('{name} is slow to answer. You can go on: the search will say if something is missing.', SERVICES[service]()); }, 12000);
+  return el('span.checking', {}, el('span.spinner'), text);
+}
+
+// Checking takes some seconds, so the answer is kept until the user asks again.
 const answers = new Map();
 /** Whether a service can be used now: a promise of { ready, problem, quota, credit_usd }. Nothing is sent. */
 export function readiness(service, { again = false } = {}) {
