@@ -45,11 +45,15 @@ class Downloads(Queue):
         title = library.describe(register)['title']
         self._add(title, register, origin['url'], origin['size'] or 0, 0, None, bool(origin['descriptive_names']), output_dir=origin['folder'])
 
-    def _add(self, title: str, register: str | None, url: str, size: int, first: int, last: int | None, descriptive_names: bool, **where: Any) -> None:
+    def _add(
+        self, title: str, register: str | None, url: str, size: int, first: int, last: int | None, descriptive_names: bool,
+        *, output_dir: str | None = None, output_base_dir: str | None = None, automatic_output: bool = False,
+    ) -> None:  # fmt: skip
         """Files already there are verified and kept."""
         params = DownloadParams(
             url=url, size=size, first=first, last=last, n_workers=DEFAULT_N_THREADS,
-            descriptive_names=descriptive_names, existing_policy=ExistingPolicy.RESUME, dry_run=False, **{'output_dir': None, **where},
+            descriptive_names=descriptive_names, existing_policy=ExistingPolicy.RESUME, dry_run=False,
+            output_dir=output_dir, output_base_dir=output_base_dir, automatic_output=automatic_output,
         )  # fmt: skip
         self.add(Task(title, lambda job: self._download(params, job), register, None, {'failed': 0}))
 

@@ -72,9 +72,12 @@ def test_claude_quota(quota: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_codex_quota(quota: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     used, asked = [84, 12], []
+    answer = threading.Event()
+    answer.set()
 
     def talk(*_args: object) -> dict:
         asked.append(1)
+        answer.wait(5)
         windows = [{'usedPercent': u, 'resetsAt': time.time() + 1000} for u in used]
         return {'result': {'rateLimits': {'primary': windows[0], 'secondary': windows[1]}}}
 
@@ -86,7 +89,9 @@ def test_codex_quota(quota: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # A little later it is asked again in the background, and the page does not wait for it.
     used[1] = 85
     os.utime(quota, (time.time() - 200,) * 2)
+    answer.clear()  # Codex answers only after the page has gone on: otherwise the page would rightly wait for the new quota
     cli_tools.wait_for_quota('codex')
+    answer.set()
     for thread in threading.enumerate():
         if thread.name == 'antenati-codex-quota':
             thread.join(5)
