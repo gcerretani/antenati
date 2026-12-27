@@ -51,7 +51,7 @@ def act_text(act: dict[str, Any]) -> Text:
     return out
 
 
-def _cost_text(reader: Reader, pages: int) -> str:
+def _cost_text(reader: Reader, pages: int, *, quick: bool, locate: bool) -> str:
     if reader.local:
         return _('none: the models run on this computer')
     if reader.uses_account:
@@ -59,28 +59,33 @@ def _cost_text(reader: Reader, pages: int) -> str:
             return _('charged to your API account, because {name} is set', name=variable)
         return _('no price per page: it uses the quota of your subscription, and pauses at {limit}', limit=f'{quota_limit():.0%}')
     recipe = reader.recipe
-    if recipe.usd_per_page is None or recipe.usd_per_reading is None:
+    flagged = recipe.usd_per_flagged_page(quick=quick, locate=locate)
+    if recipe.usd_per_page is None or flagged is None:
         return _('unknown for this model')
+    if quick:
+        return _('about {search}', search=_usd(recipe.usd_per_page * pages))
     return _(
         'about {search} to search, plus {reading} for each page to read again',
         search=_usd(recipe.usd_per_page * pages),
-        reading=_usd(recipe.usd_per_reading),
+        reading=_usd(flagged),
     )
 
 
-def render_plan(reader: Reader, surnames: list[str], pages: int, max_cost: float) -> None:
+def render_plan(reader: Reader, surnames: list[str], pages: int, max_cost: float, *, quick: bool = False, locate: bool = False) -> None:
     table = Table.grid(padding=(0, 2))
     table.add_column(no_wrap=True, style='dim')
     table.add_column(ratio=1)
-    models = ', '.join(m.split('-cli/')[-1] for m in reader.recipe.models)
+    models = ', '.join(m.split('-cli/')[-1] for m in reader.recipe.models_for(quick=quick, locate=locate))
     table.add_row(_('Pages'), str(pages))
     table.add_row(_('Surnames'), Text(', '.join(surnames)))
     table.add_row(_('Read by'), Text(f'{reader.service} ({models})'))
+    if quick:
+        table.add_row(_('Search'), _('quick: flagged pages are not read again'))
     if reader.recipient:
         table.add_row(_('Sent to'), Text(_('{recipient}: the page images leave this computer', recipient=reader.recipient), style='yellow'))
     else:
         table.add_row(_('Sent to'), _('nobody: the pages stay on this computer'))
-    table.add_row(_('Cost'), Text(_cost_text(reader, pages), style='yellow' if reader.billed_to else ''))
+    table.add_row(_('Cost'), Text(_cost_text(reader, pages, quick=quick, locate=locate), style='yellow' if reader.billed_to else ''))
     if not reader.local and (not reader.uses_account or reader.billed_to):
         table.add_row(_('Spending limit'), _usd(max_cost))
     if not reader.recipe.measured:
@@ -163,7 +168,7 @@ def _render_never_seen(count: int | str, names: list[str]) -> None:
     console.print(Text(_('Pages read: {count}. Never seen: {names}. They may have been missed.', count=count, names=', '.join(names))))
 
 
-def render_report(result: dict[str, Any], pages: int) -> None:
+def render_report(result: dict[str, Any], pages: int, *, quick: bool = False) -> None:
     """`result` as made by `report_payload`."""
     render_findings(result['findings'])
     console.print()
@@ -184,6 +189,8 @@ def render_report(result: dict[str, Any], pages: int) -> None:
             console.print(Text('  ' + _printable(error), style='dim'))
     if not result['complete']:
         console.print(Text(_('Run the same command again to complete the search: the answers already received are not paid for twice.')))
+    elif quick and result['findings']:
+        console.print(Text(_('To have the flagged pages read again, run the same command without --quick: this first look is not paid for twice.')))
     spent = _usd(result['cost_usd'])
     cost = spent if result['cost_known'] else _('at least {cost}: the service does not report every price', cost=spent)
     console.print(Text(_('Spent: {cost}', cost=cost), style='dim'))

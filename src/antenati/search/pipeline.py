@@ -13,6 +13,7 @@ from __future__ import annotations
 import threading
 from collections.abc import Callable, Iterable
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+from contextlib import suppress
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
@@ -80,6 +81,7 @@ class Report:
     questions: int = 0  # really sent to a model, not answered by the cache
     stopped: str | None = None  # why the search ended early
     resume_at: float | None = None  # after QUOTA: when the quota is renewed
+    quick: bool = False  # flagged pages were not read again
 
     @property
     def unread(self) -> list[PageResult]:
@@ -106,8 +108,9 @@ class _Stopped(Exception):
 
 
 class _Search:
-    def __init__(self, engine: Asker, recipe: Recipe, report: Report, max_cost: float | None, cancel: threading.Event):
+    def __init__(self, engine: Asker, recipe: Recipe, report: Report, max_cost: float | None, cancel: threading.Event, locate: bool = False):
         self.engine, self.recipe, self.report, self.max_cost = engine, recipe, report, max_cost
+        self.pointer = recipe.locate if locate else None
         self.user_cancel = cancel
         self.lock = threading.Lock()
         self.failures = 0
@@ -205,7 +208,7 @@ class _Search:
         result.blank = any(f.read for f in result.findings) and not saw_records
 
     def locate(self, model: str, result: PageResult) -> None:
-        """Where the names are written. Only a help for the eye: if it fails, the results stand."""
+        """Where the names are written: fills `places`, and changes nothing else."""
         image = images.load(result.page.path)
         pixels = 'claude' in model
         side = PIXEL_SIDE if pixels else POINTING_SIDE
@@ -214,10 +217,7 @@ class _Search:
         units = prompts.PLACES_PIXELS.format(width=width, height=height) if pixels else prompts.PLACES_PER_MILLE
         names = [f.surname + (f' (scritto {f.written_as})' if f.written_as and norm(f.written_as) != norm(f.surname) else '') for f in result.findings]
         text = prompts.PLACES_INSTRUCTIONS.format(names=', '.join(names), units=units)
-        try:
-            data = self.ask(model, text, images.encode(image, None), prompts.PLACES_SCHEMA, 'places', 4000)
-        except EngineError:
-            return
+        data = self.ask(model, text, images.encode(image, None), prompts.PLACES_SCHEMA, 'places', 4000)
         answers = data.get('places')
         for p in answers if isinstance(answers, list) else []:
             try:
@@ -250,10 +250,11 @@ class _Search:
                         best[f.surname] = f
             result.complete, result.error = failed is None, failed
             result.findings = [best[s] for s in self.report.surnames if s in best]
-            if result.findings:
+            if result.findings and not self.report.quick:
                 self.verify(result)
-                if self.recipe.locate and not result.blank:
-                    self.locate(self.recipe.locate, result)
+                if self.pointer and not result.blank:
+                    with suppress(EngineError):  # only a help for the eye: if it fails, the results stand
+                        self.locate(self.pointer, result)
         except _Stopped as e:
             result.error = str(e)
             result.findings = result.findings or [best[s] for s in self.report.surnames if s in best]
@@ -282,6 +283,8 @@ def search(
     engine: Asker,
     recipe: Recipe,
     *,
+    quick: bool = False,
+    locate: bool = False,
     max_cost: float | None = None,
     workers: int = 4,
     cancel: threading.Event | None = None,
@@ -289,13 +292,16 @@ def search(
 ) -> Report:
     """Search `pages` for `surnames`.
 
+    `quick` stops after the first look: the same pages are flagged, but every finding stays *to check*. `locate` also asks
+    where the names of the flagged pages are written; a quick search does not.
+
     `on_page(result, report)` is called from this thread as soon as each page is finished, with the report so far, so
     results can be shown while the search goes on. `max_cost` (USD) stops asking once reached: questions already in flight still count, so
     the final cost can exceed it slightly. It has no effect on services that do not report prices (`cost_known`)."""
     if workers < 1:
         raise ValueError('workers must be at least 1')
-    report = Report(clean_surnames(surnames))
-    job = _Search(engine, recipe, report, max_cost, cancel or threading.Event())
+    report = Report(clean_surnames(surnames), quick=quick)
+    job = _Search(engine, recipe, report, max_cost, cancel or threading.Event(), locate)
     with ThreadPoolExecutor(workers, thread_name_prefix='antenati-search') as pool:
         pending = {pool.submit(job.page, p) for p in pages}
         try:
@@ -311,3 +317,19 @@ def search(
             raise
     report.pages.sort(key=lambda r: r.page.number)
     return report
+
+
+def locate(page: Page, names: Iterable[tuple[str, str]], engine: Asker, recipe: Recipe) -> dict[str, list[list[float]]]:
+    """Where the names already found on one page are written: `names` are pairs of surname and `written_as`.
+
+    A surname may come back without places. Raises InputError if the service does not answer."""
+    result = PageResult(page, [Finding(surname, written, True) for surname, written in names])
+    if not recipe.locate:
+        raise InputError('cannot_locate', 'this service cannot point at names')
+    try:
+        _Search(engine, recipe, Report([f.surname for f in result.findings]), None, threading.Event()).locate(recipe.locate, result)
+    except _Stopped as e:
+        raise InputError('quota' if str(e) == QUOTA else 'service_failed', str(e)) from e
+    except EngineError as e:
+        raise InputError('service_failed', str(e)) from e
+    return {f.surname: f.places for f in result.findings}

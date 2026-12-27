@@ -37,7 +37,7 @@ STATIC = Path(__file__).parent / 'static'
 TYPES = {'.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml'}
 ACTIONS = {
     'state', 'set_settings', 'open_website', 'registers', 'choose_folder', 'add_folder', 'register', 'open_folder', 'mark', 'export', 'preview',
-    'download', 'cancel_download', 'check', 'models', 'set_key', 'plan', 'search', 'cancel_search', 'jobs',
+    'download', 'cancel_download', 'check', 'models', 'set_key', 'plan', 'search', 'cancel_search', 'locate', 'jobs',
 }  # fmt: skip
 MAX_BODY = 100_000
 WIDTHS = (120, 2400, 0)  # thumbnail, screen, original size

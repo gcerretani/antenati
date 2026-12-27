@@ -167,6 +167,10 @@ def search_command(
         typer.Option('--with', metavar='SERVICE[:MODEL]', help=_('Who reads the pages: openrouter, claude, codex or ollama, and optionally the model')),
     ] = DEFAULT_SERVICE,
     pages: Annotated[str | None, typer.Option('--pages', help=_('Only these pages, counted from 1, such as 18,40-45'))] = None,
+    quick: Annotated[
+        bool, typer.Option('--quick', help=_('Only flag the pages to look at, without reading them again: cheaper, nothing is confirmed'))
+    ] = False,
+    locate: Annotated[bool, typer.Option('--locate', help=_('Also find where the surnames are written on the page, for --format json and the app'))] = False,
     max_cost: Annotated[float, typer.Option('--max-cost', min=0, help=_('Stop when this many USD have been spent'))] = DEFAULT_MAX_COST,
     key_env: Annotated[str | None, typer.Option('--key-env', help=_('Environment variable that holds the API key'))] = None,
     output: Annotated[Path | None, typer.Option('-o', '--output', help=_('Save the results to this .json or .csv file'))] = None,
@@ -189,6 +193,8 @@ def search_command(
     if output is not None and not output.absolute().parent.is_dir():
         raise typer.BadParameter(_('The folder {folder} does not exist.', folder=output.absolute().parent), param_hint='--output')
     try:
+        if quick and locate:
+            raise InputError('bad_options', _('--quick and --locate cannot be used together: a quick search does not read the flagged pages again.'))
         wanted = clean_surnames(surnames)
         reader = parse_reader(reader_name)
     except ValueError as exc:
@@ -206,11 +212,11 @@ def search_command(
             selected = select_pages(selected, pages)
 
         if not json_mode:
-            search_ui.render_plan(reader, wanted, len(selected), max_cost)
+            search_ui.render_plan(reader, wanted, len(selected), max_cost, quick=quick, locate=locate)
         if dry_run:
             if json_mode:
-                known = library.already_read(folder, reader.name, wanted)
-                plan = base_payload(folder, wanted, reader, selected)
+                known = library.already_read(folder, reader.name, wanted, quick=quick)
+                plan = base_payload(folder, wanted, reader, selected, quick=quick, locate=locate)
                 plan['operation'] = 'dry-run'
                 plan['plan'] = {
                     'pages': page_ranges(p.number for p in selected),
@@ -218,7 +224,7 @@ def search_command(
                     'subscription': reader.uses_account and not reader.billed_to,
                     'recipient': reader.recipient,
                     'usd_search': None if reader.recipe.usd_per_page is None else round(reader.recipe.usd_per_page * len(selected), 6),
-                    'usd_per_flagged_page': reader.recipe.usd_per_reading,
+                    'usd_per_flagged_page': reader.recipe.usd_per_flagged_page(quick=quick, locate=locate),
                 }
                 cli_json.emit(plan)
             return
@@ -236,10 +242,13 @@ def search_command(
 
         progress = _json_progress(len(selected)) if json_mode and show_progress else search_ui.progress(len(selected), enabled=not json_mode)
         with _ctrl_c(cancel), progress as on_page:
-            report = search(selected, wanted, engine, reader.recipe, max_cost=max_cost, workers=workers, cancel=cancel, on_page=on_page)
+            report = search(
+                selected, wanted, engine, reader.recipe,
+                quick=quick, locate=locate, max_cost=max_cost, workers=workers, cancel=cancel, on_page=on_page,
+            )  # fmt: skip
 
         # The results on screen come first: a file that cannot be written must not hide them.
-        payload = report_payload(folder, reader, report)
+        payload = report_payload(folder, reader, report, locate=locate)
         with suppress(OSError):
             marks = library.marks(folder)
             for f in payload['result']['findings']:
@@ -247,7 +256,7 @@ def search_command(
         if json_mode:
             cli_json.emit(payload)
         else:
-            search_ui.render_report(payload['result'], len(report.pages))
+            search_ui.render_report(payload['result'], len(report.pages), quick=quick)
         _remember(folder, reader, report, payload)
         if output is not None:
             save(output, payload)

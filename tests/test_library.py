@@ -173,3 +173,19 @@ def test_places_of_another_reader_are_kept(folder: Path) -> None:
     library.save_search(folder, 'claude', ['Rossi'], [finding('pag-2.jpg')], ['pag-2.jpg'])
     library.save_search(folder, 'codex', ['Rossi'], [{**finding('pag-2.jpg'), 'places': box}], ['pag-2.jpg'])
     assert library.results(folder)['findings'][0]['places'] == box
+
+
+def test_a_lighter_search_takes_nothing_away(folder: Path) -> None:
+    box = [[0.1, 0.1, 0.2, 0.12]]
+    quick = {**finding('pag-2.jpg', status='to_check'), 'reread': False}
+    files = ['pag-1.jpg', 'pag-2.jpg']
+    library.save_search(folder, 'claude', ['Rossi'], [quick], files)
+    assert library.already_read(folder, 'claude', ['Rossi'], quick=True) == set(files)
+    assert library.already_read(folder, 'claude', ['Rossi']) == {'pag-1.jpg'}  # the other was never read again
+
+    library.save_search(folder, 'claude', ['Rossi'], [finding('pag-2.jpg')], files)
+    library.save_places(folder, 'claude', 'pag-2.jpg', {'Rossi': box, 'Neri': box})
+    for later in (quick, finding('pag-2.jpg')):
+        library.save_search(folder, 'claude', ['Rossi'], [later], files)
+        [kept] = library.results(folder)['findings']
+        assert (kept['status'], kept['places']) == ('confirmed', box)

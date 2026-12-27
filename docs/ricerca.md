@@ -80,7 +80,7 @@ Nessun modello locale è stato ancora misurato per questo uso: provalo prima su 
 
 ## Costi e limiti
 
-**Con OpenRouter** si paga in due momenti: circa 1,40 USD ogni 1000 pagine per la prima lettura, più circa 0,01 USD per ogni pagina segnalata e quindi riletta. Il secondo costo comprende anche l'indicazione del punto in cui è scritto il cognome. Sono stime: i prezzi dei modelli cambiano. La ricerca si ferma quando raggiunge `--max-cost`, cioè 0,50 USD se non lo cambi. Le richieste già partite possono farlo superare di poco.
+**Con OpenRouter** si paga in due momenti: circa 1,40 USD ogni 1000 pagine per la prima lettura, più circa 0,01 USD per ogni pagina segnalata e quindi riletta. Con `--locate` si aggiungono circa 0,002 USD per pagina segnalata; con `--quick` si paga solo la prima lettura. Sono stime: i prezzi dei modelli cambiano. La ricerca si ferma quando raggiunge `--max-cost`, cioè 0,50 USD se non lo cambi. Le richieste già partite possono farlo superare di poco.
 
 **Con Claude e Codex** non c'è un prezzo a pagina. La ricerca va in pausa quando hai usato l'85% della quota di una finestra di tempo e riprende da sola al rinnovo. Con `ANTENATI_QUOTA_MAX=0.5` la soglia scende al 50%. Se hai impostato una chiave API per quei programmi, l'uso viene addebitato lì: il comando te lo segnala prima di partire.
 
@@ -102,6 +102,14 @@ I numeri di pagina partono da 1 e seguono l'ordine del registro. L'ID, per esemp
 **Un atto può continuare nella pagina seguente.** Se mancano la data o alcuni nomi, guarda anche le pagine vicine: due risultati possono essere lo stesso atto.
 
 **Un cognome non trovato può esserci lo stesso.** I modelli saltano nomi e sbagliano letture, soprattutto con inchiostro sbiadito o grafie difficili. Se il registro è importante, riprova con un altro servizio o cerca anche il cognome dell'altro coniuge.
+
+## Ricerca veloce o completa
+
+Con `--quick` la ricerca si ferma alla prima lettura: segnala le stesse pagine, ma i risultati restano tutti **da controllare a occhio**, senza persona, ruolo e data. Serve a un primo passaggio su molti registri. Se poi rilanci lo stesso comando senza `--quick`, la prima lettura non si paga di nuovo.
+
+Il tipo di ricerca decide quanti passaggi si fanno; il modello, scelto con `--with`, decide quanto bene si legge.
+
+`--locate` individua anche il punto della pagina in cui è scritto il cognome. Nel terminale non si vede: serve all'app, che evidenzia i nomi, e ai programmi che leggono il JSON (`places`). La posizione è approssimativa e allunga la ricerca di circa 10 secondi per pagina segnalata, anche 40 con Codex.
 
 ## Ritrovare e annotare i risultati
 
@@ -126,6 +134,8 @@ Se sposti o rinomini la cartella di un registro, `antenati` lo considera nuovo.
 |---|---|---|
 | `--with SERVIZIO[:MODELLO]` | chi legge le pagine | `openrouter` |
 | `--pages 18,40-45` | solo queste pagine, contate da 1 | tutte |
+| `--quick` | segnala le pagine senza rileggerle | ricerca completa |
+| `--locate` | individua dove è scritto il cognome; non si usa con `--quick` | |
 | `--max-cost USD` | tetto di spesa | 0,50 |
 | `--key-env NOME` | variabile d'ambiente con la chiave | quella del servizio |
 | `-o`, `--output FILE` | salva in `.csv` o `.json` | solo a schermo |

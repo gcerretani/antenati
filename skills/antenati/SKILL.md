@@ -30,12 +30,16 @@ Try a few pages first with `--pages 1-10`. Pages count from 1, in downloads too;
 
 A search takes from 10 to 30 seconds a page, with 4 pages at a time: run long ones in the background. `--progress` writes a JSON line on stderr for each page. Running the same command again continues, without paying twice for the answers already received.
 
+With many registers, `--quick` makes a cheap first pass: same pages flagged, but all `to_check` and never confirmed. Then search in full, with the same service and without `--quick`, only the registers or the `--pages` worth it: the first look is not paid for again.
+
+`--locate` also returns where each surname is written, at the cost of one more request for each flagged page. Use it only on the pages you must check closely, as in `--pages 42 --locate`, then crop the image around `places` with a wide margin.
+
 ## Reading the outcome
 
 - Exit code: `0` every page was read, even with no findings; `1` some were not, or an error; `2` wrong arguments; `130` stopped.
 - `result.stopped.code`: `quota` (subscription almost used up: run again after `resume_at`), `spending_limit`, `cancelled` or `error`.
 - `status` of a finding: `confirmed` (a second reader, not told the surname, read it), `similar` (one letter away: a variant written by the clerk, a misreading, or another family), `to_check` (seen only at first glance).
-- `reread`: the second reader read the page; with `to_check` it did not find the surname there. `near`: close surnames it read instead. `places`: where the surname is written, as `[left, top, right, bottom]` fractions of the image; approximate, and possibly empty. Crop the image around them, with a wide margin, to check a result. `maybe_blank`: it saw no act, so perhaps a cover. `marks`: judgements already recorded.
+- `reread`: the second reader read the page; with `to_check` it did not find the surname there. `near`: close surnames it read instead. `places`: only after `--locate`, where the surname is written, as `[left, top, right, bottom]` fractions of the image; approximate, and possibly empty. `maybe_blank`: it saw no act, so perhaps a cover. `marks`: judgements already recorded.
 - `people` bear the surname; `others` are the rest of the act. `unread` pages were not searched at all.
 
 ## Judging a finding

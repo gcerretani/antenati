@@ -135,7 +135,26 @@ def save_search(folder: Path, reader: str, surnames: list[str], findings: list[d
             key = slugify(surname)
             data['surnames'].setdefault(key, surname)
             for file in {*read, *(name for name, s in found if s == key)}:
-                pages.setdefault(file, {})[key] = found.get((file, key))
+                outcome = pages.setdefault(file, {})
+                outcome[key] = _newer(outcome.get(key), found.get((file, key)))
+
+
+def _newer(old: dict[str, Any] | None, new: dict[str, Any] | None) -> dict[str, Any] | None:
+    """The outcome to keep after the same reader searched again, perhaps with a quick search or without locating."""
+    if not old or not new:
+        return new
+    if old.get('reread') and not new.get('reread'):
+        return old
+    return {**new, 'places': new.get('places') or old.get('places') or []}
+
+
+def save_places(folder: Path, reader: str, file: str, places: dict[str, list[list[float]]]) -> None:
+    """Add where the surnames are written to what `reader` found on a page."""
+    with _edit(folder) as data:
+        outcome = data['readings'].get(reader, {}).get(file, {})
+        for surname, boxes in places.items():
+            if boxes and (finding := outcome.get(slugify(surname))):
+                finding['places'] = boxes
 
 
 def _load(folder: Path) -> dict[str, Any]:
@@ -209,10 +228,16 @@ def marks(folder: Path) -> dict[str, Any]:
     return (_read(_file(folder)) or {'marks': {}})['marks']
 
 
-def already_read(folder: Path, reader: str, surnames: list[str]) -> set[str]:
-    """Files that `reader` has already searched for all of `surnames`: their answers are normally still saved."""
+def already_read(folder: Path, reader: str, surnames: list[str], *, quick: bool = False) -> set[str]:
+    """Files that `reader` has already searched for all of `surnames`: their answers are normally still saved.
+
+    Unless the search is `quick`, a page flagged but never read again does not count."""
     pages = (_read(_file(folder)) or {'readings': {}})['readings'].get(reader, {})
-    return {file for file, outcome in pages.items() if all(slugify(s) in outcome for s in surnames)}
+
+    def done(outcome: dict[str, Any], key: str) -> bool:
+        return key in outcome and (quick or outcome[key] is None or bool(outcome[key].get('reread')))
+
+    return {file for file, outcome in pages.items() if all(done(outcome, slugify(s)) for s in surnames)}
 
 
 def mark(folder: Path, ids: list[str], value: str | None, author: str, note: str | None = None) -> list[dict[str, Any]]:

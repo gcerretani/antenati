@@ -26,6 +26,7 @@ class Recipe:
     decoys: bool = False
     usd_per_page: float | None = None  # screening; None: unknown
     usd_per_reading: float | None = None  # reading a flagged page again
+    usd_per_place: float | None = None  # finding where the names of a flagged page are written
     measured: bool = False  # this exact combination was tried on a set of annotated registers
 
     @property
@@ -34,7 +35,21 @@ class Recipe:
 
     @property
     def models(self) -> list[str]:
-        return list(dict.fromkeys(m for m in (self.search, self.search_also, self.reader, self.second, self.locate) if m))
+        return self.models_for(locate=True)
+
+    def models_for(self, *, quick: bool = False, locate: bool = False) -> list[str]:
+        """The models that a search with these options really uses."""
+        used = [self.search, self.search_also]
+        if not quick:
+            used += [self.reader, self.second, self.locate if locate else None]
+        return list(dict.fromkeys(m for m in used if m))
+
+    def usd_per_flagged_page(self, *, quick: bool = False, locate: bool = False) -> float | None:
+        if quick:
+            return 0.0
+        if self.usd_per_reading is None or (locate and self.usd_per_place is None):
+            return None
+        return round(self.usd_per_reading + (self.usd_per_place or 0 if locate else 0), 6)
 
     @classmethod
     def single(cls, model: str) -> Recipe:
@@ -54,7 +69,8 @@ RECIPES = {
         locate='google/gemini-3.8-flash',
         decoys=True,
         usd_per_page=0.0014,
-        usd_per_reading=0.012,
+        usd_per_reading=0.010,
+        usd_per_place=0.002,
         measured=True,
     ),
     'claude': Recipe(search='claude-cli/sonnet', locate='claude-cli/sonnet', read_bands=1, measured=True),

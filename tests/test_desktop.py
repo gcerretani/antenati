@@ -128,3 +128,27 @@ def test_search_runs_in_the_background_and_is_saved(app, folder, monkeypatch):
 
 def test_static_files_are_complete():
     assert {p.name for p in Path(STATIC).iterdir()} == {'index.html', 'app.css', 'app.js', 'viewer.js'}
+
+
+def test_a_name_is_located_by_who_already_read_the_page(app, folder, monkeypatch):
+    _controller, _server, _session, call = app
+    register, page = library.register_id(folder), controller_module.load_pages(folder)[0]
+    found = {
+        'id': library.finding_id(page.path.name, 'Rossi'), 'status': 'to_check', 'surname': 'Rossi', 'page': 1, 'path': str(page.path), 'label': '',
+        'url': None, 'written_as': 'Rofsi', 'reread': False, 'maybe_blank': False, 'acts': [], 'near': [], 'places': [],
+    }  # fmt: skip
+    library.save_search(folder, 'openrouter', ['Rossi'], [found], [page.path.name])
+    asked = []
+
+    def locate(page, names, engine, recipe):
+        asked.append((page.number, names))
+        return {'Rossi': [[0.1, 0.1, 0.2, 0.12]]}
+
+    monkeypatch.setattr(controller_module, 'locate', locate)
+    monkeypatch.delenv('OPENROUTER_API_KEY', raising=False)
+    assert call('locate', register=register, id=found['id']).json()['error']['code'] == 'missing_key' and not asked
+    monkeypatch.setenv('OPENROUTER_API_KEY', 'x')
+    assert call('locate', register=register, id=found['id']).json()['result'] is True
+    assert asked == [(1, [('Rossi', 'Rofsi')])]
+    assert library.results(folder)['findings'][0]['places'] == [[0.1, 0.1, 0.2, 0.12]]
+    assert call('locate', register=register, id='x').json()['error']['code'] == 'unknown_id'

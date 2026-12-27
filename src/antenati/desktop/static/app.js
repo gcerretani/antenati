@@ -194,7 +194,7 @@ async function registerPage(id) {
   const previous = tool('back', t('Previous page'), () => turn(-1)), next = tool('next', t('Next page'), () => turn(1));
   current = { data, side, about, strip, place, previous, next, finding: null, page: 1, guided: false, filter: 'all', names: true, moved: false, search: null };
   const viewer = current.viewer = new Viewer(stage, { el, t, onplace: f => { if (f !== current.finding) choose(f); } });
-  current.look = el('button.b', { title: `${t('Go to the name')} (Z)`, onclick: () => viewer.lookNext() }, icon('target'), el('span', {}, t('Go to the name')));
+  current.look = el('button.b', { title: `${t('Go to the name')} (Z)`, onclick: () => (current.look.dataset.find ? findName() : viewer.lookNext()) }, icon('target'), el('span', {}, t('Go to the name')));
   current.toggle = el('button.b.icon', { title: t('Highlight the names'), 'aria-label': t('Highlight the names'), 'aria-pressed': 'true', onclick: () => { current.names = !current.names; showNames(); } }, icon('marker'));
   fill(view, el('div.register', {}, side, el('div.viewer', {}, about, stage, el('div.controls', {}, previous, place, next, strip, current.look, current.toggle,
     tool('minus', t('Zoom out'), () => viewer.zoom(1 / 1.4)), tool('whole', t('Whole page'), () => viewer.fit()), tool('plus', t('Zoom in'), () => viewer.zoom(1.4))))));
@@ -295,7 +295,24 @@ function showNames() {
   const here = data.results.findings.filter(f => f.page === page && f.places?.length);
   viewer.names(names ? here.flatMap(f => f.places.map(box => ({ box, finding: f, current: f.id === finding?.id }))) : []);
   current.toggle.setAttribute('aria-pressed', String(names)); current.toggle.disabled = !here.length;
-  current.look.disabled = !names || !here.some(f => f.id === finding?.id);
+  const { look } = current, known = here.some(f => f.id === finding?.id), missing = finding?.page === page && !known && data.page_list[page - 1]?.exists;
+  const text = !missing ? t('Go to the name') : current.asking ? t('Looking for it…') : t('Find the name');
+  const to = missing && SERVICE[finding.read_by[0].split(':')[0]]().to;
+  if (missing) look.dataset.find = 'yes'; else delete look.dataset.find;
+  look.disabled = missing ? Boolean(current.asking) : !names || !known;
+  look.title = !missing ? `${text} (Z)` : to ? t('Sends this page to {recipient} once more, to ask where the name is written', { recipient: to }) : text;
+  look.lastChild.textContent = text;
+}
+// Where a name is written, asked for one page: after a quick search, or one made without highlighting.
+async function findName() {
+  const mine = current, wanted = mine.finding;
+  mine.asking = true; showNames();
+  const found = await act('locate', { register: mine.data.id, id: wanted.id });
+  mine.asking = false;
+  if (mine !== current) return;
+  if (found) { mine.names = true; await refreshResults(); } else showNames();
+  if (mine !== current || mine.finding?.id !== wanted.id || mine.page !== wanted.page) return;
+  if (found) mine.viewer.lookNext(); else if (found === false) toast(t('The name could not be found on the page: look for it by eye.'));
 }
 function stripDots() {
   for (const b of current.strip.children) {
@@ -331,8 +348,10 @@ function newSearchPanel() {
   if (!data.exists) return null;
   const names = el('input', { placeholder: 'Rossi, De Luca', autocomplete: 'off', spellcheck: false }), reader = el('select', {}, state.services.map(s => el('option', { value: s, selected: s === state.settings.service }, SERVICE[s]().name)));
   const model = el('input', { autocomplete: 'off', spellcheck: false, placeholder: t('Recommended') }), pages = el('input', { placeholder: t('All') }), limit = el('input', { type: 'number', min: 0, step: 0.1, value: state.settings.max_cost });
+  const depth = el('select', {}, el('option', { value: 'full', selected: !state.settings.quick }, t('Full: reads the pages it finds again')), el('option', { value: 'quick', selected: state.settings.quick }, t('Quick: only marks the pages to look at')));
+  const highlight = el('input', { type: 'checkbox', checked: state.settings.highlight, disabled: state.settings.quick });
   const plan = el('div', { 'aria-live': 'polite' }), send = el('button.b.main', { disabled: true }, icon('search'), t('Search'));
-  const request = () => ({ register: data.id, surnames: names.value.split(',').map(s => s.trim()).filter(Boolean), reader: reader.value + (model.value.trim() ? `:${model.value.trim()}` : ''), pages: pages.value });
+  const request = () => ({ register: data.id, surnames: names.value.split(',').map(s => s.trim()).filter(Boolean), reader: reader.value + (model.value.trim() ? `:${model.value.trim()}` : ''), pages: pages.value, quick: depth.value === 'quick', highlight: highlight.checked });
   let timer, asked = 0;
   const refresh = () => {
     send.disabled = true; clearTimeout(timer);
@@ -349,32 +368,43 @@ function newSearchPanel() {
   };
   for (const field of [names, model, pages]) field.addEventListener('input', refresh);
   reader.addEventListener('change', async () => { refresh(); state.settings = await act('set_settings', { service: reader.value }) ?? state.settings; });
+  const keep = async changes => { refresh(); state.settings = await act('set_settings', changes) ?? state.settings; };
+  depth.addEventListener('change', () => { highlight.disabled = depth.value === 'quick'; keep({ quick: depth.value === 'quick' }); });
+  highlight.addEventListener('change', () => keep({ highlight: highlight.checked }));
   const form = el('form.stack', { onsubmit: async e => {
     e.preventDefault(); if (send.disabled) return; send.disabled = true;
     const max_cost = Number(limit.value) || 0;
     if (await act('search', { ...request(), max_cost }) === undefined) { send.disabled = false; return; }
     if (max_cost !== state.settings.max_cost) state.settings = await act('set_settings', { max_cost }) ?? state.settings;
     await poll();
-  } }, el('label', {}, t('Surnames'), ' ', el('small', {}, t('separated by commas')), names), el('label', {}, t('Read by'), reader),
-    el('details', {}, el('summary', {}, t('Options')), el('div.fields', {}, el('label', {}, t('Pages'), pages), el('label', {}, t('Spending limit (USD)'), limit), el('label', {}, t('Model'), model))), plan, el('div', {}, send));
-  const result = job && job.register === data.id && job.state !== 'running' ? outcome(job) : null;
-  return el('div.stack', {}, result, el('details.panel', { open: !data.results.findings.length && !result }, el('summary', {}, t('Search for surnames')), form));
+  } }, el('label', {}, t('Surnames'), ' ', el('small', {}, t('separated by commas')), names), el('label', {}, t('Read by'), reader), el('label', {}, t('Type of search'), depth),
+    el('details', {}, el('summary', {}, t('Options')), el('div.fields', {}, el('label', {}, t('Pages'), pages), el('label', {}, t('Spending limit (USD)'), limit), el('label', {}, t('Model'), model)), el('label.check', {}, highlight, t('Highlight the names on the page'))), plan, el('div', {}, send));
+  const box = el('details.panel', {}, el('summary', {}, t('Search for surnames')), form);
+  const deepen = () => {  // fills the form in: the user still sees the plan before sending
+    const { surnames, reader: name, pages: range } = job.request, [service, ...rest] = name.split(':');
+    names.value = surnames.join(', '); reader.value = service; model.value = rest.join(':'); pages.value = range; depth.value = 'full'; highlight.disabled = false;
+    box.open = true; refresh(); box.scrollIntoView({ block: 'nearest' });
+  };
+  const result = job && job.register === data.id && job.state !== 'running' ? outcome(job, deepen) : null;
+  box.open = !data.results.findings.length && !result;
+  return el('div.stack', {}, result, box);
 }
 function planText(p) {
   const lines = [p.recipient ? t('{recipient} will receive the images of {pages} pages.', p) : t('The pages stay on this computer.')];
   if (p.already_read) lines.push(t('{already_read} were already read for these surnames.', p));
   if (p.subscription) lines.push(t('It uses the quota of your subscription, and pauses at {limit}%.', { limit: Math.round(p.pause_at * 100) }));
   else if (p.billed_to) lines.push(t('It will be charged to your API account, because {name} is set.', { name: p.billed_to }));
+  else if (p.usd_search !== null && p.usd_per_flagged_page === 0) lines.push(t('About {search}.', { search: usd(p.usd_search) }));
   else if (p.usd_search !== null) lines.push(t('About {search}, plus {reading} for each page to read again.', { search: usd(p.usd_search), reading: usd(p.usd_per_flagged_page) }));
   else if (p.recipient) lines.push(t('The cost of this model is unknown.'));
   if (!p.measured) lines.push(t('This model was never measured: it may miss more names.'));
   return el('div.note', { class: p.needs_key ? 'note warn' : 'note' }, p.needs_key ? [t('OpenRouter needs an API key.'), ' ', el('a', { href: '#readers' }, t('Add it'))] : lines.join(' '));
 }
-function outcome(job) {
+function outcome(job, deepen) {
   if (job.state === 'failed') return el('div.note.bad', {}, job.error);
   const r = job.result, stop = r.stopped?.code;
-  const found = t('Found: {confirmed} confirmed, {similar} similar, {to_check} to check.', r);
-  if (r.complete) return el('div.note.good', {}, found);
+  const { quick } = job.request, found = quick ? t('Quick search: {to_check} results to check.', r) : t('Found: {confirmed} confirmed, {similar} similar, {to_check} to check.', r);
+  if (r.complete) return el('div.note.good', {}, found, quick && r.to_check > 0 && el('div', {}, el('button.b', { onclick: deepen }, t('Read these pages again'))));
   const why = { cancelled: t('Search stopped.'), spending_limit: t('Spending limit reached.') }[stop] ?? r.stopped?.message ?? r.reason ?? '';
   return el('div.note.warn', {}, `${why} ${found} ${t('Pages not read: {unread}. Search again to continue: what was already read is not paid for twice.', r)}`);
 }
@@ -480,7 +510,7 @@ addEventListener('keydown', e => {
   else if (e.key === 'ArrowRight') turn(1);
   else if (e.key === 'ArrowUp') step(-1);
   else if (e.key === 'ArrowDown') step(1);
-  else if (e.key.toLowerCase() === 'z') current.look.click();
+  else if (e.key.toLowerCase() === 'z' && !current.look.dataset.find) current.look.click();  // a key never sends a page
   else return;
   e.preventDefault();
 });

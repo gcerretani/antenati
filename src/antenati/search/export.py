@@ -24,11 +24,18 @@ NOT_READ = 'not_read'
 _COLUMNS = ('status', 'surname', 'written_as', 'page', 'file', 'label', 'person', 'role', 'event', 'date', 'number', 'others', 'note', 'id', 'marks')
 
 
-def base_payload(folder: Path, surnames: list[str], reader: Reader, pages: list[Page]) -> dict[str, Any]:
+def base_payload(folder: Path, surnames: list[str], reader: Reader, pages: list[Page], *, quick: bool = False, locate: bool = False) -> dict[str, Any]:
     return {
         'schema_version': SCHEMA_VERSION,
         'source': {'directory': str(folder.resolve()), 'pages': len(pages)},
-        'options': {'surnames': surnames, 'service': reader.service, 'models': reader.recipe.models, 'measured': reader.recipe.measured},
+        'options': {
+            'surnames': surnames,
+            'service': reader.service,
+            'models': reader.recipe.models_for(quick=quick, locate=locate),
+            'measured': reader.recipe.measured,
+            'quick': quick,
+            'locate': locate,
+        },
     }
 
 
@@ -60,9 +67,9 @@ def _stopped(report: Report) -> dict[str, Any] | None:
     return {'code': code, 'message': report.stopped, 'resume_at': resume}
 
 
-def report_payload(folder: Path, reader: Reader, report: Report) -> dict[str, Any]:
+def report_payload(folder: Path, reader: Reader, report: Report, *, locate: bool = False) -> dict[str, Any]:
     """`report` holds only the pages asked for."""
-    payload = base_payload(folder, report.surnames, reader, [p.page for p in report.pages])
+    payload = base_payload(folder, report.surnames, reader, [p.page for p in report.pages], quick=report.quick, locate=locate)
     payload['operation'] = 'search'
     payload['result'] = {
         'complete': report.complete,

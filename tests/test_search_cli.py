@@ -219,3 +219,15 @@ def test_every_message_is_translated() -> None:
         for node in ast.walk(ast.parse(Path(module.__file__).read_text(encoding='utf-8'))):
             if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == '_':
                 assert isinstance(node.args[0], ast.Constant) and node.args[0].value in i18n.CATALOGS['it']
+
+
+def test_quick_and_locate(folder: Path, service: Service) -> None:
+    quick = run(folder, 'Ferretti', '--yes', '--quick', '--format', 'json')
+    data = json.loads(quick.stdout)
+    assert data['options']['quick'] and {f['status'] for f in data['result']['findings']} == {'to_check'}
+    assert 'without --quick' in run(folder, 'Ferretti', '--yes', '--quick').output
+    plans = [json.loads(run(folder, 'Ferretti', '--dry-run', '--format', 'json', *o).stdout)['plan'] for o in ((), ('--quick',), ('--locate',))]
+    assert [p['usd_per_flagged_page'] for p in plans] == [0.010, 0.0, 0.012]
+    assert plans[0]['already_read'] != plans[1]['already_read']
+    both = run(folder, 'Ferretti', '--yes', '--quick', '--locate', '--format', 'json')
+    assert both.exit_code == 2 and json.loads(both.stdout)['error']['code'] == 'bad_options'

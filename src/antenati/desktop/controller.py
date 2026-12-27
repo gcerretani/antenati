@@ -23,7 +23,7 @@ from antenati.filesystem import atomic_replace, read_shared_text, user_data_dir
 from antenati.formatting import metadata_rows
 from antenati.gui.worker import Cancelled, Destination, Done, DownloadParams, DownloadWorker, Failed, Progress, Tick
 from antenati.output import ExistingPolicy
-from antenati.search import PageResult, Report, clean_surnames, load_pages, parse_reader, search, select_pages
+from antenati.search import PageResult, Report, clean_surnames, load_pages, locate, parse_reader, search, select_pages
 from antenati.search import cli_tools as tools
 from antenati.search.catalogue import list_models
 from antenati.search.export import finding_payload, report_payload, save
@@ -33,7 +33,7 @@ from antenati.updates import UpdateChecker, automatic_check_enabled
 
 WEBSITES = ('antenati.cultura.gov.it', 'openrouter.ai', 'code.claude.com', 'developers.openai.com', 'ollama.com')
 OWN_PAGES = ('https://github.com/gcerretani/antenati', 'https://gcerretani.github.io/antenati', __support__)
-DEFAULT_SETTINGS = {'service': 'openrouter', 'download_folder': '', 'max_cost': 0.50, 'ask_support': True}
+DEFAULT_SETTINGS = {'service': 'openrouter', 'download_folder': '', 'max_cost': 0.50, 'quick': False, 'highlight': True, 'ask_support': True}
 
 
 def _default_download_folder() -> str:
@@ -210,14 +210,14 @@ class Controller:
             return None
         return self._keys.get(reader.service) or os.environ.get(reader.key_variable, '').strip() or None
 
-    def plan(self, register: str, surnames: list[str], reader: str, pages: str = '') -> dict[str, Any]:
+    def plan(self, register: str, surnames: list[str], reader: str, pages: str = '', quick: bool = False, highlight: bool = True) -> dict[str, Any]:
         """Who would receive how many pages, and what it may cost. Nothing is sent."""
         folder = library.folder_of(register)
         wanted, chosen = clean_surnames(surnames), parse_reader(reader)
         selected = load_pages(folder)
         if pages.strip():
             selected = select_pages(selected, pages)
-        known = library.already_read(folder, chosen.name, wanted)
+        known = library.already_read(folder, chosen.name, wanted, quick=quick)
         recipe = chosen.recipe
         return {
             'surnames': wanted,
@@ -228,12 +228,14 @@ class Controller:
             'billed_to': chosen.billed_to,
             'pause_at': tools.quota_limit(),
             'usd_search': None if recipe.usd_per_page is None else recipe.usd_per_page * len(selected),
-            'usd_per_flagged_page': recipe.usd_per_reading,
+            'usd_per_flagged_page': recipe.usd_per_flagged_page(quick=quick, locate=highlight),
             'measured': recipe.measured,
             'needs_key': bool(chosen.key_variable) and not self._key(chosen),
         }
 
-    def search(self, register: str, surnames: list[str], reader: str, pages: str = '', max_cost: float = 0.50) -> None:
+    def search(
+        self, register: str, surnames: list[str], reader: str, pages: str = '', max_cost: float = 0.50, quick: bool = False, highlight: bool = True
+    ) -> None:
         """Only called after the user saw the plan and agreed."""
         folder = library.folder_of(register)
         wanted, chosen = clean_surnames(surnames), parse_reader(reader)
@@ -251,6 +253,7 @@ class Controller:
             job: dict[str, Any] = {
                 'state': 'running', 'register': register, 'service': chosen.service, 'done': 0, 'total': len(selected), 'found': 0,
                 'cost_usd': 0.0, 'started': time.time(), 'stopping': False, 'error': None, 'result': None,
+                'request': {'surnames': wanted, 'reader': chosen.name, 'pages': pages, 'quick': quick},
             }  # fmt: skip
             self._search = job
 
@@ -262,7 +265,10 @@ class Controller:
 
         def run() -> None:
             try:
-                report = search(selected, wanted, engine, chosen.recipe, max_cost=max_cost, cancel=cancel, on_page=on_page)
+                report = search(
+                    selected, wanted, engine, chosen.recipe,
+                    quick=quick, locate=highlight and not quick, max_cost=max_cost, cancel=cancel, on_page=on_page,
+                )  # fmt: skip
                 result = report_payload(folder, chosen, report)['result']
                 library.save_search(folder, chosen.name, wanted, result['findings'], [p.page.path.name for p in report.pages if p.complete])
                 kept = ('complete', 'stopped', 'cost_usd', 'cost_known', 'never_seen')
@@ -279,6 +285,25 @@ class Controller:
         if self._search:
             self._search['stopping'] = True
         self._cancel_search.set()
+
+    def locate(self, register: str, id: str) -> bool:
+        """Ask where the names of one page are written. The page goes only to a service that has already read it."""
+        folder = library.folder_of(register)
+        findings = library.results(folder)['findings']
+        if (wanted := next((f for f in findings if f['id'] == id), None)) is None:
+            raise InputError('unknown_id', f'no such result: {id}')
+        readers = [parse_reader(name) for name in wanted['read_by']]
+        reader = next((r for r in readers if not r.key_variable or self._key(r)), None)
+        if reader is None:
+            raise InputError('missing_key', 'The API key is missing.')
+        page = next((p for p in load_pages(folder) if p.path.name == Path(wanted['path']).name), None)
+        if page is None:
+            raise InputError('no_images', f'{wanted["path"]} is no longer there.')
+        names = [(f['surname'], f['written_as']) for f in findings if f['page'] == wanted['page'] and reader.name in f['read_by']]
+        engine = reader.engine(self._key(reader), cache=user_data_dir() / 'search', wait=False)
+        places = locate(page, names, engine, reader.recipe)
+        library.save_places(folder, reader.name, page.path.name, places)
+        return bool(places.get(wanted['surname']))
 
     def jobs(self) -> dict[str, Any]:
         running = self._search

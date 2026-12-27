@@ -80,7 +80,7 @@ No local model has been measured for this use yet: try it first on a few pages y
 
 ## Costs and limits
 
-**With OpenRouter** you pay in two steps: about 1.40 USD per 1000 pages for the first look, plus about 0.01 USD for each flagged page, which is read again. The second cost also covers finding where the surname is written on the page. These are estimates: model prices change. The search stops when it reaches `--max-cost`, 0.50 USD unless you change it. Requests already sent may exceed it slightly.
+**With OpenRouter** you pay in two steps: about 1.40 USD per 1000 pages for the first look, plus about 0.01 USD for each flagged page, which is read again. `--locate` adds about 0.002 USD for each flagged page; with `--quick` you pay only for the first look. These are estimates: model prices change. The search stops when it reaches `--max-cost`, 0.50 USD unless you change it. Requests already sent may exceed it slightly.
 
 **With Claude and Codex** there is no price per page. The search pauses when 85% of the quota of a time window is used, and resumes by itself when the window is renewed. `ANTENATI_QUOTA_MAX=0.5` lowers the threshold to 50%. If you configured an API key for those programs, usage is charged there: the command tells you before starting.
 
@@ -102,6 +102,14 @@ Page numbers start from 1 and follow the order of the register. The ID, such as 
 **A record may continue on the next page.** If the date or some names are missing, look at the pages around it too: two results may be the same record.
 
 **A surname that was not found may still be there.** Models skip names and misread them, especially with faded ink or difficult handwriting. If the register matters, try another service, or search for the spouse's surname too.
+
+## Quick or full search
+
+With `--quick` the search stops after the first look: it flags the same pages, but every result stays **to check by eye**, without person, role and date. Use it for a first pass over many registers. If you then run the same command without `--quick`, the first look is not paid for again.
+
+The type of search decides how many steps are made; the model, chosen with `--with`, decides how well it reads.
+
+`--locate` also finds where on the page the surname is written. You do not see it in the terminal: it is for the app, which highlights the names, and for programs that read the JSON (`places`). The position is approximate, and takes about 10 more seconds for each flagged page, up to 40 with Codex.
 
 ## Find results again and annotate them
 
@@ -126,6 +134,8 @@ If you move or rename the folder of a register, `antenati` treats it as a new on
 |---|---|---|
 | `--with SERVICE[:MODEL]` | who reads the pages | `openrouter` |
 | `--pages 18,40-45` | only these pages, counted from 1 | all |
+| `--quick` | flag the pages without reading them again | full search |
+| `--locate` | find where the surname is written; not with `--quick` | |
 | `--max-cost USD` | spending limit | 0.50 |
 | `--key-env NAME` | environment variable with the key | the service's own |
 | `-o`, `--output FILE` | save to `.csv` or `.json` | screen only |

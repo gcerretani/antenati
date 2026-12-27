@@ -347,7 +347,7 @@ def test_places_help_the_eye_and_change_nothing(folder):
 
     m = Models(script)
     pages = [p for p in ns.load_pages(folder) if p.number in (2, 3)]
-    report = ns.search(pages, ['Rossi'], m, ns.Recipe(search='s', read='r', locate='place'))
+    report = ns.search(pages, ['Rossi'], m, ns.Recipe(search='s', read='r', locate='place'), locate=True)
     assert report.complete
     assert [(p.findings[0].status, p.findings[0].places) for p in report.pages] == [('confirmed', [[0.2, 0.1, 0.3, 0.12]]), ('confirmed', [])]
 
@@ -363,8 +363,37 @@ def test_claude_points_in_pixels(folder):
         )
 
     m = Models(script)
-    report = ns.search(ns.load_pages(folder)[:1], ['Rossi'], m, ns.Recipe(search='s', read='r', locate='claude-cli/x'))
+    report = ns.search(ns.load_pages(folder)[:1], ['Rossi'], m, ns.Recipe(search='s', read='r', locate='claude-cli/x'), locate=True)
     width, height = Image.open(ns.load_pages(folder)[0].path).size
     text = next(t for model, _page, t in m.asked if 'claude' in model)
     assert f'{width} x {height} pixel' in text and 'Rossi (scritto Rofsi)' in text
     assert report.pages[0].findings[0].places == [[0.0, 0.0, round(2 / width, 4), round(2 / height, 4)]]
+
+
+def test_steps_are_optional(folder):
+    recipe = ns.Recipe(search='s', read='r', locate='place')
+
+    def script(model, page):
+        return ['Rossi'] if model == 's' else {'places': []} if model == 'place' else ['1 | | morte | defunto: Rossi, Pia']
+
+    for options, asked, status in (
+        ({'quick': True}, {'s'}, 'to_check'),
+        ({'quick': True, 'locate': True}, {'s'}, 'to_check'),
+        ({}, {'s', 'r'}, 'confirmed'),
+        ({'locate': True}, {'s', 'r', 'place'}, 'confirmed'),
+    ):
+        m = Models(script)
+        report = ns.search(ns.load_pages(folder)[:1], ['Rossi'], m, recipe, **options)
+        assert report.complete and {model for model, _page, _text in m.asked} == asked, options
+        assert report.pages[0].findings[0].status == status
+        assert set(recipe.models_for(**options)) == asked
+
+
+def test_one_page_can_be_located_later(folder):
+    page = ns.load_pages(folder)[0]
+    box = {'surname': 'Rossi', 'written_as': 'Rossi', 'left': 200, 'top': 100, 'right': 300, 'bottom': 120}
+    recipe = ns.Recipe(search='s', locate='place')
+    found = ns.locate(page, [('Rossi', 'Rossi'), ('Neri', 'Neri')], Models(lambda *_: {'places': [box]}), recipe)
+    assert found == {'Rossi': [[0.2, 0.1, 0.3, 0.12]], 'Neri': []}
+    with pytest.raises(ValueError, match='503'):
+        ns.locate(page, [('Rossi', 'Rossi')], Models(lambda *_: EngineError('HTTP 503')), recipe)
