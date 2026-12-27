@@ -116,17 +116,27 @@ The type of search decides how many steps are made; the model, chosen with `--wi
 Results stay on your computer, even after you close the terminal:
 
 ```text
-antenati list
+antenati register list
 antenati results viareggio-1807
 antenati results viareggio-1807 Puccinelli --unmarked -o to-see.csv
 antenati mark viareggio-1807 yes pag-06:puccinelli --note "grandfather of Bernardo"
 ```
 
-- `list` shows the registers downloaded or searched, with surnames and number of results.
+- `register list` shows the registers downloaded or searched, with surnames and number of results.
 - `results` brings together all the searches made in the register, even with different services. `--status` chooses the kind: `confirmed`, `similar` or `to_check`.
 - `mark` annotates a result: `yes` is the right person, `no` is not, `later` to see again, `clear` removes the mark.
 
-If you move or rename the folder of a register, `antenati` treats it as a new one.
+### Manage the list of registers
+
+```text
+antenati register add archive-photos
+antenati register relocate viareggio-1807 D:\archive\viareggio-1807
+antenati register forget viareggio-1807
+```
+
+- `add` adds a folder of images.
+- `relocate` tells where a moved or renamed register is now: results and marks follow it. Registers downloaded with `antenati` usually do not need it, because they are recognised as soon as you use the new folder.
+- `forget` takes a register off the list without touching its images. Results and marks come back if you add it again; with `--delete-results` they are deleted for good.
 
 ## Search options
 

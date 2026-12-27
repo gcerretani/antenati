@@ -208,7 +208,7 @@ def test_main_dispatches_without_touching_downloads(monkeypatch: pytest.MonkeyPa
     monkeypatch.setattr(search_cli, 'main', lambda: called.append('search'))
     monkeypatch.setattr(cli, 'app', lambda **_: called.append('download'))
     monkeypatch.setattr(search_cli, 'app', None)
-    for argv in (['search', '-h'], ['list'], ['https://example.org/search'], []):
+    for argv in (['search', '-h'], ['register', 'list'], ['https://example.org/search'], []):
         monkeypatch.setattr(sys, 'argv', ['antenati', *argv])
         cli.main()
     assert called == ['search', 'search', 'download', 'download']

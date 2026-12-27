@@ -100,10 +100,10 @@ def test_a_file_being_replaced_is_read_again(folder: Path, monkeypatch) -> None:
 
 
 def test_list_and_csv(folder: Path, tmp_path: Path) -> None:
-    assert 'No registers yet' in run('list').output
+    assert 'No registers yet' in run('register', 'list').output
     library.remember(folder)
     library.save_search(folder, 'claude', ['Rossi'], [finding('pag-2.jpg')], ['pag-2.jpg'])
-    (register,) = json.loads(run('list', '--format', 'json').stdout)['result']['registers']
+    (register,) = json.loads(run('register', 'list', '--format', 'json').stdout)['result']['registers']
     assert (register['title'], register['pages'], register['confirmed'], register['unmarked'], register['exists']) == ('register', 3, 1, 1, True)
     assert run('results', folder, '-o', tmp_path / 'r.csv').exit_code == 0
     with (tmp_path / 'r.csv').open(encoding='utf-8-sig', newline='') as stream:
@@ -207,13 +207,13 @@ def searched(folder: Path) -> None:
 
 def test_a_forgotten_register_comes_back_with_its_results(folder: Path) -> None:
     searched(folder)
-    assert run('forget', folder).exit_code == 0 and library.registers() == [] and (folder / 'pag-1.jpg').exists()
-    assert json.loads(run('add', folder, '--format', 'json').stdout)['result']['register']['confirmed'] == 1
+    assert run('register', 'forget', folder).exit_code == 0 and library.registers() == [] and (folder / 'pag-1.jpg').exists()
+    assert json.loads(run('register', 'add', folder, '--format', 'json').stdout)['result']['register']['confirmed'] == 1
     assert results_of(folder) == [('pag-1:rossi', 'yes', folder)]
     register = library.register_id(folder)
-    assert run('forget', register, '--delete-results', '--format', 'json').exit_code == 0
-    assert run('forget', register, '--format', 'json').exit_code == 1  # nothing is left
-    run('add', folder)
+    assert run('register', 'forget', register, '--delete-results', '--format', 'json').exit_code == 0
+    assert run('register', 'forget', register, '--format', 'json').exit_code == 1  # nothing is left
+    run('register', 'add', folder)
     assert results_of(folder) == []
 
 
@@ -236,9 +236,9 @@ def test_a_moved_folder_of_photos_is_found_by_hand(folder: Path) -> None:
     assert len(library.registers()) == 2
     other.mkdir()
     (other / 'letter.jpg').touch()
-    refused = run('relocate', folder, other, '--format', 'json')
+    refused = run('register', 'relocate', folder, other, '--format', 'json')
     assert refused.exit_code == 1 and json.loads(refused.stdout)['error']['code'] == 'other_register'
-    assert run('relocate', folder, moved).exit_code == 0
+    assert run('register', 'relocate', folder, moved).exit_code == 0
     assert results_of(moved) == [('pag-1:rossi', 'yes', moved), ('pag-2:neri', None, moved)] and len(library.registers()) == 1
 
 

@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2018 Giovanni Cerretani
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The commands that search registers and handle what was found: search, results, mark, list, check, models."""
+"""The commands that search registers and handle what was found: search, results, mark, check, models."""
 
 from __future__ import annotations
 
@@ -15,12 +15,13 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager, suppress
 from enum import Enum
 from pathlib import Path
-from typing import Annotated, Any, NoReturn
+from typing import Annotated, Any
 
 import typer
 
-from antenati import cli_json, cli_ui, library, search_ui
+from antenati import cli_json, cli_ui, library, register_cli, search_ui
 from antenati.cli import OutputFormat, _configure_logging, _is_interactive_terminal
+from antenati.cli_common import FolderArgument, FormatOption, emit, fail
 from antenati.errors import InputError
 from antenati.filesystem import user_data_dir
 from antenati.i18n import _
@@ -46,10 +47,7 @@ DEFAULT_MAX_COST = 0.50  # USD
 DEFAULT_WORKERS = 4
 
 app = typer.Typer(add_completion=False, rich_markup_mode='rich', context_settings={'help_option_names': ['-h', '--help']})
-
-
-FormatOption = Annotated[OutputFormat, typer.Option('--format', help=_('Output format: text or machine-readable JSON'))]
-FolderArgument = Annotated[Path, typer.Argument(exists=True, file_okay=False, help=_('Folder with the page images'))]
+app.add_typer(register_cli.app, name='register')
 
 
 class Status(str, Enum):
@@ -68,18 +66,6 @@ class Mark(str, Enum):
 class Author(str, Enum):
     USER = 'user'
     AGENT = 'agent'
-
-
-def _fail(exc: Exception, output_format: OutputFormat, code: int = 1) -> NoReturn:
-    if output_format is OutputFormat.JSON:
-        cli_json.emit_error(cli_json.error_code(exc), str(exc), getattr(exc, 'hint', None))
-    else:
-        cli_ui.render_error(str(exc))
-    raise typer.Exit(code=code) from None
-
-
-def _emit(operation: str, result: dict[str, Any], **more: Any) -> None:
-    cli_json.emit({'schema_version': cli_json.SCHEMA_VERSION, 'operation': operation, **more, 'result': result})
 
 
 class _JsonLines(logging.Formatter):
@@ -201,7 +187,7 @@ def search_command(
         reader = parse_reader(reader_name)
     except ValueError as exc:
         if json_mode:
-            _fail(exc, output_format, 2)
+            fail(exc, output_format, 2)
         raise typer.BadParameter(str(exc)) from None
 
     cancel = threading.Event()
@@ -273,7 +259,7 @@ def search_command(
         if payload is not None:  # the results were already shown
             cli_ui.render_error(str(exc))
             raise typer.Exit(code=1) from None
-        _fail(exc, output_format)
+        fail(exc, output_format)
 
     if may_ask and not yes:
         search_ui.render_support(report)
@@ -313,7 +299,7 @@ def results_command(
             if output_format is OutputFormat.TEXT:
                 search_ui.render_saved(output)
     except (OSError, ValueError) as exc:
-        _fail(exc, output_format)
+        fail(exc, output_format)
 
 
 @app.command('mark', help=_('Write down whether results are the person you look for'))
@@ -329,66 +315,11 @@ def mark_command(
     try:
         changed = library.mark(folder, ids, None if mark is Mark.CLEAR else mark.value, author.value, note)
     except (OSError, ValueError) as exc:
-        _fail(exc, output_format)
+        fail(exc, output_format)
     if output_format is OutputFormat.JSON:
-        _emit('mark', {'marked': [{'id': f['id'], 'marks': f['marks'], 'previous': f['previous']} for f in changed]})
+        emit('mark', {'marked': [{'id': f['id'], 'marks': f['marks'], 'previous': f['previous']} for f in changed]})
     else:
         search_ui.render_findings(changed)
-
-
-@app.command('list', help=_('List the registers downloaded or searched on this computer'))
-def list_command(output_format: FormatOption = OutputFormat.TEXT) -> None:
-    registers = library.registers()
-    if output_format is OutputFormat.JSON:
-        _emit('list', {'registers': registers})
-    else:
-        search_ui.render_registers(registers)
-
-
-def _render_or_emit(operation: str, register: str, output_format: OutputFormat, message: str) -> None:
-    if output_format is OutputFormat.JSON:
-        _emit(operation, {'register': next((r for r in library.registers() if r['id'] == register), {'id': register})})
-    else:
-        cli_ui.console.print(message, markup=False)
-
-
-@app.command('add', help=_('Add a folder of images to the list of registers'))
-def add_command(folder: FolderArgument, output_format: FormatOption = OutputFormat.TEXT) -> None:
-    try:
-        if not load_pages(folder):
-            raise InputError('no_images', _('There are no images in {folder}.', folder=folder))
-        library.remember(folder)
-    except (OSError, ValueError) as exc:
-        _fail(exc, output_format)
-    _render_or_emit('add', library.register_id(folder), output_format, _('Added to the list: {folder}', folder=folder.resolve()))
-
-
-@app.command('relocate', help=_('Tell where the folder of a register is now: results and marks follow it'))
-def relocate_command(
-    register: Annotated[str, typer.Argument(help=_('The old folder, or the ID shown by list --format json'))],
-    folder: FolderArgument,
-    output_format: FormatOption = OutputFormat.TEXT,
-) -> None:
-    try:
-        now = library.relocate(library.find(register), folder)
-    except (OSError, ValueError) as exc:
-        _fail(exc, output_format)
-    _render_or_emit('relocate', now, output_format, _('The register is now in {folder}', folder=folder.resolve()))
-
-
-@app.command('forget', help=_('Take a register off the list, without touching its images'))
-def forget_command(
-    register: Annotated[str, typer.Argument(help=_('The folder, or the ID shown by list --format json'))],
-    delete_results: Annotated[bool, typer.Option('--delete-results', help=_('Also delete its results and marks for good'))] = False,
-    output_format: FormatOption = OutputFormat.TEXT,
-) -> None:
-    try:
-        found = library.find(register)
-        library.forget(found, delete_results=delete_results)
-    except (OSError, ValueError) as exc:
-        _fail(exc, output_format)
-    kept = _('Off the list. Results and marks are kept: they come back if you add the folder again.')
-    _render_or_emit('forget', found, output_format, _('Off the list. Results and marks were deleted.') if delete_results else kept)
 
 
 @app.command('check', help=_('Check whether the services that read the pages are ready, without sending anything'))
@@ -402,9 +333,9 @@ def check_command(
         with cli_ui.loading(_('Checking…'), enabled=not json_mode), ThreadPoolExecutor(len(names)) as pool:
             states = list(pool.map(check, names))
     except ValueError as exc:
-        _fail(exc, output_format, 2)
+        fail(exc, output_format, 2)
     if json_mode:
-        _emit('check', {'services': states})
+        emit('check', {'services': states})
     else:
         for state in states:
             search_ui.render_check(state)
@@ -423,9 +354,9 @@ def models_command(
         with cli_ui.loading(_('Asking for the list of models…'), enabled=not json_mode):
             models = list_models(service)
     except ValueError as exc:
-        _fail(exc, output_format)
+        fail(exc, output_format)
     if json_mode:
-        _emit('models', {'service': service, 'models': [{'with': f'{service}:{m.name}', 'name': m.description, 'default': m.default} for m in models]})
+        emit('models', {'service': service, 'models': [{'with': f'{service}:{m.name}', 'name': m.description, 'default': m.default} for m in models]})
     else:
         search_ui.render_models(service, models)
 

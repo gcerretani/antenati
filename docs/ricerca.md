@@ -116,17 +116,27 @@ Il tipo di ricerca decide quanti passaggi si fanno; il modello, scelto con `--wi
 I risultati restano salvati sul tuo computer, anche dopo aver chiuso il terminale:
 
 ```text
-antenati list
+antenati register list
 antenati results viareggio-1807
 antenati results viareggio-1807 Puccinelli --unmarked -o da-vedere.csv
 antenati mark viareggio-1807 yes pag-06:puccinelli --note "nonno di Bernardo"
 ```
 
-- `list` elenca i registri scaricati o cercati, con i cognomi e il numero di risultati.
+- `register list` elenca i registri scaricati o cercati, con i cognomi e il numero di risultati.
 - `results` riunisce tutte le ricerche fatte nel registro, anche con servizi diversi. `--status` ne sceglie il tipo: `confirmed`, `similar` o `to_check`.
 - `mark` annota un risultato: `yes` è la persona giusta, `no` non lo è, `later` da rivedere, `clear` toglie il segno.
 
-Se sposti o rinomini la cartella di un registro, `antenati` lo considera nuovo.
+### Gestire l'elenco dei registri
+
+```text
+antenati register add foto-archivio
+antenati register relocate viareggio-1807 D:\archivio\viareggio-1807
+antenati register forget viareggio-1807
+```
+
+- `add` aggiunge una cartella di immagini.
+- `relocate` indica dove si trova ora un registro spostato o rinominato: risultati e giudizi lo seguono. Per i registri scaricati con `antenati` di solito non serve, perché vengono riconosciuti appena usi la nuova cartella.
+- `forget` toglie un registro dall'elenco senza toccare le immagini. Risultati e giudizi tornano se lo aggiungi di nuovo; con `--delete-results` vengono cancellati per sempre.
 
 ## Opzioni della ricerca
 

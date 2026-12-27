@@ -10,13 +10,15 @@ Every command takes `--format json`: one compact JSON object on stdout, never a 
 | Step | Command |
 |---|---|
 | Which services are ready | `antenati check --format json` |
-| What is already here | `antenati list --format json` |
+| What is already here | `antenati register list --format json` |
 | Preview a register | `antenati URL --dry-run --format json` |
 | Download it | `antenati URL -o FOLDER --existing resume --format json` |
 | Who would receive the pages, and the cost | `antenati search FOLDER SURNAME... --with SERVICE --dry-run --format json` |
 | Search | `antenati search FOLDER SURNAME... --with SERVICE --yes --no-wait --format json` |
 | Results of all searches | `antenati results FOLDER [SURNAME...] [--status confirmed] [--unmarked] --format json` |
 | Record a judgement | `antenati mark FOLDER yes\|no\|later ID... --by agent --note "why" --format json` |
+
+`antenati register relocate OLD NEW` follows a register whose folder was moved (`exists` is false in the list). `register forget` takes one off the list: only if the user asks, and `--delete-results` cannot be undone.
 
 antenati does not search the portal: the user must give the URL of a register, or a folder of images.
 
