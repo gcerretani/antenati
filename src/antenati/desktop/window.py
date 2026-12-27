@@ -46,11 +46,14 @@ def main() -> None:
     except ImportError:
         sys.exit('The desktop app needs pywebview: pip install "antenati[desktop]"')
 
+    from antenati.desktop import settings
     from antenati.desktop.api import Api
     from antenati.desktop.messages import catalog
     from antenati.desktop.server import serve
-    from antenati.i18n import get_language
+    from antenati.i18n import get_language, set_language
 
+    if (language := settings.load()['language']) != 'auto':
+        set_language(language)
     words = catalog(get_language())
     if (alone := _only_one()) is None:  # two windows would send, and pay for, the same pages twice
         text = words['Antenati is already open in another window.']

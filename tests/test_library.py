@@ -378,3 +378,14 @@ def test_a_surname_over_all_the_registers(tmp_path: Path) -> None:
     names = {key: [Path(r['folder']).name for r in rows] for key, rows in result.items() if key != 'surname'}
     assert names == {'found': ['found'], 'not_seen': ['whole'], 'partly_read': ['part'], 'never_searched': ['never']}
     assert len(library.surnames()) == 1  # written in two ways, but one surname
+
+
+def test_a_mark_may_say_which_people(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    findings = [{'id': 'pag-1:rossi', 'marks': {}, 'acts': [{'people': [{'name': 'Anna Rossi'}, {'name': 'Pia Rossi'}]}, {'people': [{'name': 'Ugo Rossi'}]}]}]
+    assert library._right(findings) == 0
+    findings[0]['marks'] = {'user': {'mark': 'yes'}}
+    assert library._right(findings) == 1  # nobody said who
+    findings[0]['marks'] = {'user': {'mark': 'yes', 'people': ['Anna Rossi', 'Ugo Rossi']}}
+    assert library._right(findings) == 2
+    findings[0]['marks'] = {'agent': {'mark': 'yes'}}
+    assert library._right(findings) == 0

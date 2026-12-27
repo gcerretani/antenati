@@ -1,6 +1,6 @@
 # How the code is organised
 
-For whoever changes the code. To use the program, start from the [README](../README.md) and the [search guide](search.md).
+For whoever changes the code. To use the program, start from the [README](../README.md) and the [guide](https://gcerretani.github.io/antenati/en/).
 
 ## Three layers
 
@@ -21,6 +21,9 @@ The library does the work and knows nothing about who calls it: it never prints 
 | Command line | `cli.py` the download, `search_cli.py`, `register_cli.py`, `register_search_cli.py`, `key_cli.py`; `search_run.py`, `cli_common.py` and `cli_json.py` what they share |
 | Desktop app | `desktop/`, described below |
 | Previous desktop app, in Tk | `gui/` |
+| Installers | `packaging/`, described in [its README](../packaging/README.md) |
+| Guide for the users | `docs/it`, `docs/en`, described in [the README of `docs`](README.md) |
+| For AI agents | `skills/`, offered as a plugin by `.claude-plugin/` |
 
 Errors meant for the user have a stable `code` (`errors.py`). The command line prints it in the JSON, and the app uses it to choose a translated text.
 
@@ -33,7 +36,7 @@ The window contains a web page instead of Tk widgets. The page and the program a
 | `Tk()`, `mainloop()` | pywebview opens the window | `window.py` |
 | `ttk.Button(parent, text=…)` | `el('button', {}, …)` creates an element | `static/js/dom.js` |
 | `pack`, `grid` | CSS rules decide where things go | `static/css/` |
-| `ttk.Style` | the colours at the top of `base.css` | `static/css/base.css` |
+| `ttk.Style` | the colours, light and dark | `static/css/theme.css` |
 | `command=callback` | `onclick: callback` | each screen |
 | the method that does the work | `await act('mark', {…})` calls `Api.mark` in Python | `api.py` |
 | a `Frame` for each page | a class with `open()`, `jobChanged()`, `close()` | `static/js/screen.js` |
@@ -58,13 +61,14 @@ The user presses **Right person**:
 
 | Folder or file | Contents |
 |---|---|
-| `js/screens/` | one file for each screen: `registers`, `surnames`, `search` in several registers, `add`, `readers`, `about` |
+| `js/screens/` | one file for each screen: `registers`, `surnames`, `search` in several registers, `add`, `readers`, `help`, `about` |
 | `js/register/` | the screen of one register: `results` and `review` on the left, `search` how a search goes and ended, `viewer` the image |
 | `js/grouping.js` | the list of registers as a tree: archive, collection, place |
 | `js/search_form.js` | the form of a search, used for one register and for many |
 | `js/registers.js`, `js/services.js`, `js/support.js` | what more than one screen can do with a register; the services that read the pages; the invitation to leave a tip |
+| `js/theme.js`, `js/shortcuts.js` | light or dark; the list of the keys |
 | `js/dom.js`, `text.js`, `api.js`, `widgets.js`, `state.js` | the tools shared by all |
-| `css/` | `base` colours and layout, `components` buttons and boxes, `screens` the rest |
+| `css/` | `theme` every colour, `base` text and layout, `components` buttons and boxes, `screens` the rest |
 
 ### What runs in the background
 

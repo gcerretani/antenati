@@ -9,7 +9,7 @@
   --blue: #1a5fd0; --blue-fill: #1a5fd0; --blue-fill-hover: #144ca8; --blue-tint: #e8f0fd; --blue-chosen: #dbe8fd; --blue-ink: #12468f;
   --green: #15794a; --green-fill: #15794a; --green-tint: #e4f4eb; --green-ink: #0e5533;
   --amber: #8a5300; --amber-fill: #8a5300; --amber-tint: #fdf0d8; --amber-ink: #5f3a00; --amber-dot: #a86400;
-  --red: #b3261e; --red-fill: #b3261e; --red-fill-hover: #931d16; --red-tint: #fce9e7; --red-ink: #7e1a14;
+--red-fill: #b3261e; --red-fill-hover: #931d16; --red-tint: #fce9e7; --red-ink: #7e1a14;
   --on-fill: #fff;
   /* Above the page */
   --shadow: rgb(22 32 46 / .18); --shadow-deep: rgb(22 32 46 / .3); --veil: rgb(22 32 46 / .45);
@@ -28,7 +28,7 @@
   --blue: #93bcff; --blue-fill: #2a66d4; --blue-fill-hover: #1f55b8; --blue-tint: #1a2a42; --blue-chosen: #213a60; --blue-ink: #d3e3ff;
   --green: #72d3a3; --green-fill: #15794a; --green-tint: #14321f; --green-ink: #ade8ca;
   --amber: #f0bb62; --amber-fill: #8a5300; --amber-tint: #3a2b10; --amber-ink: #f7d99e; --amber-dot: #c98216;
-  --red: #ff9f96; --red-fill: #b3261e; --red-fill-hover: #931d16; --red-tint: #451c1c; --red-ink: #ffc6c0;
+--red-fill: #b3261e; --red-fill-hover: #931d16; --red-tint: #451c1c; --red-ink: #ffc6c0;
   --on-fill: #fff;
   --shadow: rgb(0 0 0 / .5); --shadow-deep: rgb(0 0 0 / .6); --veil: rgb(0 0 0 / .6);
   --toast: #e8edf4; --toast-ink: #16202e; --toast-link: #144ca8; --toast-hover: rgb(22 32 46 / .1);

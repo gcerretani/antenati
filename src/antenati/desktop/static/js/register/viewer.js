@@ -17,11 +17,13 @@ export class Viewer {
     stage.addEventListener('keydown', e => this.key(e));
     const at = e => { const box = stage.getBoundingClientRect(); return [e.clientX - box.left, e.clientY - box.top]; };
     stage.addEventListener('wheel', e => { e.preventDefault(); this.zoom(Math.exp(-e.deltaY * (e.deltaMode ? .05 : .0015)), ...at(e), false); }, { passive: false });
-    stage.addEventListener('pointerdown', e => { if (this.pinch(e, at)) return; if (e.button === 0) { stage.setPointerCapture(e.pointerId); this.drag = { x: e.clientX, y: e.clientY, from: [this.x, this.y], moved: false }; } });
+    stage.addEventListener('pointerdown', e => { if (this.pinch(e, at)) return; if (e.button === 0) { stage.setPointerCapture(e.pointerId); this.drag = { x: e.clientX, y: e.clientY, from: [this.x, this.y], whole: this.whole, moved: false }; } });
     stage.addEventListener('pointermove', e => {
       if (this.pinch(e, at)) return;
       const d = this.drag;
       if (!d || (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 4)) return;
+      // A finger that goes up or down past a whole page is scrolling the window, where the window scrolls.
+      if (!d.moved && e.pointerType === 'touch' && this.whole && getComputedStyle(stage).touchAction === 'pan-y' && Math.abs(e.clientY - d.y) >= Math.abs(e.clientX - d.x)) { this.drag = null; return; }
       d.moved = true; this.whole = false;
       this.move(d.from[0] + e.clientX - d.x, d.from[1] + e.clientY - d.y, this.scale, false);
     });
@@ -31,6 +33,7 @@ export class Viewer {
       this.drag = null;
       if (clicked) { this.pick(Number(clicked.dataset.index)); }
     });
+    stage.addEventListener('pointercancel', () => { if (this.drag?.moved && this.drag.whole) this.fit(false); });  // the browser took the finger: as if nothing had happened
     for (const name of ['pointercancel', 'lostpointercapture']) stage.addEventListener(name, e => { this.fingers.delete(e.pointerId); this.drag = null; });
     stage.addEventListener('dblclick', e => this.zoom(2, ...at(e)));
     new ResizeObserver(() => { if (this.whole) this.fit(false); }).observe(stage);

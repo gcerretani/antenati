@@ -3,11 +3,13 @@
 // Short answers, without leaving the app. "#help/results" opens one of them.
 import { $, el, fill } from '../dom.js';
 import { t } from '../text.js';
+import { plain } from '../grouping.js';
 import { link } from '../widgets.js';
 import { Screen } from '../screen.js';
 import { SHORTCUTS, keyList } from '../shortcuts.js';
 
 const TOPICS = () => ({
+  find: [t('How do I find a register on the portal?'), [t('Open the Portale Antenati and search the registers by town, year and kind of act: births, marriages or deaths.'), t('Open a register from the list, until you see the images of its pages.'), t('Click on the address at the top of the browser, copy it with Ctrl+C and paste it in “Add a register”.')], () => el('div.address', { 'aria-hidden': 'true' }, el('span', {}, 'https://antenati.cultura.gov.it/ark:/12657/an_ua…'), el('kbd', {}, 'Ctrl'), el('kbd', {}, 'C'))],
   start: [t('How does it work?'), [t('Download a register from the Portale Antenati, or add a folder of photos.'), t('Write the surnames you look for. An artificial intelligence that reads old handwriting looks at every page.'), t('Look at the pages it points out and decide: the last word is always yours.')]],
   results: [t('What do the results mean?'), [t('Read twice: a second reading, made without being told your surnames, found it too. These are the surest.'), t('Similar readings: a surname one letter away. It may be a variant of the time, a misreading or another family.'), t('Seen only once: only the first look saw it. Check it by eye.')]],
   missed: [t('A surname was not found: is it really not there?'), [t('Not necessarily. Models miss names, above all in faded or crowded pages.'), t('Try another spelling, the surname of the husband or wife, or another service.')]],
@@ -20,10 +22,20 @@ export class HelpScreen extends Screen {
   get title() { return t('Guide'); }
 
   async open(wanted) {
-    fill(this.view, el('div.page', {}, el('h1', { tabindex: -1 }, t('Guide')),
-      el('div.questions', {}, Object.entries(TOPICS()).map(([key, [question, lines]]) => el('details', { open: key === (wanted ?? 'start'), 'data-topic': key }, el('summary', {}, el('h2', {}, question)), el('ul', {}, lines.map(line => el('li', {}, line)))))),
+    const search = el('input', { type: 'search', placeholder: t('Search in the guide'), 'aria-label': t('Search in the guide'), oninput: () => {
+      const words = plain(search.value).split(/\s+/).filter(Boolean);
+      let first = true;
+      for (const topic of this.view.querySelectorAll('[data-topic]')) {
+        topic.hidden = !words.every(w => plain(topic.textContent).includes(w));
+        topic.open = words.length > 0 && !topic.hidden && first;
+        if (!topic.hidden) first = false;
+      }
+      none.hidden = !first;
+    } }), none = el('p.soft', { hidden: true, role: 'status' }, t('Nothing in this guide. Try the complete one, below.'));
+    fill(this.view, el('div.page', {}, el('h1', { tabindex: -1 }, t('Guide')), el('div', {}, search), none,
+      el('div.questions', {}, Object.entries(TOPICS()).map(([key, [question, lines, picture]]) => el('details', { open: key === (wanted ?? 'start'), 'data-topic': key }, el('summary', {}, el('h2', {}, question)), el('ul', {}, lines.map(line => el('li', {}, line))), picture?.()))),
       el('section.stack', {}, el('h2', {}, t('Keys')), keyList(SHORTCUTS())),
-      el('p', {}, link('https://github.com/gcerretani/antenati/tree/master/docs', t('The complete guide, on the internet')), ' · ', link('https://github.com/gcerretani/antenati/issues', t('Report a problem')))));
+      el('p', {}, link('https://gcerretani.github.io/antenati/', t('The complete guide, on the internet')), ' · ', link('https://github.com/gcerretani/antenati/issues', t('Report a problem')))));
     if (wanted) $(`[data-topic="${CSS.escape(wanted)}"]`, this.view)?.scrollIntoView({ block: 'nearest' });
   }
 }

@@ -24,7 +24,7 @@ export class ReadersScreen extends Screen {
     fill(this.view, el('div.page', {},
       el('div.stack', {}, el('h1', { tabindex: -1 }, t('Who reads the pages')), el('p', {}, t('The search uses models that can read old handwriting. Choose who runs them: before each search you will see how many pages are sent, to whom and at what cost.')), el('p.note', {}, t('Not sure? With a Claude or ChatGPT subscription, use that. Otherwise start with OpenRouter: a few dollars are enough for many registers.')), back),
       groups.map(([question, services]) => el('section.services', {}, el('h2', {}, question), services.map(s => this.card(s))))));
-    if (redrawn && document.activeElement === document.body) $('.service.chosen .b, h1', this.view).focus({ preventScroll: true });  // what was pressed is no longer there
+    if (redrawn && (document.activeElement === document.body || document.activeElement === $('h1', this.view))) $('.service.chosen .b, h1', this.view).focus({ preventScroll: true });  // what was pressed is no longer there
   }
 
   card(service) {

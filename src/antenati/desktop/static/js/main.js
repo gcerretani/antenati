@@ -67,13 +67,15 @@ function endOfMany(name, jobs) {
     // The one that was stopped is not finished either.
     const rest = [...last.result?.complete ? [] : [last.register], ...last.left], all = count + last.left.length;
     const goOn = () => { app.selection = new Set(rest); app.drafts.set('many', { ...last.request }); goTo('#search'); };
-    return [t('Stopped after {done} of {all} registers. What was found is kept.', { done: all - rest.length, all }), t('Go on with the others'), goOn];
+    const read = jobs.reduce((sum, j) => sum + j.done - (j.result?.unread ?? 0), 0);
+    return [`${t('Stopped at register {at} of {all}.', { at: count, all })} ${tn(read, '{count} page read', '{count} pages read')}, ${tn(found, '{count} result', '{count} results')}.`, t('Continue'), goOn];
   }
   const text = [wrong.error && `${wrong.title}:`, howItEnded(wrong), `${tn(count, '{count} register', '{count} registers')}, ${tn(found, '{count} result', '{count} results')}.`].filter(Boolean);
   return [text.join(' '), t('See them'), `#surnames/${encodeURIComponent(last.request.surnames[0])}`];
 }
 
 addEventListener('keydown', event => {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z' && !$('dialog[open]') && !event.target.closest('input') && screen.undo) { event.preventDefault(); screen.undo(); return; }
   if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey || $('dialog[open]') || event.target.closest('input, select, summary, #menu, #toast')) return;
   if (screen.keyPressed(event)) event.preventDefault();
   else if (event.key === '?') showKeys();

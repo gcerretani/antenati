@@ -60,4 +60,10 @@ def test_colours_are_only_in_the_theme() -> None:
 
 def test_every_name_exists() -> None:
     used = {name for f in CSS.glob('*.css') for name in re.findall(r'var\(--([\w-]+)', f.read_text(encoding='utf-8'))}
-    assert used - set(THEMES['light']) == {'smooth', 'control', 'thick'}  # not colours
+    assert used - set(THEMES['light']) == {'smooth', 'control', 'chip', 'thick'}  # not colours
+
+
+def test_text_is_never_faded() -> None:
+    """Opacity lowers the contrast without the test above noticing: only images, and what appears or disappears, may use it."""
+    rules = [rule for f in CSS.glob('*.css') for rule in re.findall(r'([^{}]+){[^{}]*opacity: 0?\.\d', f.read_text(encoding='utf-8'))]
+    assert {rule.strip().splitlines()[-1].strip() for rule in rules} == {'to', '.strip .unread img'}

@@ -1,10 +1,11 @@
 // SPDX-FileCopyrightText: 2018 Giovanni Cerretani
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The review one at a time: one question for each result, and at the end what came out of it.
-import { el, fill, icon } from '../dom.js';
+import { $, el, fill, icon } from '../dom.js';
 import { t, tn } from '../text.js';
+import { announce } from '../widgets.js';
 import { exportResults } from '../registers.js';
-import { agentNote, many, markName, markOf, person, records } from './findings.js';
+import { agentNote, chosenOf, many, markName, markOf, person, records, short, whichOnes } from './findings.js';
 
 export class Review {
   /** `findings` are asked about in this order; the list does not change while the user answers. */
@@ -21,31 +22,40 @@ export class Review {
   }
 
   go(at) {
+    if (at !== this.at) this.who = false;
     this.at = Math.max(0, Math.min(this.ids.length, at));
     this.screen.choose(this.finding);
   }
 
   async answer(value) {
     const { at, finding } = this;
-    if (!finding || this.busy) return;
+    if (!finding || this.busy || this.who) return;
     this.busy = true;
     const before = await this.screen.mark(finding, value);
     this.busy = false;
     if (before === undefined) return;
     this.answers.push({ at, id: finding.id, before });
-    this.go(at + 1);
+    this.who = value === 'yes' && many(finding);  // then ask which of them
+    this.go(this.who ? at : at + 1);
   }
 
   async undo() {
+    this.who = false;
     const last = this.answers.pop(), finding = this.screen.findings.find(f => f.id === last.id);
-    if (await this.screen.mark(finding, last.before) === undefined) this.answers.push(last); else this.go(last.at);
+    if (await this.screen.mark(finding, last.before) === undefined) this.answers.push(last);
+    else { this.go(last.at); announce($('h1', this.screen.side)?.textContent ?? ''); }
   }
 
   draw(side) {
     const { screen, finding: f } = this, last = this.answers.at(-1), lastFinding = last && screen.findings.find(x => x.id === last.id);
     const top = [el('div', {}, el('button.b.plain', { type: 'button', onclick: () => screen.endReview() }, icon('back'), t('Back to the list'))), el('p.soft', {}, screen.data.title)];
-    const undo = last && el('div.undo', {}, el('span', {}, `${person(lastFinding)}: ${markName(markOf(lastFinding), lastFinding).toLowerCase()}`), el('button.b.plain', { type: 'button', onclick: () => this.undo() }, t('Undo')));
+    const undo = last && el('div.undo', {}, el('span', {}, `${short(lastFinding)}: ${markName(markOf(lastFinding), lastFinding).toLowerCase()}`), el('button.b.plain', { type: 'button', onclick: () => this.undo() }, t('Undo')));
     if (!f) { fill(side, top, this.summary(), undo); return; }
+    if (this.who) {
+      fill(side, top, el('div.ask', {}, el('h1', { tabindex: -1, 'data-landing': true, 'data-key': 'question' }, t('Which of them?')), el('p.soft', {}, t('Tick the people you look for. You can also go on without choosing.')), whichOnes(f, people => this.screen.mark(f, 'yes', people), { asked: true }),
+        el('button.b.main', { type: 'button', onclick: () => this.go(this.at + 1) }, t('Go on'))), undo);
+      return;
+    }
     const evidence = { confirmed: t('Surname read twice.'), similar: t('Similar surname: compare it with the image.'), to_check: t('Seen only once: it may be a mistake.') }[f.status];
     fill(side, top, el('div.ask', {},
       el('p.soft', {}, t('{at} of {all}, page {page}', { at: this.at + 1, all: this.ids.length, page: f.page })),
@@ -61,7 +71,7 @@ export class Review {
   summary() {
     const { screen } = this, all = screen.findings, right = all.filter(f => markOf(f) === 'yes'), open = all.filter(f => !['yes', 'no'].includes(markOf(f)));
     return el('div.ask', {}, el('h1', { tabindex: -1, 'data-landing': true, 'data-key': 'question' }, right.length ? tn(right.length, '{count} good result', '{count} good results') : t('Review finished')),
-      right.length > 0 && el('ul.found', {}, right.map(f => el('li', {}, records(f), el('small', {}, t('page {page}', f))))),
+      right.length > 0 && el('ul.found', {}, right.map(f => el('li', {}, chosenOf(f).length ? el('b', {}, chosenOf(f).join(', ')) : records(f), el('small', {}, t('page {page}', f))))),
       open.length > 0 && el('p.note.warn', {}, tn(open.length, '{count} result is still open.', '{count} results are still open.'), el('span.row', {}, el('button.b', { type: 'button', onclick: () => screen.startReview(open) }, t('Look at them again')))),
       el('button.b.main', { type: 'button', onclick: () => exportResults(screen.data) }, icon('sheet'), t('Save the results in a file')),
       el('button.b', { type: 'button', onclick: () => screen.endReview() }, t('Back to the list')));

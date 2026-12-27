@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any, TypeVar
 from urllib.parse import urlsplit
 
-from antenati import __support__, __version__, library
+from antenati import __support__, __version__, i18n, library
 from antenati.desktop import settings
 from antenati.desktop.downloads import Downloads
 from antenati.desktop.searches import Searches
@@ -97,6 +97,8 @@ class Api:
 
     @action
     def set_settings(self, **changes: Any) -> dict[str, Any]:
+        if 'language' in changes:
+            i18n.set_language(None if changes['language'] == 'auto' else changes['language'])
         return settings.update(changes)
 
     @action
@@ -191,10 +193,10 @@ class Api:
             _open(self._exported)
 
     @action
-    def mark(self, register: str, id: str, value: str | None) -> dict[str, Any]:
+    def mark(self, register: str, id: str, value: str | None, people: list[str] | None = None) -> dict[str, Any]:
         if value is not None and value not in library.MARKS:
             raise InputError('bad_mark', f'not a mark: {value}')
-        return library.mark(library.folder_of(register), [id], value, 'user')[0]
+        return library.mark(library.folder_of(register), [id], value, 'user', people=people)[0]
 
     @action
     def export(self, register: str) -> str | None:

@@ -38,6 +38,7 @@ src/antenati/_version.py
 #  before PyInstaller builds the exe, so as to inject date/other infos into it.
 *.manifest
 *.spec
+!packaging/antenati.spec
 
 # Installer logs
 pip-log.txt
@@ -199,3 +200,6 @@ pyrightconfig.json
 .ionide
 
 # End of https://www.toptal.com/developers/gitignore/api/python,visualstudiocode
+
+# The guide, built
+site/

@@ -12,6 +12,7 @@ from typing import Any
 
 from antenati.errors import InputError
 from antenati.filesystem import atomic_replace, read_shared_text, user_data_dir
+from antenati.i18n import SUPPORTED
 
 DEFAULTS: dict[str, Any] = {
     'service': 'openrouter',  # who reads the pages
@@ -20,13 +21,14 @@ DEFAULTS: dict[str, Any] = {
     'quick': False,
     'highlight': True,
     'group_by': 'archive',  # the list of registers: archive, place or none
+    'language': 'auto',  # auto, or one of those in i18n.py
     'theme': 'auto',  # auto, light or dark
     'ask_support': True,
     'support_after': '',  # not before this day, as 2026-12-31
 }
 
 
-CHOICES = {'theme': ('auto', 'light', 'dark'), 'group_by': ('archive', 'place', 'none')}  # the others are free
+CHOICES = {'language': ('auto', *SUPPORTED), 'theme': ('auto', 'light', 'dark'), 'group_by': ('archive', 'place', 'none')}  # the others are free
 
 _lock = threading.Lock()  # the page may change two settings at the same moment
 

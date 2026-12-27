@@ -41,9 +41,12 @@ export async function remove(register, after) {
       !register.damaged && register.surnames.length > 0 && el('label.check', {}, forGood, t('Also delete results and marks for good'))),
   });
   if (!agreed || await act('forget', { register: register.id, delete_results: forGood.checked }) === undefined) return;
-  const undo = { label: t('Undo'), run: async () => { await act('restore', { register: register.id }); after(); } };
+  const row = () => $(`.registers a[href="#register/${register.id}"]`), at = [...document.querySelectorAll('.registers a.main')].indexOf(row());
+  const undo = { label: t('Undo'), run: async () => { await act('restore', { register: register.id }); await after(); row()?.focus(); } };
   toast(t('Taken off the list.'), forGood.checked || register.damaged ? null : undo);
-  after();
+  await after();
+  const rows = document.querySelectorAll('.registers a.main');  // the focus goes to the one that took its place
+  (rows[Math.min(at, rows.length - 1)] ?? $('#view h1'))?.focus();
 }
 
 /** The "…" button of a register. */

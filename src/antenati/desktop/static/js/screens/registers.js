@@ -71,7 +71,7 @@ export class RegistersScreen extends Screen {
     this.bar = el('div.choice');
     fill(this.view, el('div.page', {},
       el('div.head', {}, el('h1.grow', { tabindex: -1 }, t('My registers')),
-        registers.length > 1 && el('button.b', { type: 'button', 'aria-pressed': String(selecting), onclick: () => { selecting = !selecting; if (!selecting) app.selection.clear(); this.draw(); } }, selecting ? t('Stop choosing') : t('Choose several')),
+        registers.length > 1 && el('button.b', { type: 'button', 'data-key': 'choosing', 'aria-pressed': String(selecting), onclick: () => { selecting = !selecting; if (!selecting) app.selection.clear(); this.draw(); } }, selecting ? t('Done') : t('Choose several')),
         any && !selecting && el('a.b.main', { href: '#add' }, icon('add'), t('Add a register'))),
       !registers.some(r => r.surnames.length) && this.steps(),
       registers.length > 1 && this.tools(),
@@ -103,7 +103,7 @@ export class RegistersScreen extends Screen {
       Object.entries({ archive: t('Archive, as on the portal'), place: t('Place'), none: t('None, latest first') }).map(([value, text]) => el('option', { value, selected: value === app.state.settings.group_by }, text)));
     this.chips = el('div.chips', { role: 'group', 'aria-label': t('Show') });
     const group = el('label.beside', {}, t('Group by'), by);
-    return this.many ? el('div.stack', {}, el('div.row.fields-end', {}, el('div.grow', {}, search), group), this.chips) : el('div.row', {}, group);
+    return el('div.stack', {}, el('div.row.fields-end', {}, el('div.grow', {}, search), group), this.chips);
   }
 
   // How many registers each filter would show, among those that match what was written.
@@ -122,7 +122,7 @@ export class RegistersScreen extends Screen {
     if (!this.registers.some(FILTERS[filter].keep)) filter = 'all';  // such as when a queue has ended
     this.twins = new Map();  // how many registers have the same title in the same archive
     for (const r of this.registers) this.twins.set(titleIn(r), (this.twins.get(titleIn(r)) ?? 0) + 1);
-    const words = this.many ? plain(wanted).split(/\s+/).filter(Boolean) : [], keep = this.many ? FILTERS[filter].keep : () => true;
+    const words = this.registers.length > 1 ? plain(wanted).split(/\s+/).filter(Boolean) : [], keep = this.many ? FILTERS[filter].keep : () => true;
     const matching = this.registers.filter(r => { const text = plain([r.title, r.year, ...r.context, ...r.surnames, r.folder].join(' ')); return words.every(w => text.includes(w)); });
     this.shown = matching.filter(keep);
     if (this.many) this.drawFilters(matching);
@@ -173,7 +173,7 @@ export class RegistersScreen extends Screen {
     const tags = r.damaged ? [] : [
       isRunning('search', r.id) && el('span.tag.todo', {}, t('Searching')),
       isWaiting('search', r.id) && el('span.tag', {}, t('In the queue')),
-      r.right > 0 && el('span.tag.yes', {}, tn(r.right, '{count} right person', '{count} right people')),
+      r.right > 0 && el('span.tag.yes', {}, tn(r.right, '{count} right', '{count} right ones')),
       r.to_judge > 0 && el('span.tag.todo', {}, t('{count} to judge', { count: r.to_judge })),
       r.later > 0 && el('span.tag.later', {}, t('{count} not sure', { count: r.later })),
       results > 0 && !r.to_judge && !r.later && el('span.tag', {}, t('All judged')),
@@ -198,12 +198,19 @@ export class RegistersScreen extends Screen {
   /** A checkbox for one register, or for all those of a group. Those without their folder cannot be searched. */
   box(registers, name) {
     const ids = registers.filter(r => r.exists).map(r => r.id), chosen = ids.filter(id => app.selection.has(id)).length;
-    const box = el('input', { type: 'checkbox', 'aria-label': t('Choose {title}', { title: name }), 'data-key': `box-${name}-${ids[0]}`, disabled: !ids.length, checked: ids.length > 0 && chosen === ids.length, onchange: () => {
-      for (const id of ids) if (box.checked) app.selection.add(id); else app.selection.delete(id);
+    const box = el('input', { type: 'checkbox', 'aria-label': t('Choose {title}', { title: name }), 'data-key': `box-${name}-${ids[0]}`, 'data-register': registers.length === 1 ? ids[0] : null, onclick: e => { this.shift = e.shiftKey; }, disabled: !ids.length, checked: ids.length > 0 && chosen === ids.length, onchange: () => {
+      for (const id of this.range(ids)) if (box.checked) app.selection.add(id); else app.selection.delete(id);
       this.drawList();
     } });
     box.indeterminate = chosen > 0 && chosen < ids.length;
     return el('label.pick', {}, box);
+  }
+
+  // With Shift, all those between the last box and this one.
+  range(ids) {
+    const order = [...this.list.querySelectorAll('li [data-register]')].map(n => n.dataset.register), from = order.indexOf(this.lastBox), to = order.indexOf(ids[0]);
+    if (ids.length === 1) this.lastBox = ids[0];
+    return this.shift && ids.length === 1 && from >= 0 ? order.slice(Math.min(from, to), Math.max(from, to) + 1) : ids;
   }
 
   drawChosen() {

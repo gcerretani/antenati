@@ -32,6 +32,7 @@ export class SearchPanel {
       this.draw();
       this.screen.drawSide();
       this.screen.side.scrollTop = 0;
+      this.stop?.focus({ preventScroll: true });
     } });
     this.box = el('details.panel', { ontoggle: () => app.drafts.set(this.id, { ...app.drafts.get(this.id), open: this.box.open }) }, el('summary', {}, el('h2', {}, t('Search for surnames'))), this.form.node);
     this.box.open = app.drafts.get(this.id)?.open ?? !this.screen.findings.length;
@@ -49,7 +50,7 @@ export class SearchPanel {
   running(job) {
     this.bar = progress(job);
     this.found = el('p.soft');
-    this.stop = el('button.b', { type: 'button', onclick: () => { this.stop.disabled = true; cancel('search'); } }, icon('stop'), t('Stop'));
+    this.stop = el('button.b', { type: 'button', onclick: () => { if (this.stop.ariaDisabled !== 'true') { this.stop.ariaDisabled = 'true'; cancel('search'); } } }, icon('stop'), t('Stop'));
     return el('div.panel.stack', { 'data-running': true }, el('h2', {}, t('Searching for {names}', { names: job.request.surnames.join(', ') })), this.bar.bar, el('p', {}, this.bar.text), this.found, el('div', {}, this.stop));
   }
 
@@ -59,7 +60,7 @@ export class SearchPanel {
     if (changed) { this.form = null; this.draw(); }
     if (job.state !== 'running') return changed;
     this.bar.update(job);
-    this.stop.disabled = job.stopping;
+    this.stop.ariaDisabled = String(job.stopping);  // not `disabled`, which would lose the keyboard focus
     this.found.textContent = job.stopping ? t('Waiting for the pages already sent.') : job.waiting_until ? t('Quota almost used up: it resumes by itself on {time}.', { time: time(job.waiting_until * 1000) })
       : [tn(job.found, '{count} result', '{count} results'), job.cost_usd > 0 && usd(job.cost_usd)].filter(Boolean).join(', ');
     return changed;

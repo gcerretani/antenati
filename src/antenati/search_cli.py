@@ -250,11 +250,12 @@ def mark_command(
     ids: Annotated[list[str], typer.Argument(help=_('Results, by the ID shown by search and results'))],
     author: Annotated[Author | None, typer.Option('--by', help=_('Who decides: each has its own mark. Default: user in a terminal, agent otherwise'))] = None,
     note: Annotated[str | None, typer.Option('--note', help=_('Why, in a few words'))] = None,
+    people: Annotated[list[str] | None, typer.Option('--person', help=_('Who it is about, if a result has more than one person; can be repeated'))] = None,
     output_format: FormatOption = OutputFormat.TEXT,
 ) -> None:
     author = author or (Author.USER if _is_interactive_terminal() else Author.AGENT)
     try:
-        changed = library.mark(folder, ids, None if mark is Mark.CLEAR else mark.value, author.value, note)
+        changed = library.mark(folder, ids, None if mark is Mark.CLEAR else mark.value, author.value, note, people)
     except (OSError, ValueError) as exc:
         fail(exc, output_format)
     if output_format is OutputFormat.JSON:

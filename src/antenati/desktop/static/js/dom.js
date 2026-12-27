@@ -29,7 +29,9 @@ export function fill(node, ...children) {
   node.replaceChildren(...children.flat(Infinity).filter(c => c !== null && c !== undefined && c !== false));
   if (!inside) return;
   const again = active.isConnected ? active : [...node.querySelectorAll(FOCUSABLE)].find(n => focusKey(n) === key);
-  (again ?? $('[data-landing]', node) ?? $('#view')).focus({ preventScroll: true });
+  const title = $('#view h1');  // where everything else starts
+  if (title) title.tabIndex = -1;
+  (again ?? $('[data-landing]', node) ?? title ?? $('#view')).focus({ preventScroll: true });
 }
 const FOCUSABLE = 'a, button, input, select, summary, [tabindex]';
 const focusKey = node => node.dataset.key ?? `${node.tagName} ${node.getAttribute('aria-label') ?? node.textContent}`;

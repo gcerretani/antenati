@@ -19,6 +19,7 @@ export class SearchForm {
   }
 
   build() {
+    this.sure = new Set();  // names with a space that the user confirmed
     const { settings, services } = app.state, draft = app.drafts.get(this.draft) ?? {};
     const select = options => el('select', {}, options.map(([value, text]) => el('option', { value }, text)));
     this.names = el('input', { placeholder: 'Rossi, De Luca', autocomplete: 'off', spellcheck: false });
@@ -35,7 +36,7 @@ export class SearchForm {
     this.send = el('button.b.main', { disabled: true }, icon('search'), el('span', {}, t('Search')));
     this.summary = el('summary');
     this.how = el('details.how', {}, this.summary, el('div.stack', {}, el('div.fields', {}, el('label', {}, t('Read by'), this.service), el('label', {}, t('Model'), this.model), el('label.wide', {}, t('Type of search'), this.depth), this.pagesLabel, this.limitLabel),
-      el('label.check', {}, this.highlight, t('Highlight the names on the page')), el('a', { href: '#readers' }, t('Set up who reads the pages'))));
+      el('label.check', {}, this.highlight, t('Highlight the names on the page')), el('a.what', { href: '#readers' }, t('Set up who reads the pages'))));
     this.node = el('form.stack', { onsubmit: e => { e.preventDefault(); this.start(); } },
       el('label', {}, t('Surnames'), ' ', el('small', {}, t('separated by commas')), this.names), this.recent, this.how, el('div.sending', {}, this.plan, this.send));
     this.write({ surnames: draft.surnames ?? [], reader: draft.reader ?? settings.service, pages: draft.pages ?? '', quick: draft.quick ?? settings.quick });
@@ -93,7 +94,7 @@ export class SearchForm {
   // Surnames searched for lately, one click away.
   drawRecent() {
     const written = this.typed(), left = (this.known ?? []).filter(n => !written.some(w => w.toLowerCase() === n.toLowerCase())).slice(0, 6);
-    fill(this.recent, left.map(name => el('button', { type: 'button', onclick: () => { this.names.value = [...written, name].join(', '); this.changed(); this.drawRecent(); } }, icon('plus'), name)));
+    fill(this.recent, left.map(name => el('button', { type: 'button', onclick: () => { this.names.value = [...written, name].join(', '); this.changed(); this.drawRecent(); this.names.focus(); } }, icon('plus'), name)));
   }
 
   /** "rossi, de luca" becomes Rossi and De Luca: it is how they will be shown everywhere. */
@@ -125,7 +126,23 @@ export class SearchForm {
     this.timer = setTimeout(() => this.askPlan(mine), 350);
   }
 
+  // What does not look like a surname: it is asked before anything can be sent.
+  doubt() {
+    const short = this.typed().find(name => (name.match(/\p{L}/gu) ?? []).length < 3);
+    if (short) return el('div.note.warn', {}, t('“{name}” is too short: a surname needs at least three letters.', { name: short }));
+    const name = this.typed().find(s => s.includes(' ') && !PARTICLES.test(s.split(' ')[0]) && !this.sure.has(s));
+    if (!name) return null;
+    const words = name.split(/\s+/), put = (...instead) => { this.names.value = this.typed().flatMap(s => s === name ? instead : [s]).join(', '); this.changed(); this.names.focus(); };
+    return el('div.note.warn.stack', {}, el('p', {}, t('Is “{name}” one surname? Given names must be left out.', { name })), el('div.row', {},
+      el('button.b', { type: 'button', onclick: () => put(words.at(-1)) }, t('Search only for {name}', { name: words.at(-1) })),
+      el('button.b', { type: 'button', onclick: () => put(...words) }, t('They are {count} surnames', { count: words.length })),
+      el('button.b', { type: 'button', onclick: () => { this.sure.add(name); this.changed(); this.names.focus(); } }, t('It is one surname'))));
+  }
+
   async askPlan(mine) {
+    if (!this.node.isConnected) return;  // the user has gone elsewhere
+    const doubt = this.doubt();
+    if (doubt) { fill(this.plan, doubt); return; }
     const request = this.request();
     let plan;
     try { plan = await call('plan', request); } catch (error) { if (mine === this.asked) fill(this.plan, el('div.note.warn', {}, explain(error))); return; }
@@ -142,7 +159,6 @@ export class SearchForm {
   }
 
   planText(p, to) {
-    const odd = p.surnames.filter(s => s.includes(' ') && !PARTICLES.test(s.split(' ')[0]));
     const lines = [to ? tn(p.pages, '{recipient} will receive the image of {count} page.', '{recipient} will receive the images of {count} pages.', { recipient: to }) : t('The pages stay on this computer.')];
     if (p.registers > 1) lines.push(t('They come from {count} registers, read one after the other.', { count: p.registers }));
     if (p.left_out) lines.push(tn(p.left_out, '{count} register is left out, because its folder is missing.', '{count} registers are left out, because their folders are missing.'));
@@ -154,8 +170,7 @@ export class SearchForm {
     else if (p.usd_search !== null) lines.push(t('About {search}, plus {reading} for each page to read again.', { search: usd(p.usd_search), reading: usd(p.usd_per_flagged_page) }));
     else if (to) lines.push(t('The cost of this model is unknown.'));
     if (!p.measured) lines.push(t('This model was never measured: it may miss more names.'));
-    return [el('p', {}, t('Surnames to search for:'), ' ', el('span.chips.still', {}, p.surnames.map(s => el('span', {}, s)))),
-      odd.length > 0 && el('p.problem', {}, t('Is “{name}” one surname? Given names must be left out, and surnames separated by commas.', { name: odd[0] })), el('p', {}, lines.filter(Boolean).join(' '))];
+    return [el('p', {}, t('Surnames to search for:'), ' ', el('span.chips.still', {}, p.surnames.map(s => el('span', {}, s)))), el('p', {}, lines.filter(Boolean).join(' '))];
   }
 
   async start() {

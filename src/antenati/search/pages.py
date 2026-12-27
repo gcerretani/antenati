@@ -72,7 +72,7 @@ def select_pages(pages: list[Page], ranges: str) -> list[Page]:
     for part in ranges.split(','):
         m = re.fullmatch(r'\s*([0-9]+)\s*(?:-\s*([0-9]+)\s*)?', part)
         if not m:
-            raise InputError('bad_pages', f'not a list of pages: {ranges!r}; write for example 18,19,40-45')
+            raise InputError('bad_page_list', f'not a list of pages: {ranges!r}; write for example 18,19,40-45')
         first, last = int(m[1]), int(m[2] or m[1])
         chosen = there & set(range(first, last + 1)) if last <= max(there, default=0) else set()
         if not chosen:

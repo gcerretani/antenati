@@ -27,7 +27,8 @@ export const openWebsite = url => act('open_website', { url });
 const KNOWN = {
   all_read: () => t('These pages were already read for these surnames.'),
   bad_index: () => t('The list of pages of this register is damaged. Download it again.'),
-  bad_pages: () => t('These pages are not on this computer. Write for example 1-20, or 3,7,12.'),
+  bad_page_list: () => t('Write the pages with numbers, for example 1-20, or 3,7,12.'),
+  bad_pages: error => t('Some of these pages are not on this computer, which has: {pages}.', { pages: error.message.match(/has pages ([\d,-]+)/)?.[1] ?? '' }),
   bad_surname: () => t('Write surnames of at least three letters, without given names, separated by commas.'),
   busy: () => t('Wait for the current operation to finish.'),
   file: () => t('A file or a folder cannot be read or written. Check that the disk is connected and has free space.'),
@@ -52,4 +53,4 @@ const KNOWN = {
 };
 
 /** What happened and what to do, in plain words. */
-export const explain = error => KNOWN[error.code]?.() ?? t('Something went wrong: {details}', { details: error.message });
+export const explain = error => KNOWN[error.code]?.(error) ?? t('Something went wrong: {details}', { details: error.message });

@@ -14,13 +14,18 @@ export const statusHint = status => ({
 /** A page may have more than one person with the same surname: then the judgement is about the page, not about one of them. */
 export const many = f => f.acts.reduce((sum, act) => sum + act.people.length, 0) > 1;
 export const markName = (mark, f) => many(f) ? { yes: t('Someone I look for'), no: t('Nobody I look for'), later: t('Not sure yet') }[mark] : { yes: t('Right person'), no: t('Not this one'), later: t('Not sure yet') }[mark];
+/** The people of a result, and those the user chose among them. */
+export const peopleOf = f => f.acts.flatMap(act => act.people.map(p => p.name));
+export const chosenOf = f => f.marks.user?.people ?? [];
 export const markOf = f => f.marks.user?.mark ?? null;
 
 const VAGUE = ['altro', 'altra', 'other', 'autre', 'otro'];  // a role that says nothing
 const namesOf = act => act.people.map(p => p.name).join(', ');
 export const person = f => f.acts.length ? f.acts.map(namesOf).join(', ') : `“${f.written_as}”`;
+/** For a message: a page may have a dozen people. */
+export const short = f => many(f) ? `${f.surname}, ${t('page {page}', f)}` : person(f);
 function detailsOf(act) {
-  const role = act.people.length === 1 && !VAGUE.includes(act.people[0].role?.toLowerCase()) && act.people[0].role;
+  const written = act.people.length === 1 && act.people[0].role, role = written && !VAGUE.includes(written.toLowerCase()) && written.replace(/^compare$/i, 'padrino (compare)');  // alone, it reads as a verb
   return [role, act.event, act.date, act.number && t('no. {number}', act)].filter(Boolean).join(', ');
 }
 const notRead = f => f.reread ? t('Seen once, not found when reading again') : t('Seen once, not read again');
@@ -32,4 +37,13 @@ export const records = (f, { others = false } = {}) => !f.acts.length ? [el('b',
 export function agentNote(f, tag = 'p') {
   const m = f.marks.agent;
   return m && el(`${tag}.soft`, {}, `${t('An AI agent says')}: ${markName(m.mark, f)}${m.note ? `. ${m.note}` : ''}`);
+}
+
+/** "Which of them?": a box for each person of the page. `onchange` gets the names that are ticked. */
+export function whichOnes(f, onchange, { asked = false } = {}) {
+  const chosen = new Set(chosenOf(f));
+  return el('fieldset.which', {}, el(asked ? 'legend.unseen' : 'legend', {}, t('Which of them?')), [...new Set(peopleOf(f))].map(name => el('label.check', {}, el('input', { type: 'checkbox', checked: chosen.has(name), 'data-key': `who-${f.id}-${name}`, onchange: e => {
+    if (e.target.checked) chosen.add(name); else chosen.delete(name);
+    onchange([...chosen]);
+  } }), name)));
 }

@@ -1,0 +1,77 @@
+# Installare Antenati
+
+Scarica il file per il tuo sistema dall'[ultima versione pubblicata](https://github.com/gcerretani/antenati/releases/latest). Contiene l'app e il comando `antenati`: non serve Python.
+
+=== "Windows"
+
+    1. Scarica `Antenati-…-windows-x64-setup.exe` e aprilo.
+    2. Segui le istruzioni. Non serve la password di amministratore.
+    3. Apri **Antenati** dal menu Start.
+
+    Per usare anche il terminale, scegli **Usa anche il comando "antenati" nel terminale** durante l'installazione.
+
+    !!! note "Se compare «PC protetto da Windows»"
+        Il programma non ha ancora una firma digitale. Se il file viene dalla pagina ufficiale qui sopra, scegli **Ulteriori informazioni** e poi **Esegui comunque**.
+
+    Funziona con Windows 10 e 11. Se manca Microsoft Edge WebView2, che serve a disegnare la finestra, viene installato da solo.
+
+=== "macOS"
+
+    1. Scarica `Antenati-…-macos-arm64.dmg` e aprilo.
+    2. Trascina **Antenati** nella cartella **Applicazioni**.
+    3. Apri Antenati.
+
+    !!! note "Se macOS blocca l'apertura"
+        Il programma non è ancora autenticato da Apple. Apri **Impostazioni di Sistema → Privacy e sicurezza**, scendi fino al messaggio su Antenati e premi **Apri comunque**.
+
+    Servono un Mac con processore Apple e macOS 13 o successivo. Per il terminale crea un collegamento:
+
+    ```bash
+    sudo ln -s /Applications/Antenati.app/Contents/MacOS/antenati /usr/local/bin/antenati
+    ```
+
+=== "Linux"
+
+    **Debian, Ubuntu, Mint:** scarica il file `.deb` e installalo.
+
+    ```bash
+    sudo apt install ./antenati_*_amd64.deb
+    ```
+
+    **Altre distribuzioni:** scarica l'AppImage, rendila eseguibile e aprila. Con degli argomenti si comporta come il comando `antenati`.
+
+    ```bash
+    chmod +x Antenati-*.AppImage
+    ./Antenati-*.AppImage
+    ```
+
+=== "pip"
+
+    Con Python 3.10 o successivo:
+
+    ```bash
+    pip install antenati               # solo la riga di comando
+    pip install "antenati[desktop]"    # anche l'app: antenati-desktop
+    ```
+
+    Per tenerlo separato dagli altri programmi Python usa [pipx](https://pipx.pypa.io/) o [uv](https://docs.astral.sh/uv/): `uv tool install "antenati[desktop]"`. Su Linux l'app richiede anche Qt: `pip install "pywebview[qt]"`.
+
+## Aggiornare
+
+L'app e il comando avvisano quando esce una versione nuova. Scarica e installa la nuova sopra la vecchia: registri, risultati e giudizi restano. Con pip: `pip install --upgrade antenati`.
+
+Il controllo contatta GitHub; per spegnerlo imposta la variabile d'ambiente `ANTENATI_NO_UPDATE_CHECK=1`.
+
+## Verificare il file scaricato
+
+Ogni versione ha un file `SHA256SUMS`. Confrontalo con il file scaricato:
+
+```bash
+certutil -hashfile Antenati-…-setup.exe SHA256   # Windows
+shasum -a 256 Antenati-….dmg                     # macOS
+sha256sum -c SHA256SUMS --ignore-missing         # Linux
+```
+
+## Disinstallare
+
+Su Windows usa **Impostazioni → App**: ti viene chiesto se eliminare anche elenco, risultati e giudizi. Su macOS sposta Antenati nel cestino; su Linux usa `sudo apt remove antenati` o cancella l'AppImage. Le immagini scaricate non vengono mai toccate; dove sono i dati è scritto in [Problemi e privacy](problems.md#privacy).

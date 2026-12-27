@@ -19,7 +19,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `antenati key save|delete` keeps the API key in the credential store of the operating system, only if the user asks; so does the desktop app
 - An interrupted search is remembered and can be continued, and results tell which pages were not read yet for each surname
 - Pages keep the number they have in the whole register, also after a partial download
-- A skill for AI agents, in `skills/antenati`
+- Installers for Windows, macOS, Debian and Ubuntu, and an AppImage for other Linux distributions. They hold the new desktop app and the `antenati` command, and replace the `antenati_gui_*.zip` files; `antenati-gui` is still installed by pip
+- A guide in English and Italian, with example prompts for AI agents
+- Two skills for AI agents, `antenati` for the commands and `genealogy-research` for the method, installable as a Claude Code plugin
+- `antenati mark --person NAME` tells which people a judgement is about, when a page has more than one with the surname; the desktop app asks it too
+- The desktop app has a dark theme, its own guide, and a choice of language
 - The desktop app highlights where each surname is written on the page, approximately. It can be turned off, or asked for one page with **Find the name**; on the command line, `--locate` adds `places` to the JSON output
 - After a search that confirmed something, the desktop app shows the name cut out of its page and invites to leave a tip: at most once a day, never again if the user prefers, and nothing depends on it
 - A quick search, `--quick` or in the desktop app, only flags the pages to look at. Searching again in full reuses its answers

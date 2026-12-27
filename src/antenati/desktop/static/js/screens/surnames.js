@@ -41,7 +41,7 @@ export class SurnamesScreen extends Screen {
       this.surnames.length ? el('ul.simple.links', {}, this.surnames.filter(s => plain(s.name).includes(plain(written)) && (!onlyTodo || s.seen.some(x => x.to_judge))).map(s => {
         const results = s.seen.reduce((sum, x) => sum + found(x), 0), todo = s.seen.reduce((sum, x) => sum + x.to_judge, 0), right = s.seen.reduce((sum, x) => sum + x.right, 0);
         return el('li', {}, el('a', { href: `#surnames/${encodeURIComponent(s.name)}` }, el('b', {}, s.name), el('span.grow.soft', {}, `${tn(results, '{count} result', '{count} results')}, ${tn(s.seen.length, 'searched in {count} register', 'searched in {count} registers')}`),
-          right > 0 && el('span.tag.yes', {}, tn(right, '{count} right person', '{count} right people')), todo > 0 && el('span.tag.todo', {}, t('{count} to judge', { count: todo })), icon('open')));
+          right > 0 && el('span.tag.yes', {}, tn(right, '{count} right', '{count} right ones')), todo > 0 && el('span.tag.todo', {}, t('{count} to judge', { count: todo })), icon('open')));
       })) : el('div.stack', {}, el('p.soft', {}, t('You have not searched for any surname yet. Open a register to begin.')), el('div', {}, el('a.b', { href: '#registers' }, t('My registers'))))));
   }
 
@@ -70,7 +70,7 @@ export class SurnamesScreen extends Screen {
   row(r) {
     const parts = [r.confirmed && t('{count} read twice', { count: r.confirmed }), r.similar && t('{count} similar', { count: r.similar }), r.to_check && t('{count} seen only once', { count: r.to_check })].filter(Boolean);
     const read = r.read < r.total && tn(r.read, '{count} page read of {pages}.', '{count} pages read of {pages}.', { pages: r.total });
-    return el('li', {}, el('a', { href: `#register/${r.id}` }, el('span.grow', {}, el('b', {}, r.title), el('small', {}, [r.context[0], parts.join(', '), read].filter(Boolean).join(' · '))),
-      r.right > 0 && el('span.tag.yes', {}, tn(r.right, '{count} right person', '{count} right people')), r.to_judge > 0 && el('span.tag.todo', {}, t('{count} to judge', { count: r.to_judge })), icon('open')));
+    return el('li', {}, el('a', { href: `#register/${r.id}/${encodeURIComponent(`surname:${this.name}`)}` }, el('span.grow', {}, el('b', {}, r.title), el('small', {}, [r.context[0], parts.join(', '), read].filter(Boolean).join(' · '))),
+      r.right > 0 && el('span.tag.yes', {}, tn(r.right, '{count} right', '{count} right ones')), r.to_judge > 0 && el('span.tag.todo', {}, t('{count} to judge', { count: r.to_judge })), icon('open')));
   }
 }

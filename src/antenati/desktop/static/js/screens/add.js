@@ -32,7 +32,7 @@ export class AddScreen extends Screen {
     fill(this.view, el('div.page', {}, el('h1', { tabindex: -1 }, t('Add a register')),
       el('form.panel.stack', { onsubmit: e => { e.preventDefault(); this.look(); } }, el('h2', {}, t('From the Portale Antenati')),
         el('label', {}, t('Address of the register'), ' ', el('small', {}, t('Paste it here: copy it from the browser, on the page that shows the images.')), this.address),
-        el('div', {}, el('button.b', { type: 'button', onclick: () => openWebsite(PORTAL) }, icon('out'), t('Open the Portale Antenati')))),
+        el('div', {}, el('button.b', { type: 'button', onclick: () => openWebsite(PORTAL) }, icon('out'), t('Open the Portale Antenati')), ' ', el('a.b.plain', { href: '#help/find' }, t('How do I find a register on the portal?')))),
       this.found, this.work,
       el('div.panel.stack', {}, el('h2', {}, t('From this computer')), el('p.soft', {}, t('A folder of photos or scans you already have. The files stay where they are.')),
         el('div', {}, el('button.b', { type: 'button', onclick: () => this.addFolder() }, icon('folder'), t('Choose a folder'))))));

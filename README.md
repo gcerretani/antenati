@@ -8,23 +8,25 @@
 
 `antenati` downloads the digitised pages of a register from the Italian [Portale Antenati](https://antenati.cultura.gov.it/) — the state civil/parish record archive — as a folder of image files on your computer.
 
-Point it at the URL of a register you found on the portal, and it downloads that register: full resolution or a smaller size, with a desktop app or a command line, no Python required if you use the standalone app. One run always covers a single gallery/register; it never searches the portal, crawls an archive, or mirrors search results.
+Point it at the URL of a register you found on the portal, and it downloads that register: full resolution or a smaller size, with a desktop app or a command line. Then it finds your surnames in the handwritten pages. It covers the registers you choose, one at a time: it never searches the portal, crawls an archive, or mirrors search results.
+
+**Guide:** [English](https://gcerretani.github.io/antenati/en/) · [Italiano](https://gcerretani.github.io/antenati/it/)
+
+![A register open in the app: the results on the left, the page with the surname highlighted on the right](https://raw.githubusercontent.com/gcerretani/antenati/master/docs/en/images/register.png)
 
 ## Install
 
-There are several supported ways to run the program. **If you do not use Python, the standalone GUI from GitHub Releases is the simplest option.**
+### 1. Installer — recommended for most users
 
-### 1. Standalone graphical application — recommended for most users
+Open the project's [GitHub Releases](https://github.com/gcerretani/antenati/releases), choose the latest release and download the file for your operating system from **Assets**. It installs the desktop app and the `antenati` command, and does not need Python:
 
-Open the project's [GitHub Releases](https://github.com/gcerretani/antenati/releases), choose the latest release and download the archive for your operating system from **Assets**:
+- **Windows 10 and 11** — `Antenati-…-windows-x64-setup.exe`. No administrator password is needed.
+- **macOS 13 or later, Apple Silicon** — `Antenati-…-macos-arm64.dmg`: drag Antenati to Applications.
+- **Debian, Ubuntu, Mint** — `antenati_…_amd64.deb`; **other Linux distributions** — `Antenati-…-linux-x86_64.AppImage`.
 
-- **Windows** — `antenati_gui_windows.exe.zip`; extract the ZIP and run `antenati_gui.exe`.
-- **macOS Apple Silicon** — `antenati_gui_macos-15.zip`; extract it and run `antenati_gui`.
-- **Ubuntu/Linux x86_64** — `antenati_gui_ubuntu-22.04.zip`; extract it and run `antenati_gui`.
+The files are not signed yet, so Windows and macOS ask for a confirmation the first time: see [the guide](https://gcerretani.github.io/antenati/en/install/).
 
-These are standalone applications built by the release workflow: **Python and `pip` are not required**. On macOS/Linux you may need to allow execution according to your operating system's security settings.
-
-The app tells you when a newer release is available: click **Update…** to open its download page, then replace the old executable with the new one. The check contacts GitHub at startup; set the environment variable `ANTENATI_NO_UPDATE_CHECK=1` to disable it.
+The app tells you when a newer release is available: download it and install it over the old one: registers and results stay. The check contacts GitHub at startup; set the environment variable `ANTENATI_NO_UPDATE_CHECK=1` to disable it.
 
 ### 2. Install from PyPI — recommended for Python/command-line users
 
@@ -59,7 +61,7 @@ python -m venv .venv
 pip install -e ".[dev]"
 ```
 
-Activate the virtual environment using the command appropriate for your operating system, then run `antenati` or `antenati-gui`. This method is intended for development and testing; normal users should prefer a release executable or PyPI.
+Activate the virtual environment using the command appropriate for your operating system, then run `antenati` or `antenati-gui`. This method is intended for development and testing; normal users should prefer an installer or PyPI.
 
 Pull requests to `master` require the **CI passed** check (offline lint and test matrix) before they can be merged. The live-download canary and dependency security scan run on every push too, but are informational and don't block merging.
 
@@ -161,7 +163,7 @@ antenati search ./viareggio-1836 Rossi "De Luca"
 antenati search ./viareggio-1836 Rossi --with claude --pages 18,40-45 -o results.csv
 ```
 
-**Step-by-step guide:** [English](https://gcerretani.github.io/antenati/docs/search) · [Italiano](https://gcerretani.github.io/antenati/docs/ricerca)
+**Step-by-step guide:** [English](https://gcerretani.github.io/antenati/en/) · [Italiano](https://gcerretani.github.io/antenati/it/)
 
 Before sending anything it shows how many pages will leave your computer, who receives them and what it may cost, then asks for confirmation. Add `--dry-run` to see only that.
 
@@ -184,13 +186,19 @@ Every page flagged by the first look is read again by a model that is not told w
 
 Models make mistakes: always check the image, and do not take a surname that was not found as proof that it is absent. Pages that could not be read are listed separately.
 
-Results are kept on your computer: `antenati register list` shows your registers, `antenati results FOLDER` shows again what was found, `antenati mark FOLDER yes ID` writes down that a result is the right person, and `antenati check` tells which services are ready. AI assistants can use the [skill](https://github.com/gcerretani/antenati/blob/master/skills/antenati/SKILL.md) that explains these commands.
+Results are kept on your computer: `antenati register list` shows your registers, `antenati results FOLDER` shows again what was found, `antenati mark FOLDER yes ID` writes down that a result is the right person, and `antenati check` tells which services are ready. For AI agents there are two skills, one for the commands and one for the method of a genealogical research; in Claude Code install them with:
+
+```text
+/plugin install antenati --marketplace gcerretani/antenati
+```
+
+The guide has [workflows and example prompts](https://gcerretani.github.io/antenati/en/agents/).
 
 Press Ctrl+C to stop. The same command later continues from there, because answers already received are kept on your computer and not paid for again. The exit code is `0` if every page was read, `1` if some were not, `130` if you stopped it. Scripts need `--yes`, and can use `--format json`. See [SECURITY.md](https://github.com/gcerretani/antenati/blob/master/SECURITY.md) for where images, keys and answers go.
 
-## Desktop app
+## Classic desktop app
 
-If you downloaded a standalone release executable, launch that application directly. If you installed from PyPI, run:
+The installers contain the new app, described in the [guide](https://gcerretani.github.io/antenati/en/app/). The previous one, only for downloading, comes with `pip install antenati`:
 
 ```text
 antenati-gui

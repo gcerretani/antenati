@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Pieces used by more than one screen.
 import { $, el, fill, icon } from './dom.js';
-import { t } from './text.js';
+import { t, tn } from './text.js';
 import { openWebsite } from './api.js';
 
 /** A button with only an icon: its name is read aloud and shown when the mouse is over it. */
@@ -57,12 +57,19 @@ export function menuButton(label, items) {
   return menu;
 }
 
+// Only after some pages, when it begins to be reliable; not while waiting for the quota to be renewed.
+function timeLeft(job) {
+  const spent = Date.now() / 1000 - job.started, left = spent / job.done * (job.total - job.done);
+  if (job.done < 3 || spent < 5 || job.done === job.total || job.waiting_until) return '';
+  return left < 60 ? t('less than a minute left') : left < 5400 ? tn(Math.round(left / 60), 'about {count} minute left', 'about {count} minutes left') : tn(Math.round(left / 3600), 'about {count} hour left', 'about {count} hours left');
+}
+
 /** A progress bar with its text. `update` takes a job as sent by Python. */
 export function progress(job) {
   const bar = el('progress', { max: 1, value: 0 }), text = el('span');
   const update = j => {
     if (j.total) { bar.max = j.total; bar.value = j.done; } else bar.removeAttribute('value');
-    text.textContent = j.stopping ? t('Stopping…') : j.total ? t('{done} of {total} pages', j) : t('Getting ready…');
+    text.textContent = j.stopping ? t('Stopping…') : j.total ? [t('{done} of {total} pages', j), timeLeft(j)].filter(Boolean).join(', ') : t('Getting ready…');
   };
   update(job);
   return { bar, text, update };

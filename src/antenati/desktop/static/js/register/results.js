@@ -5,7 +5,7 @@ import { el, fill, icon } from '../dom.js';
 import { countPages, t, tn } from '../text.js';
 import { complete, findFolder, goTo, pagesText, registerMenu } from '../registers.js';
 import { SHORTCUTS, keyList } from '../shortcuts.js';
-import { STATUSES, agentNote, markName, markOf, records, statusHint, statusTitle } from './findings.js';
+import { STATUSES, agentNote, chosenOf, many, markName, markOf, records, statusHint, statusTitle, whichOnes } from './findings.js';
 
 /** `screen` is the RegisterScreen. */
 export function drawResults(screen) {
@@ -18,11 +18,11 @@ export function drawResults(screen) {
     data.exists && !screen.searching && coverage(screen),
     any && tools(screen),
     any && list(screen),
-    any && keys());
+    any && el('div', {}, el('a.what', { href: '#help/results' }, t('What do the results mean?')), keys()));
 }
 
 function keys() {
-  const mine = SHORTCUTS().slice(0, 5);  // the others are for the other screens
+  const mine = SHORTCUTS().slice(0, 7);  // the others are for the other screens
   return el('details', {}, el('summary', {}, t('Keys')), keyList(mine));
 }
 
@@ -56,14 +56,18 @@ function tools(screen) {
   const change = changes => { Object.assign(filter, changes); screen.drawSide(); };
   const queue = left.length ? left : later;
   return el('div.stack', {},
-    queue.length > 0 ? el('button.b', { type: 'button', onclick: () => screen.startReview(screen.shown().filter(f => queue.includes(f)).concat(queue.filter(f => !screen.shown().includes(f)))) }, left.length ? t('Review one at a time ({count})', { count: left.length }) : t('Review those left open ({count})', { count: later.length }))
+    queue.length > 0 ? el('button.b.main', { type: 'button', onclick: () => screen.startReview(screen.shown().filter(f => queue.includes(f)).concat(queue.filter(f => !screen.shown().includes(f)))) }, left.length ? t('Review one at a time ({count})', { count: left.length }) : t('Review those left open ({count})', { count: later.length }))
       : el('p.note.good', {}, t('You have judged every result of this register.')),
+    (names.length > 1 || findings.length > 3) && el('details.filters', { open: screen.filtering, ontoggle: e => { screen.filtering = e.target.open; } }, el('summary', {}, t('Filter and sort'), narrowed(filter) && el('span.tag', {}, narrowed(filter))), el('div.stack', {},
     (names.length > 1 || (fresh > 0 && fresh < findings.length)) && el('div.chips', { role: 'group', 'aria-label': t('Surnames') },
       fresh > 0 && fresh < findings.length && el('button', { type: 'button', 'data-key': 'fresh', 'aria-pressed': String(filter.fresh), onclick: () => change({ fresh: !filter.fresh, surname: null }) }, t('New ({count})', { count: fresh })),
       [null, ...names].map(name => el('button', { type: 'button', 'aria-pressed': String(!filter.fresh && filter.surname === name), onclick: () => change({ surname: name, fresh: false }) }, name ?? t('All of them')))),
     findings.length > 3 && el('div.row', {}, el('label.check.grow', {}, el('input', { type: 'checkbox', checked: filter.todo, 'data-key': 'todo', onchange: e => change({ todo: e.target.checked }) }), t('Only those still to judge')),
-      el('select', { 'aria-label': t('Order'), 'data-key': 'sort', onchange: e => change({ sort: e.target.value }) }, el('option', { value: 'status', selected: filter.sort === 'status' }, t('Surest first')), el('option', { value: 'page', selected: filter.sort === 'page' }, t('By page')))));
+      el('select', { 'aria-label': t('Order'), 'data-key': 'sort', onchange: e => change({ sort: e.target.value }) }, el('option', { value: 'status', selected: filter.sort === 'status' }, t('Surest first')), el('option', { value: 'page', selected: filter.sort === 'page' }, t('By page')))))));
 }
+
+// What the list is showing, when it is not everything: it must be seen with the filters closed too.
+const narrowed = filter => [filter.fresh && t('New'), filter.surname, filter.todo && t('To judge')].filter(Boolean).join(', ');
 
 function list(screen) {
   const shown = screen.shown();
@@ -71,7 +75,7 @@ function list(screen) {
   const items = findings => el('ul', {}, findings.map(f => item(screen, f, f.id === first)));
   if (!shown.length) return el('p.soft', {}, t('No result with these filters.'));
   if (screen.filter.sort === 'page') return el('div.results', {}, items(shown));
-  return el('div.results', {}, el('a.what', { href: '#help/results' }, t('What do the results mean?')), STATUSES.map(status => {
+  return el('div.results', {}, STATUSES.map(status => {
     const findings = shown.filter(f => f.status === status);
     return findings.length > 0 && el('section', {}, el('h2', {}, `${statusTitle(status)} (${findings.length})`, el('span.hint', {}, statusHint(status))), items(findings));
   }));
@@ -81,6 +85,7 @@ function item(screen, f, reachable) {
   const chosen = f.id === screen.finding?.id, mark = markOf(f);
   return el('li', {}, el('button', { type: 'button', 'data-key': `result-${f.id}`, tabindex: reachable ? 0 : -1, class: mark === 'no' ? 'done-no' : '', 'aria-current': chosen ? 'true' : null, onclick: () => screen.choose(f) },
     mark === 'no' ? icon('remove') : icon(f.status), el('span', {}, records(f, { others: chosen }), chosen && agentNote(f, 'small'),
-      mark && el(`span.tag.${mark}`, {}, markName(mark, f)), !screen.known.has(f.id) && el('span.tag.new', {}, t('New'))),
-    el('small', {}, t('page {page}', f))));
+      mark && el(`span.tag.${mark}`, {}, mark === 'yes' && chosenOf(f).length ? chosenOf(f).join(', ') : markName(mark, f)), !screen.known.has(f.id) && el('span.tag.new', {}, t('New'))),
+    el('small', {}, t('page {page}', f))),
+    chosen && mark === 'yes' && many(f) && whichOnes(f, async people => { await screen.mark(f, 'yes', people); screen.drawSide(); }));
 }

@@ -7,7 +7,7 @@ colors:
   blue-tint: "#e8f0fd"
   blue-chosen: "#dbe8fd"
   ink: "#16202e"
-  soft-ink: "#4b5768"
+  soft-ink: "#475264"
   line: "#dde2e9"
   edge: "#7b8796"
   ground: "#f5f7fa"
@@ -42,6 +42,8 @@ typography:
     fontSize: "14px"
     fontWeight: 600
 rounded:
+  image: "4px"
+  sm: "6px"
   md: "8px"
   lg: "12px"
   dialog: "14px"
@@ -87,7 +89,7 @@ The only warm thing on the screen is the highlighter on a name. The interface ne
 - Plain words before icons, and the icon always beside the word when there is room.
 - How sure a result is, is always said in words, not only with a colour.
 
-The values live in `src/antenati/desktop/static/css/`: colours and layout in `base.css`, buttons and boxes in `components.css`, screens in `screens.css`.
+The values live in `src/antenati/desktop/static/css/`: colours in `theme.css` and nowhere else, text and layout in `base.css`, buttons and boxes in `components.css`, screens in `screens.css`.
 
 ## Colors
 
@@ -105,7 +107,10 @@ Cool, quiet neutrals, with one accent and three colours that carry a meaning.
 - **Highlighter** (rgb(255 208 0 / .75), multiplied over the image): the name on the page. The invitation to leave a tip uses a pale version of it (#fff6dc).
 
 ### Neutral
-- **Ink** (#16202e) for text, **Soft Ink** (#4b5768) for what comes second, **Line** (#dde2e9) for borders, **Edge** (#7b8796) for fields, **Ground** (#f5f7fa) for the menu, **Stage** (#e9edf2) behind the page.
+- **Ink** (#16202e) for text, **Soft Ink** (#475264) for what comes second, **Line** (#dde2e9) for borders, **Edge** (#7b8796) for fields, **Ground** (#f5f7fa) for the menu, **Stage** (#e9edf2) behind the page.
+
+### Dark theme
+It follows the system, or the choice in **About**. Every name in `theme.css` has a second value there: the ground is a blue almost black, never pure black, and the tints are dark. The page of the register is never changed: it is a document. `tests/test_desktop_theme.py` checks that both themes are complete and readable.
 
 ### Named Rules
 **The Meaning Rule.** Green, amber and red say how sure or how serious something is. They never decorate.
@@ -142,7 +147,7 @@ Flat: borders and tints separate things. A shadow means that something is above 
 
 ## Shapes
 
-Corners of 8px for what is pressed or written in, 12px for boxes, 14px for questions, full rounds for tags and filters. Borders are 1px; the service in use has 2px of blue. Icons are drawn on a 24px grid with a 1.8 line, never filled.
+Corners of 4px for images and marks, 6px for small parts such as keys and rows, 8px for what is pressed or written in, 12px for boxes, 14px for questions, full rounds for tags and filters. Borders are 1px; the service in use has 2px of blue. Icons are drawn on a 24px grid with a 1.8 line, never filled.
 
 ## Components
 
@@ -180,7 +185,8 @@ One question at a time beside the image, with three answers, their keys 1, 2 and
 - **Do** say "not seen, it may have been missed", and how many pages were read.
 - **Do** keep each record apart: its people, its date, its number.
 - **Do** move the focus to what the user is about to do next, and give it back when something closes.
-- **Do** keep a contrast of at least 4.5:1, also on tints.
+- **Do** keep a contrast of at least 4.5:1, also on tints, and never fade text with `opacity`.
+- **Do** give fingers 44px for each thing to press (`--control`, `--chip`).
 
 ### Don't:
 - **Don't** use parchment, sepia, seals, serif titles or anything that looks like the Portale Antenati or the Ministry.

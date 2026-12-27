@@ -421,9 +421,10 @@ def _read_files(data: dict[str, Any], reader: str, surnames: list[str], *, quick
     return {file for file, outcome in pages.items() if all(done(outcome, slugify(s)) for s in surnames)}
 
 
-def mark(folder: Path, ids: list[str], value: str | None, author: str, note: str | None = None) -> list[dict[str, Any]]:
+def mark(folder: Path, ids: list[str], value: str | None, author: str, note: str | None = None, people: list[str] | None = None) -> list[dict[str, Any]]:
     """Write down a decision, or remove it if `value` is None. The user and the agent never overwrite each other.
 
+    A result may have more than one person with the surname: `people` tells which ones the mark is about, by name.
     Each result comes back with the mark it replaces, if any, as `previous`."""
     previous: dict[str, Any] = {}
     _load(folder)
@@ -431,13 +432,16 @@ def mark(folder: Path, ids: list[str], value: str | None, author: str, note: str
         known = {f['id'] for f in _findings(data)}
         if missing := [i for i in ids if i not in known]:
             raise InputError('unknown_id', f'no such result: {", ".join(missing)}', 'antenati results FOLDER lists them')
+        named = {f['id']: {p['name'] for a in f['acts'] for p in a['people']} for f in _findings(data)}
+        if wrong := [p for p in people or [] if not all(p in named[i] for i in ids)]:
+            raise InputError('unknown_person', f'not in this result: {", ".join(wrong)}', 'antenati results FOLDER lists the people of each result')
         for i in ids:
             marks = data['marks'].setdefault(i, {})
             previous[i] = marks.get(author)
             if value is None:
                 marks.pop(author, None)
             else:
-                marks[author] = {'mark': value, 'at': _now(), **({'note': note} if note else {})}
+                marks[author] = {'mark': value, 'at': _now(), **({'note': note} if note else {}), **({'people': people} if people else {})}
         return [{**f, 'previous': previous[f['id']]} for f in _findings(data, _numbers(folder)) if f['id'] in ids]
 
 
@@ -561,7 +565,7 @@ def _row(path: Path, *, hidden: bool = False) -> dict[str, Any] | None:
             'read': read[key],
             **{status: sum(f['status'] == status for f in found.get(key, [])) for status in _RANK},
             'to_judge': sum(not f['marks'].get('user') for f in found.get(key, [])),
-            'right': sum((f['marks'].get('user') or {}).get('mark') == 'yes' for f in found.get(key, [])),
+            'right': _right(found.get(key, [])),
         }
         for key, written in data['surnames'].items()
     ]
@@ -578,9 +582,15 @@ def _row(path: Path, *, hidden: bool = False) -> dict[str, Any] | None:
         'unmarked': sum(not f['marks'] for f in findings),
         'to_judge': decided.count(None),  # by the user: an agent does not decide in their place
         'later': decided.count('later'),
-        'right': decided.count('yes'),
+        'right': _right(findings),
         'used': data.get('searched') or data['added'],
     }
+
+
+def _right(findings: list[dict[str, Any]]) -> int:
+    """How many right people the user has found: one for each result, unless they said who."""
+    mine = [f['marks'].get('user') or {} for f in findings]
+    return sum(len(m.get('people') or [None]) for m in mine if m.get('mark') == 'yes')
 
 
 def _by_file(data: dict[str, Any]) -> dict[str, set[str]]:

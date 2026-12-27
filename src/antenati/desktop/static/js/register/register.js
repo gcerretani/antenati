@@ -6,11 +6,12 @@ import { $, el, fill, icon } from '../dom.js';
 import { t, tn } from '../text.js';
 import { act, call } from '../api.js';
 import { announce, iconButton, skeleton, toast } from '../widgets.js';
+import { plain } from '../grouping.js';
 import { Screen } from '../screen.js';
 import { app, isRunning, isWaiting } from '../state.js';
 import { SERVICES } from '../services.js';
 import { openRegister } from '../registers.js';
-import { MARKS, STATUSES, details, markName, markOf, person, statusTitle } from './findings.js';
+import { MARKS, STATUSES, chosenOf, details, markName, markOf, person, short, statusTitle } from './findings.js';
 import { drawResults } from './results.js';
 import { Review } from './review.js';
 import { SearchPanel } from './search.js';
@@ -34,6 +35,9 @@ export class RegisterScreen extends Screen {
     this.known = new Set(this.findings.map(f => f.id));  // to tell the new ones
     this.build();
     this.search = new SearchPanel(this);
+    this.filtering = false;    // whether the filters are open
+    const surname = wanted?.startsWith('surname:') && this.findings.find(f => plain(f.surname) === plain(wanted.slice(8)))?.surname;  // from the list of surnames
+    if (surname) this.filter.surname = surname;
     const first = this.findings.find(f => f.id === wanted) ?? this.shown()[0] ?? null;
     this.drawSide();
     if (first) this.choose(first, { byUser: false }); else this.showPage(this.pages[0]?.number);
@@ -49,7 +53,7 @@ export class RegisterScreen extends Screen {
     this.next = iconButton('next', t('Next page'), () => this.turn(1));
     this.look = el('button.b.look', { type: 'button', onclick: () => (this.toFind() ? this.findName() : this.viewer.lookNext()) }, icon('target'), el('span'));
     this.toggle = el('button.b', { type: 'button', onclick: () => { this.highlight = !this.highlight; this.drawNames(); }, title: t('Highlight the names on the page'), 'aria-label': t('Highlight the names on the page') }, icon('marker'), el('span', {}, t('Highlight')));
-    const stage = el('div.stage', { tabindex: 0, 'aria-label': t('Image of the page. When it is enlarged, the arrows move it.') });
+    const stage = el('div.stage', { tabindex: 0, role: 'group', 'aria-label': t('Image of the page. When it is enlarged, the arrows move it.') });
     this.viewer = new Viewer(stage, { onchoose: f => { if (f !== this.finding) this.choose(f); } });
     this.zoom = [iconButton('minus', t('Zoom out'), () => this.viewer.zoom(1 / 1.4)), iconButton('whole', t('Whole page'), () => this.viewer.fit()), iconButton('plus', t('Zoom in'), () => this.viewer.zoom(1.4))];
     fill(this.view, el('div.register', {}, this.side, el('div.viewer', {}, this.about, stage,
@@ -77,6 +81,7 @@ export class RegisterScreen extends Screen {
   }
 
   drawSide() {
+    this.side.parentElement?.classList.toggle('reviewing', Boolean(this.review));
     const scroll = this.side.scrollTop;
     if (this.review) this.review.draw(this.side); else drawResults(this);
     this.side.scrollTop = scroll;
@@ -89,7 +94,7 @@ export class RegisterScreen extends Screen {
     this.showPage(finding?.page ?? this.page ?? this.pages[0]?.number);
     if (byUser) this.viewer.reveal();
     this.drawSide();
-    $('[aria-current]', this.side)?.scrollIntoView({ block: 'nearest' });
+    if (byUser) $('[aria-current]', this.side)?.scrollIntoView({ block: 'nearest' });
     if (byUser && !this.review && this.side.offsetTop + this.side.offsetHeight <= this.viewer.stage.offsetTop) this.viewer.stage.scrollIntoView({ block: 'nearest' });  // one column: the page is below the list
   }
 
@@ -102,8 +107,8 @@ export class RegisterScreen extends Screen {
   }
 
   /** Write down what the user decided, or remove it if `value` is null. Answers the mark that was there. */
-  async mark(finding, value) {
-    const changed = await act('mark', { register: this.data.id, id: finding.id, value });
+  async mark(finding, value, people = null) {
+    const changed = await act('mark', { register: this.data.id, id: finding.id, value, people });
     if (!changed) return undefined;
     finding.marks = changed.marks;
     return changed.previous?.mark ?? null;
@@ -111,11 +116,11 @@ export class RegisterScreen extends Screen {
 
   // From the list or the page. The same button again removes the mark.
   async toggleMark(value) {
-    const finding = this.finding, wanted = markOf(finding) === value ? null : value, before = await this.mark(finding, wanted);
+    const finding = this.finding, wanted = markOf(finding) === value ? null : value, who = chosenOf(finding), before = await this.mark(finding, wanted);
     if (before === undefined) return;
     this.drawSide(); this.drawAbout();
-    const undo = async () => { await this.mark(finding, before); this.drawSide(); this.drawAbout(); };
-    toast(wanted ? `${person(finding)}: ${markName(wanted, finding).toLowerCase()}.` : t('Judgement removed.'), { label: t('Undo'), run: undo });
+    const undo = this.undoLast = async () => { this.undoLast = null; await this.mark(finding, before, who); this.drawSide(); this.drawAbout(); };
+    toast(wanted ? `${short(finding)}: ${markName(wanted, finding).toLowerCase()}.` : t('Judgement removed.'), { label: t('Undo'), run: undo });
   }
 
   markButtons(onmark, { keys = false } = {}) {
@@ -150,12 +155,18 @@ export class RegisterScreen extends Screen {
     if (name === 'download') { if (change === 'ended') openRegister(this.data.id); return false; }
     const began = this.search.update(job);
     if (change !== 'progress') await this.refresh(); else if (began) this.drawSide();
-    if (change === 'ended') announce(t('The search is finished.'));
+    if (began && change !== 'ended') announce(t('The search has started.'));
+    const r = job.result;
+    if (change === 'ended') announce([t('The search is finished.'), r && tn(r.confirmed + r.similar + r.to_check, '{count} result', '{count} results')].filter(Boolean).join(' '));
     return !ended || (ended.length === 1 && !job.left.length);
   }
 
+  /** Ctrl+Z */
+  undo() { if (this.review?.answers.length) this.review.undo(); else if (!this.review) this.undoLast?.(); }
+
   keyPressed(event) {
     if (!this.viewer) return false;
+    if (event.key === 'Escape' && this.review) { this.endReview(); return true; }
     const mark = MARKS[Number(event.key) - 1];
     if (mark && this.finding && (this.review || this.finding.page === this.page)) { if (this.review) this.review.answer(mark); else this.toggleMark(mark); }
     else if (event.key === 'ArrowLeft') this.turn(-1);
@@ -197,6 +208,9 @@ export class RegisterScreen extends Screen {
     for (const button of this.strip.children) {
       const number = Number(button.dataset.page), here = this.findings.filter(f => f.page === number), best = STATUSES.find(s => here.some(f => f.status === s));
       const judged = here.length > 0 && here.every(f => markOf(f) === 'yes' || markOf(f) === 'no');
+      const look = [here.length, judged, best, read.size > 0 && !read.has(number), number === this.page].join();
+      if (button.look === look) continue;  // most of them are as they were
+      button.look = look;
       button.className = here.length ? `has ${judged ? 'judged' : best}` : read.size && !read.has(number) ? 'unread' : '';
       const state = here.length ? (judged ? t('All judged') : statusTitle(best)) : read.size && !read.has(number) ? t('Not read yet') : '';
       button.setAttribute('aria-label', [t('Page {number}', { number }), state].filter(Boolean).join(', '));
