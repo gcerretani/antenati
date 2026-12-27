@@ -19,14 +19,14 @@ cp "$here/antenati.desktop" "$deb/usr/share/applications/"
 cp "$here/../icons/antenati.png" "$deb/usr/share/icons/hicolor/256x256/apps/"
 cp "$here/../icons/antenati.svg" "$deb/usr/share/icons/hicolor/scalable/apps/"
 cp LICENSE "$deb/usr/share/doc/antenati/copyright"
-# PyInstaller leaves out what must match the graphics of the system: GL, DRM, Wayland and the base of XCB.
+# What must match the graphics of the system is not in the package: PyInstaller and antenati.spec leave it out.
 cat > "$deb/DEBIAN/control" <<EOF
 Package: antenati
 Version: $(echo "$version" | tr '+' '~')
 Architecture: $(dpkg --print-architecture)
 Maintainer: Giovanni Cerretani <gcerretani@users.noreply.github.com>
 Installed-Size: $(du -sk "$deb/opt" | cut -f1)
-Depends: libc6, libegl1, libgl1, libnss3, libxcb-cursor0, libxcb-icccm4, libxcb-keysyms1, libxcb-shape0, libxkbcommon-x11-0, libxcb1, libxcb-dri3-0, libdrm2, libwayland-client0, libwayland-cursor0, libwayland-egl1, libwayland-server0, libasound2 | libasound2t64
+Depends: libc6, libstdc++6, libgcc-s1, libgbm1, libegl1, libgl1, libnss3, libxcb-cursor0, libxcb-icccm4, libxcb-keysyms1, libxcb-shape0, libxkbcommon-x11-0, libxcb1, libxcb-dri3-0, libdrm2, libwayland-client0, libwayland-cursor0, libwayland-egl1, libwayland-server0, libasound2 | libasound2t64
 Recommends: gnome-keyring | kwalletmanager
 Section: education
 Priority: optional

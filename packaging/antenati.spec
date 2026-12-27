@@ -28,6 +28,12 @@ shared = {
 app = Analysis([str(ROOT / 'src/antenati/desktop/__main__.py')], **shared)
 command = Analysis([str(ROOT / 'src/antenati/__main__.py')], **shared)
 
+if sys.platform.startswith('linux'):
+    # The graphics drivers of the user's system need its own version of these, which may be newer than ours.
+    of_the_system = ('libstdc++.so.', 'libgcc_s.so.', 'libgbm.so.')
+    for analysis in (app, command):
+        analysis.binaries = [b for b in analysis.binaries if not Path(b[0]).name.startswith(of_the_system)]
+
 common = {'exclude_binaries': True, 'icon': ICON, 'upx': False}
 app_exe = EXE(PYZ(app.pure), app.scripts, name=APP, console=False, **common)
 command_exe = EXE(PYZ(command.pure), command.scripts, name=COMMAND, console=True, **common)

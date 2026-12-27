@@ -152,9 +152,10 @@ jobs:
       run: |
         docker run --rm -v "$PWD/dist:/dist:ro" -e VERSION -e QTWEBENGINE_DISABLE_SANDBOX=1 -e DEBIAN_FRONTEND=noninteractive ubuntu:24.04 bash -euc '
           apt-get update -qq
-          apt-get install -y -qq --no-install-recommends /dist/*.deb xvfb xauth > /dev/null
+          apt-get install -y -qq --no-install-recommends /dist/*.deb xvfb xauth mesa-utils > /dev/null
           test "$(antenati --version)" = "$VERSION"
-          status=0; xvfb-run -a timeout 25 antenati-app || status=$?
+          xvfb-run -a glxinfo -B | grep "OpenGL renderer"  # if this fails, the fault is not of the app
+          status=0; LIBGL_DEBUG=verbose xvfb-run -a timeout 25 antenati-app || status=$?
           test "$status" -eq 124
         '
 
