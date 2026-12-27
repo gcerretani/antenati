@@ -22,4 +22,4 @@ Scarica i registri del [Portale Antenati](https://antenati.cultura.gov.it/) e tr
 | far lavorare Claude Code, Codex o un altro agente | [Ricerche con un agente IA](agents.md) |
 
 !!! info "Progetto indipendente"
-    Antenati non è collegato al Portale Antenati né al Ministero della Cultura. Le immagini restano soggette alle [condizioni d'uso del portale](https://antenati.cultura.gov.it/note-legali/).
+    Antenati non è collegato al Portale Antenati né al Ministero della Cultura. Le immagini arrivano direttamente dal portale al tuo computer e restano soggette alle [condizioni d'uso del portale](https://antenati.cultura.gov.it/note-legali/). Leggi le [note legali](legal.md).

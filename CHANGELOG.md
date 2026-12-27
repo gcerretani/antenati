@@ -20,7 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An interrupted search is remembered and can be continued, and results tell which pages were not read yet for each surname
 - Pages keep the number they have in the whole register, also after a partial download
 - Installers for Windows, macOS, Debian and Ubuntu, and an AppImage for other Linux distributions. They hold the new desktop app and the `antenati` command, and replace the `antenati_gui_*.zip` files; `antenati-gui` is still installed by pip
-- A guide in English and Italian, with example prompts for AI agents
+- A guide in English and Italian, with example prompts for AI agents and legal notes: where the images come from and what the terms of the portal allow
 - Two skills for AI agents, `antenati` for the commands and `genealogy-research` for the method, installable as a Claude Code plugin
 - `antenati mark --person NAME` tells which people a judgement is about, when a page has more than one with the surname; the desktop app asks it too
 - The desktop app has a dark theme, its own guide, a choice of language, and single-key commands that can be turned off

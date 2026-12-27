@@ -46,7 +46,7 @@ export function drawMenu() {
       update && el('a', { href: '#about' }, icon('download'), el('span', {}, t('New version {version}', update))),
       item('#help', 'help', t('Guide')),
       item('#about', 'about', t('About')),
-      el('a', { href: support, onclick: e => { e.preventDefault(); openWebsite(support); } }, icon('heart'), el('span', {}, t('Support the project')))));
+      el('a.support', { href: support, onclick: e => { e.preventDefault(); openWebsite(support); } }, icon('heart'), el('span', {}, t('Support the project')))));
 }
 
 onJob((name, job, change) => {

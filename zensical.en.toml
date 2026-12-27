@@ -7,7 +7,7 @@ repo_url = "https://github.com/gcerretani/antenati"
 repo_name = "gcerretani/antenati"
 docs_dir = "docs/en"
 site_dir = "site/en"
-nav = [{ "Home" = "index.md" }, { "Install" = "install.md" }, { "First steps" = "app.md" }, { "Who reads the pages" = "services.md" }, { "Understanding the results" = "search.md" }, { "AI agents" = "agents.md" }, { "Command line" = "cli.md" }, { "Problems and privacy" = "problems.md" }]
+nav = [{ "Home" = "index.md" }, { "Install" = "install.md" }, { "First steps" = "app.md" }, { "Who reads the pages" = "services.md" }, { "Understanding the results" = "search.md" }, { "AI agents" = "agents.md" }, { "Command line" = "cli.md" }, { "Problems and privacy" = "problems.md" }, { "Legal notes" = "legal.md" }]
 
 [project.theme]
 language = "en"

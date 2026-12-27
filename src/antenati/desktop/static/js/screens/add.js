@@ -4,7 +4,7 @@
 import { el, fill, icon } from '../dom.js';
 import { t, tn } from '../text.js';
 import { act, call, explain, openWebsite } from '../api.js';
-import { iconButton, progress, toast } from '../widgets.js';
+import { iconButton, link, progress, toast } from '../widgets.js';
 import { Screen } from '../screen.js';
 import { app, cancel, isRunning, poll, saveSettings } from '../state.js';
 import { complete, pagesText } from '../registers.js';
@@ -32,7 +32,8 @@ export class AddScreen extends Screen {
     fill(this.view, el('div.page', {}, el('h1', { tabindex: -1 }, t('Add a register')),
       el('form.panel.stack', { onsubmit: e => { e.preventDefault(); this.look(); } }, el('h2', {}, t('From the Portale Antenati')),
         el('label', {}, t('Address of the register'), ' ', el('small', {}, t('Paste it here: copy it from the browser, on the page that shows the images.')), this.address),
-        el('div', {}, el('button.b', { type: 'button', onclick: () => openWebsite(PORTAL) }, icon('out'), t('Open the Portale Antenati')), ' ', el('a.b.plain', { href: '#help/find' }, t('How do I find a register on the portal?')))),
+        el('div', {}, el('button.b', { type: 'button', onclick: () => openWebsite(PORTAL) }, icon('out'), t('Open the Portale Antenati')), ' ', el('a.b.plain', { href: '#help/find' }, t('How do I find a register on the portal?'))),
+        el('small.soft', {}, t('Independent program, not connected to the portal. The images come directly from there to your computer, and its terms of use apply.'), ' ', link(`${PORTAL}note-legali/`, t('Terms of use')))),
       this.found, this.work,
       el('div.panel.stack', {}, el('h2', {}, t('From this computer')), el('p.soft', {}, t('A folder of photos or scans you already have. The files stay where they are.')),
         el('div', {}, el('button.b', { type: 'button', onclick: () => this.addFolder() }, icon('folder'), t('Choose a folder'))))));

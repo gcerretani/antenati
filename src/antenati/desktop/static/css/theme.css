@@ -17,7 +17,7 @@
   /* The highlighter on the images, which are the same in both themes */
   --marker: rgb(255 224 102 / .5); --marker-now: rgb(255 208 0 / .75); --marker-hover: rgb(255 190 0 / .85); --marker-edge: #b36b00; --marker-tool: #fff1b8;
   /* The invitation to support the project */
-  --tip: #fff6dc; --tip-ink: #4d3800; --tip-soft: #6b4e00; --tip-hover: #fbe8b2; --tip-fill: #ffd75e; --tip-fill-hover: #ffcb33; --tip-edge: #b98400; --tip-on-fill: #3a2a00;
+  --tip: #fff6dc; --tip-ink: #4d3800; --tip-soft: #6b4e00; --tip-hover: #fbe8b2; --tip-fill: #ffd75e; --tip-fill-hover: #ffcb33; --tip-edge: #b98400; --tip-on-fill: #3a2a00; --heart: #d42a5b;
   color-scheme: light;
 }
 /* js/theme.js writes here the theme to show: the one chosen in "About", or that of the system */
@@ -33,6 +33,6 @@
   --shadow: rgb(0 0 0 / .5); --shadow-deep: rgb(0 0 0 / .6); --veil: rgb(0 0 0 / .6);
   --toast: #e8edf4; --toast-ink: #16202e; --toast-link: #144ca8; --toast-hover: rgb(22 32 46 / .1);
   --marker-tool: #4a3a0c;
-  --tip: #33280d; --tip-ink: #fbe6b0; --tip-soft: #f0d48a; --tip-hover: #453715; --tip-fill: #ffd75e; --tip-fill-hover: #ffcb33; --tip-edge: #ffd75e; --tip-on-fill: #3a2a00;
+  --tip: #33280d; --tip-ink: #fbe6b0; --tip-soft: #f0d48a; --tip-hover: #453715; --tip-fill: #ffd75e; --tip-fill-hover: #ffcb33; --tip-edge: #ffd75e; --tip-on-fill: #3a2a00; --heart: #ff7d9c;
   color-scheme: dark;
 }

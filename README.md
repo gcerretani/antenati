@@ -260,6 +260,8 @@ Getting a WAF/HTTP 403 error on the gallery page, an "incomplete" download, or a
 
 `antenati` is an independent, unofficial tool. It is not affiliated with, endorsed by, or sponsored by the Direzione Generale Archivi, the Ministero della Cultura, or the Portale Antenati.
 
+The program runs on your computer: images come directly from the portal, at your request. They do not pass through any server of this project, which does not receive, keep or redistribute them. If you search for surnames with an external service, pages are sent to that service only after you confirm.
+
 Finding a register still requires browsing the portal yourself, exactly as when viewing it in a web browser: the tool takes the URL of a register you already located and downloads its pages, it does not search, index or crawl the portal. Downloaded images remain subject to the Portale Antenati's own [terms of use](https://antenati.cultura.gov.it/note-legali/), including their personal/non-commercial use restriction and the prohibition on republishing or mirroring them elsewhere; using this tool does not change or waive those terms, and users remain solely responsible for complying with them.
 
 ## License

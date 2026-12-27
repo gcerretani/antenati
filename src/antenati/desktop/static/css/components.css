@@ -95,6 +95,8 @@ progress::-moz-progress-bar { background: var(--blue); }
 #menu > * { flex: none; }  /* it scrolls: its lines are never squeezed */
 #menu > a, #menu .end a { display: flex; align-items: center; gap: 11px; min-height: var(--control); padding: 10px 12px; border-radius: 8px; color: var(--menu-ink); text-decoration: none; font-weight: 500; }
 #menu > a:hover, #menu .end a:hover { background: var(--grey-tint); }
+#menu .end .support svg { color: var(--heart); fill: currentColor; }
+#menu .end .support:hover { background: var(--tip); color: var(--tip-ink); }
 #menu a[aria-current] { background: var(--blue-chosen); color: var(--blue-ink); font-weight: 650; }
 #menu .end { margin-top: auto; padding-top: 12px; display: grid; gap: 2px; }
 .work { margin: 12px 0 0; padding: 12px; border-radius: 8px; background: var(--paper); border: 1px solid var(--line); font-size: 14px; display: grid; gap: 7px; }

@@ -30,7 +30,7 @@ PAIRS = {
           ('amber-ink', 'amber-tint'), ('red-ink', 'red-tint'), ('red-ink', 'paper'), ('toast-ink', 'toast'), ('tip-ink', 'tip'), ('tip-on-fill', 'tip-fill'), ('tip-soft', 'tip'), ('blue-ink', 'blue-chosen')],
     4.5: [('soft', 'ground'), ('soft', 'stage'), ('soft', 'blue-tint'), ('blue', 'paper'), ('blue', 'blue-tint'), ('blue', 'ground'), ('on-fill', 'blue-fill'), ('on-fill', 'blue-fill-hover'), ('on-fill', 'green-fill'),
           ('on-fill', 'amber-fill'), ('on-fill', 'red-fill'), ('disabled', 'paper'), ('toast-link', 'toast'), ('ink', 'marker-tool')],
-    3.0: [('edge', 'paper'), ('green', 'paper'), ('amber', 'paper'), ('blue', 'track')],
+    3.0: [('edge', 'paper'), ('green', 'paper'), ('amber', 'paper'), ('blue', 'track'), ('heart', 'ground'), ('heart', 'tip')],
 }  # fmt: skip
 
 

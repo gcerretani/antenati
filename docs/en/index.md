@@ -22,4 +22,4 @@ Download registers from the [Portale Antenati](https://antenati.cultura.gov.it/)
 | let Claude Code, Codex or another agent work | [Research with an AI agent](agents.md) |
 
 !!! info "Independent project"
-    Antenati is not connected to the Portale Antenati or the Italian Ministry of Culture. The images remain subject to the [terms of use of the portal](https://antenati.cultura.gov.it/note-legali/).
+    Antenati is not connected to the Portale Antenati or the Italian Ministry of Culture. The images come directly from the portal to your computer and remain subject to the [terms of use of the portal](https://antenati.cultura.gov.it/note-legali/). Read the [legal notes](legal.md).

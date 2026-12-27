@@ -7,7 +7,7 @@ repo_url = "https://github.com/gcerretani/antenati"
 repo_name = "gcerretani/antenati"
 docs_dir = "docs/it"
 site_dir = "site/it"
-nav = [{ "Home" = "index.md" }, { "Installazione" = "install.md" }, { "Primi passi" = "app.md" }, { "Chi legge le pagine" = "services.md" }, { "Capire i risultati" = "search.md" }, { "Agenti IA" = "agents.md" }, { "Riga di comando" = "cli.md" }, { "Problemi e privacy" = "problems.md" }]
+nav = [{ "Home" = "index.md" }, { "Installazione" = "install.md" }, { "Primi passi" = "app.md" }, { "Chi legge le pagine" = "services.md" }, { "Capire i risultati" = "search.md" }, { "Agenti IA" = "agents.md" }, { "Riga di comando" = "cli.md" }, { "Problemi e privacy" = "problems.md" }, { "Note legali" = "legal.md" }]
 
 [project.theme]
 language = "it"
