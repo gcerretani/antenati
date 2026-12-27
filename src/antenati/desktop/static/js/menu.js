@@ -16,8 +16,10 @@ function bar(name) {
     const stop = el('button.b', { type: 'button', 'aria-label': `${t('Stop')}: ${title}`, onclick: () => { stop.ariaDisabled = 'true'; cancel(name); } }, icon('stop'), t('Stop'));
     const turn = el('span.turn'), what = el('span.what'), queue = el('details');
     const where = name === 'search' ? el('a', { href: `#register/${app.jobs.search.register}` }, title) : el('a', { href: '#add' }, title);
-    bars[name] = { update: job => {
+    const node = el('div.work', {}, where, what, turn, parts.bar, parts.text, queue, stop);
+    bars[name] = { node, update: job => {
       const now = app.jobs[name], many = now.batch.of > 1;
+      requestAnimationFrame(() => { node.hidden = !many && Boolean($('#view [data-running]')); });  // the screen already shows it
       parts.update(job); stop.ariaDisabled = String(job.stopping); turn.hidden = !many;
       if (many) turn.textContent = t('Register {at} of {of}', now.batch);
       what.textContent = name === 'search' ? `${job.request.surnames.join(', ')}: ${job.title}` : job.title;
@@ -25,7 +27,7 @@ function bar(name) {
       queue.hidden = !waiting.length;
       if (queue.dataset.count !== String(waiting.length)) { queue.dataset.count = String(waiting.length); fill(queue, el('summary', {}, tn(waiting.length, 'Then {count} register', 'Then {count} registers')), el('ul', {}, waiting.map(w => el('li', {}, w)))); }
       if (name === 'search') where.href = `#register/${job.register}`;
-    }, node: el('div.work', {}, where, what, turn, parts.bar, parts.text, queue, stop) };
+    } };
     bars[name].update(app.jobs[name]);
   }
   return bars[name].node;

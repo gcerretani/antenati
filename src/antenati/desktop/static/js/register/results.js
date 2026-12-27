@@ -53,15 +53,21 @@ function coverage(screen) {
 
 function tools(screen) {
   const { filter, findings } = screen, fresh = findings.filter(f => !screen.known.has(f.id)).length, names = [...new Set(findings.map(f => f.surname))].sort(), left = findings.filter(f => !markOf(f)), later = findings.filter(f => markOf(f) === 'later');
-  const change = changes => { Object.assign(filter, changes); screen.drawSide(); };
-  const queue = left.length ? left : later;
+  const change = changes => { 
+    Object.assign(filter, changes);
+    const shown = screen.shown();
+    if (shown.length && !shown.some(f => f.id === screen.finding?.id)) screen.choose(shown[0], { byUser: false }); else screen.drawSide();  // the chosen result is one of those in the list
+  };
+  // With a filter, only what it shows: the others wait for their turn.
+  const visible = new Set(screen.shown()), some = list => { const seen = list.filter(f => visible.has(f)); return seen.length ? screen.shown().filter(f => seen.includes(f)) : list; };
+  const queue = some(left.length ? left : later);
   return el('div.stack', {},
-    queue.length > 0 ? el('button.b.main.review-all', { type: 'button', onclick: () => screen.startReview(screen.shown().filter(f => queue.includes(f)).concat(queue.filter(f => !screen.shown().includes(f)))) }, left.length ? t('Review one at a time ({count})', { count: left.length }) : t('Review those left open ({count})', { count: later.length }))
+    queue.length > 0 ? el('button.b.main.review-all', { type: 'button', onclick: () => screen.startReview(queue) }, left.length ? t('Review one at a time ({count})', { count: queue.length }) : t('Review those left open ({count})', { count: queue.length }))
       : el('p.note.good', {}, t('You have judged every result of this register.')),
     (names.length > 1 || findings.length > 3) && el('details.filters', { open: screen.filtering, ontoggle: e => { screen.filtering = e.target.open; } }, el('summary', {}, t('Filter and sort'), narrowed(filter) && el('span.tag', {}, narrowed(filter))), el('div.stack', {},
     (names.length > 1 || (fresh > 0 && fresh < findings.length)) && el('div.chips', { role: 'group', 'aria-label': t('Surnames') },
       fresh > 0 && fresh < findings.length && el('button', { type: 'button', 'data-key': 'fresh', 'aria-pressed': String(filter.fresh), onclick: () => change({ fresh: !filter.fresh, surname: null }) }, t('New ({count})', { count: fresh })),
-      [null, ...names].map(name => el('button', { type: 'button', 'aria-pressed': String(!filter.fresh && filter.surname === name), onclick: () => change({ surname: name, fresh: false }) }, name ?? t('All of them')))),
+      [null, ...names].map(name => el('button', { type: 'button', 'aria-pressed': String(!filter.fresh && filter.surname === name), 'data-key': `filter-${name}`, onclick: () => change({ surname: name, fresh: false }) }, name ?? t('All of them')))),
     findings.length > 3 && el('div.row', {}, el('label.check.grow', {}, el('input', { type: 'checkbox', checked: filter.todo, 'data-key': 'todo', onchange: e => change({ todo: e.target.checked }) }), t('Only those still to judge')),
       el('select', { 'aria-label': t('Order'), 'data-key': 'sort', onchange: e => change({ sort: e.target.value }) }, el('option', { value: 'status', selected: filter.sort === 'status' }, t('Surest first')), el('option', { value: 'page', selected: filter.sort === 'page' }, t('By page')))))));
 }

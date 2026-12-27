@@ -344,6 +344,7 @@ def _findings(data: dict[str, Any], numbers: dict[str, int] | None = None) -> li
             for key, finding in outcome.items():
                 if finding is None:
                     continue
+                finding.setdefault('acts', [])  # written by a version that did not have them
                 name = finding_id(file, key)
                 old = best.get(name)
                 readers = [*(old['read_by'] if old else []), reader]

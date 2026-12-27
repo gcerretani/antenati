@@ -31,6 +31,17 @@ typography:
     fontSize: "18px"
     fontWeight: 650
     lineHeight: 1.3
+  brand:
+    fontSize: "21px"
+    fontWeight: 700
+  name:
+    fontSize: "17px"
+    fontWeight: 650
+  group:
+    fontSize: "16px"
+    fontWeight: 650
+  small:
+    fontSize: "13px"
   body:
     fontFamily: "system-ui, Segoe UI, Roboto, sans-serif"
     fontSize: "15px"

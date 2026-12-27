@@ -4,7 +4,7 @@
 import { $, el, fill } from './dom.js';
 import { loadMessages, t, tn } from './text.js';
 import { explain } from './api.js';
-import { toast } from './widgets.js';
+import { closeToast, toast } from './widgets.js';
 import { app, onJob, poll, refreshState } from './state.js';
 import { drawMenu } from './menu.js';
 import { goTo } from './registers.js';
@@ -23,6 +23,7 @@ import { RegisterScreen } from './register/register.js';
 // The part of the address after "#" says what is on screen: "#register/ID" opens a register. The Back button works by itself.
 const SCREENS = { registers: RegistersScreen, surnames: SurnamesScreen, search: SearchScreen, add: AddScreen, readers: ReadersScreen, about: AboutScreen, help: HelpScreen, register: RegisterScreen };
 let screen = null;
+let offered = null;  // the message in the corner about a job that ended: which job, and where it leads
 
 async function route() {
   const [name, argument, finding] = location.hash.slice(1).split('/'), first = !screen;
@@ -35,17 +36,22 @@ async function route() {
     fill(mine.view, el('div.page', {}, el('h1', { tabindex: -1 }, t('This screen cannot be opened')), el('div.note.bad', {}, explain(error)), el('div', {}, el('a.b', { href: '#registers' }, t('My registers')))));
   }
   if (mine !== screen) return;  // the user went elsewhere in the meantime
+  if (offered?.hash && location.hash.startsWith(offered.hash)) forget();  // the user got there by another way
   document.title = mine.title === 'Antenati' ? 'Antenati' : `${mine.title} · Antenati`;
   if (!first && (mine.view === document.activeElement || !mine.view.contains(document.activeElement))) ($('h1', mine.view) ?? mine.view).focus({ preventScroll: true });
 }
 
+function forget() { closeToast(); offered = null; }
+
 onJob(async (name, job, change, ended) => {
+  if (change !== 'ended' && offered?.name === name) forget();  // another one has begun
   const shown = await screen.jobChanged(name, job, change, ended);
   if (!ended) return;  // more to come
   const searches = name === 'search' ? ended.filter(j => j.result) : [];
   if (searches.length) inviteToSupport(searches);
   if (shown) return;  // the screen has already told it
   const [text, label, hash] = ended.length > 1 || job.left.length ? endOfMany(name, ended) : endOfOne(name, job);
+  offered = { name, hash: typeof hash === 'string' ? hash : null };
   toast(text, { label, run: () => (typeof hash === 'function' ? hash() : goTo(hash)) }, { lasting: true });
 });
 

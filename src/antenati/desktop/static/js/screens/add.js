@@ -75,7 +75,7 @@ export class AddScreen extends Screen {
     const { pages } = register, number = value => el('input', { type: 'number', min: 1, max: pages, value });
     const folder = el('input', { value: app.state.settings.download_folder, readOnly: true }), first = number(1), last = number(pages), names = el('input', { type: 'checkbox' });
     const size = el('select', {}, el('option', { value: '0' }, t('Full size')), el('option', { value: '3000' }, '3000 px'), el('option', { value: '2000' }, '2000 px'));
-    const wrong = el('p.problem', { role: 'alert', hidden: true }), button = el('button.b.main', {}, icon('download'), t('Download')), later = el('small.soft', { hidden: !isRunning('download') }, t('It will begin when the current download ends.'));
+    const wrong = el('p.problem', { id: 'wrong-range', role: 'alert', hidden: true }), button = el('button.b.main', {}, icon('download'), t('Download')), later = el('small.soft', { hidden: !isRunning('download') }, t('It will begin when the current download ends.'));
     const choose = async () => {
       const chosen = await act('choose_folder');
       if (chosen) { folder.value = chosen; await saveSettings({ download_folder: chosen }); }
@@ -84,6 +84,7 @@ export class AddScreen extends Screen {
       const [from, to] = [Number(first.value), Number(last.value)], inside = n => Number.isInteger(n) && n >= 1 && n <= pages;
       const text = !inside(from) || !inside(to) ? t('The register has pages from 1 to {pages}.', { pages }) : from > to ? t('The first page must come before the last one.') : '';
       wrong.hidden = !text; fill(wrong, text);
+      for (const field of [first, last]) { field.setAttribute('aria-invalid', String(Boolean(text))); field.setAttribute('aria-describedby', 'wrong-range'); }
       const count = to - from + 1;
       button.lastChild.textContent = text || count === pages ? t('Download') : tn(count, 'Download {count} page', 'Download {count} pages');
       return text ? null : { first: from, last: to };
@@ -92,7 +93,7 @@ export class AddScreen extends Screen {
     const start = async event => {
       event.preventDefault();
       const range = check();
-      if (!range) { first.focus(); return; }
+      if (!range) { first.closest('details').open = true; first.focus(); return; }
       button.disabled = true;
       if (await act('download', { url, folder: folder.value, size: Number(size.value), ...range, descriptive_names: names.checked, title: register.title }) === undefined) { button.disabled = false; return; }
       this.address.value = ''; this.shown = ''; fill(this.found);
@@ -114,7 +115,7 @@ export class AddScreen extends Screen {
     fill(this.stop, icon('stop'), t('Stop'));
     this.stop.classList.remove('icon');
     this.name = el('p'); this.queue = el('div');
-    fill(this.work, el('div.panel.stack', {}, el('h2', {}, t('Downloading')), this.name, this.bar.bar, el('p', { 'aria-live': 'off' }, this.bar.text), el('p.soft', {}, t('In the meantime you can use the rest of the app, or add another register.')), this.queue, el('div', {}, this.stop)));
+    fill(this.work, el('div.panel.stack', { 'data-running': true }, el('h2', {}, t('Downloading')), this.name, this.bar.bar, el('p', { 'aria-live': 'off' }, this.bar.text), el('p.soft', {}, t('In the meantime you can use the rest of the app, or add another register.')), this.queue, el('div', {}, this.stop)));
     this.drawQueue(app.jobs.download);
   }
 

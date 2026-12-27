@@ -154,6 +154,7 @@ export class RegisterScreen extends Screen {
   endReview() {
     this.review = null;
     this.choose(this.finding ?? this.shown()[0] ?? null);
+    $('.results [aria-current]', this.side)?.focus();
   }
 
   // New results, while a search goes on or when it ends: what the user is looking at stays there.
@@ -170,7 +171,9 @@ export class RegisterScreen extends Screen {
   }
 
   async jobChanged(name, job, change, ended) {
-    if (!this.search || job.register !== this.data.id) return false;
+    if (!this.search) return false;
+    if (name === 'search' && $('[data-waiting]', this.search.node) && !isWaiting(name, this.data.id) && !isRunning(name, this.data.id)) await this.refresh();  // its turn was cancelled
+    if (job.register !== this.data.id) return false;
     if (name === 'download') { if (change === 'ended') openRegister(this.data.id); return false; }
     const began = this.search.update(job);
     if (change !== 'progress') await this.refresh(); else if (began) this.drawSide();
@@ -183,6 +186,7 @@ export class RegisterScreen extends Screen {
   keyPressed(event) {
     if (!this.viewer) return false;
     if (event.key === 'Escape' && this.review) { this.endReview(); return true; }
+    if (this.review?.keyPressed(event)) return true;
     const mark = MARKS[Number(event.key) - 1];
     if (mark && this.finding && (this.review || this.finding.page === this.page)) { if (this.review) this.review.answer(mark); else this.toggleMark(mark); }
     else if (event.key === 'ArrowLeft') this.turn(-1);

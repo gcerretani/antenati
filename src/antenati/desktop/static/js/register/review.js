@@ -38,6 +38,15 @@ export class Review {
     this.go(this.who ? at : at + 1);
   }
 
+  /** While it asks which of them: a figure ticks a person, Enter goes on. */
+  keyPressed({ key, target }) {
+    if (!this.who) return false;
+    if (key === 'Enter' && !target.closest('button, a')) { this.go(this.at + 1); return true; }
+    const box = [...this.screen.side.querySelectorAll('.which input')][Number(key) - 1];
+    box?.click();
+    return Boolean(box);
+  }
+
   /** The judgement about this result was undone: ask again. */
   askAgain(id) {
     const at = this.ids.indexOf(id);
@@ -53,7 +62,7 @@ export class Review {
     if (!f) { fill(side, top, this.summary(), undo); return; }
     if (this.who) {
       fill(side, top, el('div.ask', {}, el('h1', { tabindex: -1, 'data-landing': true, 'data-key': 'question' }, t('Which of them?')), el('p.soft', {}, t('Tick the people you look for. You can also go on without choosing.')), whichOnes(f, people => this.screen.mark(f, 'yes', people), { asked: true }),
-        el('button.b.main', { type: 'button', onclick: () => this.go(this.at + 1) }, t('Go on'))), undo);
+        el('button.b.main', { type: 'button', onclick: () => this.go(this.at + 1) }, t('Go on'), el('kbd', {}, '↵'))), undo);
       return;
     }
     const evidence = { confirmed: t('Surname read twice.'), similar: t('Similar surname: compare it with the image.'), to_check: t('Seen only once: it may be a mistake.') }[f.status];

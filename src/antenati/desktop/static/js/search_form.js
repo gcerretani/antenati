@@ -31,11 +31,12 @@ export class SearchForm {
     this.highlight = el('input', { type: 'checkbox', checked: settings.highlight });
     this.limitLabel = el('label', {}, t('Spending limit (USD)'), this.limit);
     this.pagesLabel = el('label', {}, t('Pages'), this.pages);
+    this.wrongPages = el('p.problem', { id: 'wrong-pages', role: 'alert', hidden: true });
     this.recent = el('div.chips');
     this.plan = el('div', { 'aria-live': 'polite' });
     this.send = el('button.b.main', { disabled: true }, icon('search'), el('span', {}, t('Search')));
     this.summary = el('summary');
-    this.how = el('details.how', {}, this.summary, el('div.stack', {}, el('div.fields', {}, el('label', {}, t('Read by'), this.service), el('label', {}, t('Model'), this.model), el('label.wide', {}, t('Type of search'), this.depth), this.pagesLabel, this.limitLabel),
+    this.how = el('details.how', {}, this.summary, el('div.stack', {}, el('div.fields', {}, el('label', {}, t('Read by'), this.service), el('label', {}, t('Model'), this.model), el('label.wide', {}, t('Type of search'), this.depth), this.pagesLabel, this.limitLabel), this.wrongPages,
       el('label.check', {}, this.highlight, t('Highlight the names on the page')), el('a.what', { href: '#readers' }, t('Set up who reads the pages'))));
     this.node = el('form.stack', { onsubmit: e => { e.preventDefault(); this.start(); } },
       el('label', {}, t('Surnames'), ' ', el('small', {}, t('separated by commas')), this.names), this.recent, this.how, el('div.sending', {}, this.plan, this.send));
@@ -69,7 +70,8 @@ export class SearchForm {
   /** Put a request in the fields, ready to be sent. The user still sees what will be sent before sending it. */
   prefill(request) {
     this.write(request);
-    (request.surnames.length ? this.send : this.names).focus({ preventScroll: true });
+    this.names.focus({ preventScroll: true });
+    this.eager = request.surnames.length > 0;  // the button takes the focus as soon as it can be pressed
   }
 
   setService(model = '') {
@@ -95,7 +97,7 @@ export class SearchForm {
   // Surnames searched for lately, one click away.
   drawRecent() {
     const written = this.typed(), left = (this.known ?? []).filter(n => !written.some(w => w.toLowerCase() === n.toLowerCase())).slice(0, 6);
-    fill(this.recent, left.map(name => el('button', { type: 'button', onclick: () => { this.names.value = [...this.typed(), name].join(', '); this.changed(); this.drawRecent(); this.names.focus(); } }, icon('plus'), name)));
+    fill(this.recent, left.map(name => el('button', { type: 'button', 'aria-label': t('Add {name}', { name }), onclick: () => { this.names.value = [...this.typed(), name].join(', '); this.changed(); this.drawRecent(); this.names.focus(); } }, icon('plus'), name)));
   }
 
   /** "rossi, de luca" becomes Rossi and De Luca: it is how they will be shown everywhere. */
@@ -113,6 +115,8 @@ export class SearchForm {
 
   // Any change makes the plan old: the button does not send anything until the new one is there.
   changed() {
+    this.eager = false;
+    this.showWrongPages('');
     this.send.disabled = true;
     this.send.lastChild.textContent = t('Search');
     const quick = this.depth.value === 'quick';
@@ -127,10 +131,20 @@ export class SearchForm {
     this.timer = setTimeout(() => this.askPlan(mine), 350);
   }
 
+  // Beside the field, and not where the answer usually is, which may be out of sight.
+  showWrongPages(text) {
+    this.wrongPages.hidden = !text;
+    fill(this.wrongPages, text);
+    this.pages.setAttribute('aria-invalid', String(Boolean(text)));
+    if (text) { this.pages.setAttribute('aria-describedby', 'wrong-pages'); this.how.open = true; } else this.pages.removeAttribute('aria-describedby');
+  }
+
   // What does not look like a surname: it is asked before anything can be sent.
   doubt() {
     const short = this.typed().find(name => (name.match(/\p{L}/gu) ?? []).length < 3);
     if (short) return el('div.note.warn', {}, t('“{name}” is too short: a surname needs at least three letters.', { name: short }));
+    const long = this.typed().find(name => name.length > 60);
+    if (long) return el('div.note.warn', {}, t('“{name}” is too long to be a surname. Separate the surnames with commas.', { name: `${long.slice(0, 30)}…` }));
     const odd = this.typed().find(name => /[^\p{L}\p{M}\s'’.-]/u.test(name));
     if (odd) return el('div.note.warn', {}, t('“{name}” has something that is not a letter. Write only surnames, separated by commas.', { name: odd }));
     const name = this.typed().find(s => s.includes(' ') && !PARTICLES.test(s.split(' ')[0]) && !this.sure.has(s));
@@ -148,7 +162,13 @@ export class SearchForm {
     if (doubt) { fill(this.plan, doubt); return; }
     const request = this.request();
     let plan;
-    try { plan = await call('plan', request); } catch (error) { if (mine === this.asked) fill(this.plan, el('div.note.warn', {}, explain(error))); return; }
+    try { plan = await call('plan', request); } catch (error) {
+      if (mine !== this.asked) return;
+      const pages = ['bad_page_list', 'bad_pages'].includes(error.code);
+      if (pages) this.showWrongPages(explain(error));
+      fill(this.plan, !pages && el('div.note.warn', {}, explain(error)));
+      return;
+    }
     if (mine !== this.asked) return;
     const to = SERVICES[this.service.value]().to;
     if (plan.needs_key) { fill(this.plan, el('div.note.stack', {}, el('p', {}, t('OpenRouter needs an API key.'), ' ', el('a', { href: '#readers' }, t('Other ways to read the pages'))), keyForm(() => { this.changed(); this.names.focus(); }))); return; }
@@ -158,6 +178,7 @@ export class SearchForm {
     this.send.lastChild.textContent = to ? tn(plan.pages, 'Send {count} page to {recipient}', 'Send {count} pages to {recipient}', { recipient: to }) : tn(plan.pages, 'Search in {count} page', 'Search in {count} pages');
     this.agreed = plan.id;
     this.send.disabled = false;
+    if (this.eager) { this.eager = false; this.send.focus({ preventScroll: true }); }
     readiness(this.service.value).then(r => { if (mine === this.asked && !r.ready) { warning.hidden = false; this.send.disabled = NEEDED.includes(r.problem); fill(warning, problemText(r), ' ', el('a', { href: '#readers' }, t('Set up who reads the pages'))); } });
   }
 

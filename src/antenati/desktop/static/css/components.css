@@ -33,7 +33,7 @@ input:focus-visible, select:focus-visible { border-color: var(--blue); outline-o
 .fields .wide { grid-column: 1 / -1; }
 .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 14px; align-items: end; }
 .problem { color: var(--red-ink); font-weight: 600; }
-.key p { color: var(--red-ink); }
+.key [role=alert] { color: var(--red-ink); }
 details summary { min-height: var(--chip); cursor: pointer; font-weight: 600; color: var(--blue); padding: 4px 0; }
 details[open] > summary { margin-bottom: 10px; }
 
@@ -92,6 +92,7 @@ progress::-moz-progress-bar { background: var(--blue); }
 /* The menu on the left */
 #menu { background: var(--ground); border-right: 1px solid var(--line); padding: 20px 12px; display: flex; flex-direction: column; gap: 2px; overflow: hidden auto; }
 #menu .name { font-size: 21px; font-weight: 700; padding: 0 12px 18px; letter-spacing: -.01em; }
+#menu > * { flex: none; }  /* it scrolls: its lines are never squeezed */
 #menu > a, #menu .end a { display: flex; align-items: center; gap: 11px; min-height: var(--control); padding: 10px 12px; border-radius: 8px; color: var(--menu-ink); text-decoration: none; font-weight: 500; }
 #menu > a:hover, #menu .end a:hover { background: var(--grey-tint); }
 #menu a[aria-current] { background: var(--blue-chosen); color: var(--blue-ink); font-weight: 650; }
@@ -108,7 +109,7 @@ progress::-moz-progress-bar { background: var(--blue); }
 #toast { position: fixed; right: 20px; bottom: 98px; max-width: 460px; display: flex; align-items: center; gap: 14px; overflow-wrap: anywhere; background: var(--toast); color: var(--toast-ink); border-radius: 8px; padding: 12px 16px; opacity: 0; transform: translateY(8px); transition: opacity .2s, transform .2s var(--smooth); pointer-events: none; z-index: 5; }
 body:has(.register) #toast { bottom: 142px; }  /* above the commands of the page */
 #toast.on { opacity: 1; transform: none; pointer-events: auto; }
-#toast button { flex: none; border: 0; border-radius: 6px; padding: 4px 6px; background: none; color: var(--toast-link); font-weight: 650; }
+#toast button { flex: none; min-width: max(28px, var(--chip)); min-height: max(28px, var(--chip)); border: 0; border-radius: 6px; padding: 4px 6px; background: none; color: var(--toast-link); font-weight: 650; }
 #toast button:hover { background: var(--toast-hover); }
 #toast :focus-visible { outline-color: var(--toast-link); }
 #toast svg.i { display: block; width: 16px; height: 16px; }
@@ -117,14 +118,15 @@ dialog .stack { gap: 20px; }
 dialog h2 { font-size: 22px; line-height: 1.25; text-wrap: balance; overflow-wrap: anywhere; margin-bottom: 4px; }
 dialog::backdrop { background: var(--veil); }
 
-@media (max-width: 760px) { .b { white-space: normal; } .panel { padding: 16px; } }
+@media (max-width: 760px) { .simple.links .grow { flex-basis: 100%; } .simple.links svg.i { display: none; } .b { white-space: normal; } .panel { padding: 16px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } .skeleton { animation: none; } .spinner { animation-duration: 4s; } }
 
 /* Windows with high contrast colours have no backgrounds: what is chosen needs a border */
 @media (forced-colors: active) {
   [aria-current]:not(a), [aria-pressed=true], #menu a[aria-current] { outline: 3px solid Highlight; outline-offset: -3px; }
+  .match, .cutting span { forced-color-adjust: none; }  /* otherwise a dark box covers the name */
   .match { outline: 2px solid Highlight; } .match.current { outline-width: 5px; }
-  .tag, .note, .chips button { border: 1px solid; }
+  .tag, .note, .chips button, #toast.on { border: 1px solid; }
   progress { border: 1px solid; }
   .strip .has::after { forced-color-adjust: none; background: Highlight; border-color: Canvas; } .strip .judged::after { background: Canvas; border-color: CanvasText; border-radius: 0; }
 }

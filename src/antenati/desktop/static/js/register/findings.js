@@ -4,6 +4,7 @@
 // { id, status, surname, page, written_as, reread, acts: [{ people, event, date, number, others }], places, read_by, marks }.
 import { el } from '../dom.js';
 import { t, tn } from '../text.js';
+import { app } from '../state.js';
 
 export const STATUSES = ['confirmed', 'similar', 'to_check'];
 export const MARKS = ['yes', 'no', 'later'];
@@ -18,7 +19,7 @@ export const markName = (mark, f) => many(f) ? { yes: t('Someone I look for'), n
 export const peopleOf = f => f.acts.flatMap(act => act.people.map(p => ({ ...p, act })));
 export const chosenOf = f => peopleOf(f).filter(p => f.marks.user?.people?.includes(p.id));
 /** Which act somebody is in: two people may have the same name. */
-export const where = p => [p.act.event, p.act.number && t('no. {number}', p.act), p.act.date].filter(Boolean).join(', ');
+export const where = p => [p.role && !VAGUE.includes(p.role.toLowerCase()) && p.role, p.act.event, p.act.number && t('no. {number}', p.act), p.act.date].filter(Boolean).join(', ');
 export const markOf = f => f.marks.user?.mark ?? null;
 
 const VAGUE = ['altro', 'altra', 'other', 'autre', 'otro'];  // a role that says nothing
@@ -44,8 +45,8 @@ export function agentNote(f, tag = 'p') {
 /** "Which of them?": a box for each person of the page. `onchange` gets the names that are ticked. */
 export function whichOnes(f, onchange, { asked = false } = {}) {
   const chosen = new Set(chosenOf(f).map(p => p.id));
-  return el('fieldset.which', {}, el(asked ? 'legend.unseen' : 'legend', {}, t('Which of them?')), peopleOf(f).map(({ id, name, ...rest }) => el('label.check', {}, el('input', { type: 'checkbox', checked: chosen.has(id), 'data-key': `who-${f.id}-${id}`, onchange: e => {
+  return el('fieldset.which', {}, el(asked ? 'legend.unseen' : 'legend', {}, t('Which of them?')), peopleOf(f).map(({ id, name, ...rest }, i) => el('label.check', {}, el('input', { type: 'checkbox', checked: chosen.has(id), 'data-key': `who-${f.id}-${id}`, onchange: e => {
     if (e.target.checked) chosen.add(id); else chosen.delete(id);
     onchange([...chosen]);
-  } }), el('span', {}, name, el('small', {}, where(rest))))));
+  } }), el('span.grow', {}, name, el('small', {}, where(rest))), asked && i < 9 && app.state.settings.shortcuts && el('kbd', { 'aria-hidden': 'true' }, String(i + 1)))));
 }

@@ -19,11 +19,14 @@ const TOPICS = () => ({
   save: [t('How do I save or print the results?'), [t('In a register open the “…” menu and choose “Save the results in a file”: it opens with Excel and similar programs.'), t('The images are ordinary files: “Open the folder”, in the same menu, shows them.')]],
   stop: [t('Can I stop a download or a search and continue later?'), [t('Yes, with “Stop”, or by closing the app. What was read is kept, and is not paid for again.'), t('Open the register again and press “Continue”.')]],
   remove: [t('How do I remove a register?'), [t('In its “…” menu choose “Take off the list”. The images stay in their folder, and the results come back if you add it again.')]],
+  api: [t('What is the OpenRouter key?'), [t('A long code that lets the app use your OpenRouter account, where you load a few dollars. You create it on their site and paste it in “Who reads the pages”.'), t('Claude, Codex and Ollama need no key.')]],
+  looks: [t('How do I change the language or the colours?'), [t('In “About”, at the bottom of the menu.')]],
   moved: [t('I moved a folder: did I lose the results?'), [t('No. Open the register and press “Find the folder”: results and judgements follow it.')]],
 });
 
 // Other words people may look for, in every language: nobody searches with ours.
 const WORDS = {
+  api: 'chiave api key cle clave codice password account token', looks: 'lingua italiano inglese tema scuro chiaro language english dark light theme langue francais sombre clair idioma espanol oscuro claro',
   keys: 'tasti tastiera scorciatoie shortcuts keyboard touches raccourcis teclas atajos',
   find: 'link url copiare copier copiar scaricare download telecharger descargar', cost: 'prezzo soldi pagare price money pay prix payer precio pagar gratis abbonamento quota costo couts coste',
   privacy: 'sicurezza dati internet security data donnees seguridad datos', missed: 'errore sbaglio error erreur manca',

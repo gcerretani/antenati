@@ -21,8 +21,10 @@ export class SearchPanel {
     if (isRunning('search', this.id)) { this.form = null; fill(this.node, this.running(app.jobs.search)); return; }
     if (isWaiting('search', this.id)) { this.form = null; fill(this.node, this.waiting()); return; }
     if (!this.form) this.build();
-    const last = app.outcomes.get(this.id);
-    fill(this.node, last && this.outcome(last), this.unfinished(), this.box);
+    const last = app.outcomes.get(this.id), rest = this.unfinished();
+    const told = last && this.outcome(last);
+    if (told && rest) told.append(...rest);  // one message, not two
+    fill(this.node, told ?? (rest && el('div.note.warn', {}, rest)), this.box);
   }
 
   build() {
@@ -91,7 +93,7 @@ export class SearchPanel {
     const request = this.screen.data.results.unfinished;
     if (!request || !this.screen.data.exists) return null;
     const drop = async () => { if (await act('drop_request', { register: this.screen.data.id }) !== undefined) { this.screen.data.results.unfinished = null; this.draw(); this.screen.drawSide(); } };
-    return el('div.note.warn', {}, tn(countPages(request.pages), 'The search for {names} is not finished: {count} page is still to be read.', 'The search for {names} is not finished: {count} pages are still to be read.', { names: request.surnames.join(', ') }),
-      el('div.row', {}, el('button.b', { type: 'button', onclick: () => this.prefill(request) }, t('Continue')), el('button.b.plain', { type: 'button', onclick: drop }, t('Leave it'))));
+    return [el('p', {}, tn(countPages(request.pages), 'The search for {names} is not finished: {count} page is still to be read.', 'The search for {names} is not finished: {count} pages are still to be read.', { names: request.surnames.join(', ') })),
+      el('div.row', {}, el('button.b', { type: 'button', onclick: () => this.prefill(request) }, t('Continue')), el('button.b.plain', { type: 'button', onclick: drop }, t('Leave it')))];
   }
 }

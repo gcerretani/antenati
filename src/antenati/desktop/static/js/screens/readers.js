@@ -33,11 +33,12 @@ export class ReadersScreen extends Screen {
 
   card(service) {
     const info = SERVICES[service](), chosen = app.state.settings.service === service;
-    const tag = el('span.tag', {}, t('Checking…')), status = el('p.soft', { role: 'status' }, checking(service)), extra = el('div.stack');
+    const tag = el('span.tag', {}, t('Checking…')), status = el('p.soft', { role: 'status' }, checking(service)), extra = el('div.stack'), title = el('h3', { tabindex: -1 }, info.name);
     const show = r => {
       tag.className = r.ready ? 'tag yes' : 'tag'; tag.textContent = r.ready ? t('Ready') : t('To set up');
       status.textContent = readinessText(r);
-      const again = () => { tag.textContent = t('Checking…'); fill(status, checking(service)); fill(extra); readiness(service, { again: true }).then(show); };
+      status.hidden = status.textContent === t('Ready.');  // the label says it
+      const again = async () => { title.focus(); announce(checking(service)); tag.textContent = t('Checking…'); fill(extra); const now = await readiness(service, { again: true }); show(now); announce(`${info.name}: ${readinessText(now)}`); };
       fill(extra,
         service === 'openrouter' && (app.state.keys.openrouter ? keyState(() => this.draw()) : keyForm(async () => { await saveSettings({ service }); this.draw(); })),
         el('div.row', {},
@@ -45,11 +46,11 @@ export class ReadersScreen extends Screen {
           r.problem === 'install' && el('button.b', { type: 'button', onclick: () => openWebsite(info.install) }, t('How to install it')),
           service === 'openrouter' && !app.state.keys.openrouter && el('button.b.plain', { type: 'button', onclick: () => openWebsite('https://openrouter.ai/settings/keys') }, t('Get a key')),
           r.problem === 'no_model' && el('button.b', { type: 'button', onclick: () => openWebsite('https://ollama.com/search?c=vision') }, t('See the models')),
-          el('button.b.plain', { type: 'button', onclick: again }, t('Check again'))));
+          el('button.b.plain', { type: 'button', 'aria-label': `${t('Check again')}: ${info.name}`, onclick: again }, t('Check again'))));
     };
     readiness(service).then(show);
     return el('div.service', { class: chosen ? 'service chosen' : 'service' },
-      el('div.row', {}, el('h3', { tabindex: -1 }, info.name), tag, el('span.grow'), chosen ? el('b', {}, t('In use')) : el('button.b', { type: 'button', 'aria-label': `${t('Use this')}: ${info.name}`, onclick: async () => { await saveSettings({ service }); this.draw(); } }, t('Use this'))),
+      el('div.row', {}, title, tag, el('span.grow'), chosen ? el('b', {}, t('In use')) : el('button.b', { type: 'button', 'aria-label': `${t('Use this')}: ${info.name}`, onclick: async () => { await saveSettings({ service }); this.draw(); } }, t('Use this'))),
       el('p', {}, info.text, ' ', info.to ? t('The images go to {recipient}.', { recipient: info.to }) : t('The pages stay on this computer.')), status, extra);
   }
 }

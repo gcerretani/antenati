@@ -22,11 +22,11 @@ main { overflow: auto; scroll-padding: 12px 0 96px; }  /* what has the focus is 
 .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .row.end { justify-content: end; }
 .row.fields-end { align-items: end; flex-wrap: nowrap; }
-.row.links a { padding: 6px 0; margin-right: 10px; }
+.row.links a { display: inline-flex; align-items: center; min-height: var(--chip); padding: 6px 0; margin-right: 10px; }
 .stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .stack:empty { display: none; }
 .head { display: flex; align-items: end; gap: 16px; flex-wrap: wrap; }
-.grow { flex: 1; min-width: 0; }
+.grow { flex: 1; min-width: 0; } .grow.finder { flex: 1 1 220px; }
 .wrap { overflow-wrap: anywhere; white-space: normal !important; }
 .soft { color: var(--soft); }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

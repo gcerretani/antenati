@@ -36,18 +36,27 @@ export class SurnamesScreen extends Screen {
   }
 
   drawAll() {
+    this.list = el('div.stack');
     fill(this.view, el('div.page', {}, el('div.stack', {}, el('h1', { tabindex: -1 }, t('Surnames')), el('p', {}, t('What you have searched for so far, in all your registers.'))),
-      this.surnames.length > MANY && this.filters(),
-      this.surnames.length ? el('ul.simple.links', {}, this.surnames.filter(s => plain(s.name).includes(plain(written)) && (!onlyTodo || s.seen.some(x => x.to_judge))).map(s => {
-        const results = s.seen.reduce((sum, x) => sum + found(x), 0), todo = s.seen.reduce((sum, x) => sum + x.to_judge, 0), right = s.seen.reduce((sum, x) => sum + x.right, 0);
-        return el('li', {}, el('a', { href: `#surnames/${encodeURIComponent(s.name)}` }, el('b', {}, s.name), el('span.grow.soft', {}, `${tn(results, '{count} result', '{count} results')}, ${tn(s.seen.length, 'searched in {count} register', 'searched in {count} registers')}`),
-          right > 0 && el('span.tag.yes', {}, tn(right, '{count} right', '{count} right ones')), todo > 0 && el('span.tag.todo', {}, t('{count} to judge', { count: todo })), icon('open')));
-      })) : el('div.stack', {}, el('p.soft', {}, t('You have not searched for any surname yet. Open a register to begin.')), el('div', {}, el('a.b', { href: '#registers' }, t('My registers'))))));
+      this.surnames.length > MANY && this.filters(), this.list));
+    this.drawList();
+  }
+
+  drawList() {
+    const shown = this.surnames.filter(s => plain(s.name).includes(plain(written)) && (!onlyTodo || s.seen.some(x => x.to_judge)));
+    const all = () => { written = ''; onlyTodo = false; this.drawAll(); $('input[type=search]', this.view)?.focus(); };
+    if (!this.surnames.length) fill(this.list, el('p.soft', {}, t('You have not searched for any surname yet. Open a register to begin.')), el('div', {}, el('a.b', { href: '#registers' }, t('My registers'))));
+    else if (!shown.length) fill(this.list, el('p.soft', { role: 'status' }, t('No surname matches.')), el('div', {}, el('button.b', { type: 'button', onclick: all }, t('Show them all'))));
+    else fill(this.list, el('ul.simple.links', {}, shown.map(s => {
+      const results = s.seen.reduce((sum, x) => sum + found(x), 0), todo = s.seen.reduce((sum, x) => sum + x.to_judge, 0), right = s.seen.reduce((sum, x) => sum + x.right, 0);
+      return el('li', {}, el('a', { href: `#surnames/${encodeURIComponent(s.name)}` }, el('b', {}, s.name), el('span.grow.soft', {}, `${tn(results, '{count} result', '{count} results')}, ${tn(s.seen.length, 'searched in {count} register', 'searched in {count} registers')}`),
+        right > 0 && el('span.tag.yes', {}, tn(right, '{count} right', '{count} right ones')), todo > 0 && el('span.tag.todo', {}, t('{count} to judge', { count: todo })), icon('open')));
+    })));
   }
 
   filters() {
-    const field = el('input', { type: 'search', value: written, placeholder: t('Surname'), 'aria-label': t('Look for a surname'), 'data-key': 'surname', oninput: () => { written = field.value; this.drawAll(); $('input[type=search]', this.view).focus(); } });
-    return el('div.row', {}, el('div.grow', {}, field), el('label.check', {}, el('input', { type: 'checkbox', checked: onlyTodo, 'data-key': 'todo', onchange: e => { onlyTodo = e.target.checked; this.drawAll(); } }), t('Only those still to judge')));
+    const field = el('input', { type: 'search', value: written, placeholder: t('Surname'), 'aria-label': t('Look for a surname'), 'data-key': 'surname', oninput: () => { written = field.value; this.drawList(); } });
+    return el('div.row', {}, el('div.grow.finder', {}, field), el('label.check', {}, el('input', { type: 'checkbox', checked: onlyTodo, 'data-key': 'todo', onchange: e => { onlyTodo = e.target.checked; this.drawList(); } }), t('Only those still to judge')));
   }
 
   drawOne(surname) {

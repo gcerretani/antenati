@@ -71,7 +71,7 @@ export class RegistersScreen extends Screen {
     this.bar = el('div.choice');
     fill(this.view, el('div.page', {},
       el('div.head', {}, el('h1.grow', { tabindex: -1 }, t('My registers')),
-        registers.length > 1 && el('button.b', { type: 'button', 'data-key': 'choosing', 'aria-pressed': String(selecting), onclick: () => { selecting = !selecting; if (!selecting) app.selection.clear(); this.draw(); } }, selecting ? t('Done') : t('Choose several')),
+        registers.length > 1 && el('button.b', { type: 'button', 'data-key': 'choosing', 'aria-pressed': String(selecting), onclick: () => { selecting = !selecting; if (!selecting) app.selection.clear(); this.draw(); } }, selecting ? t('Cancel') : t('Choose several')),
         any && !selecting && el(started ? 'a.b.main' : 'a.b', { href: '#add' }, icon('add'), t('Add a register'))),
       !started && this.steps(),
       registers.length > 1 && this.tools(),
@@ -220,13 +220,19 @@ export class RegistersScreen extends Screen {
     const hidden = count - this.shown.filter(r => app.selection.has(r.id)).length;
     fill(this.bar, el('span.grow', { role: 'status' }, count ? tn(count, '{count} register chosen', '{count} registers chosen') : t('Tick the registers, or a whole group.'), hidden > 0 && `. ${t('Not visible with these filters: {count}.', { count: hidden })}`),
       hidden > 0 && el('button.b.plain', { type: 'button', onclick: () => this.showAll() }, t('Show them all')),
-      count > 0 && el('button.b.plain', { type: 'button', onclick: () => { app.selection.clear(); this.drawList(); } }, t('Clear')),
+      count > 0 && el('button.b.plain', { type: 'button', onclick: () => { app.selection.clear(); this.drawList(); this.nearest('input')?.focus(); } }, t('Clear')),
       el('button.b.main', { type: 'button', disabled: !count, onclick: () => { selecting = false; location.hash = '#search'; } }, icon('search'), t('Search for surnames')));
+  }
+
+  /** In the row of the last box that was ticked, or in the first one. */
+  nearest(what) {
+    const rows = [...this.list.querySelectorAll('li')].filter(n => $(what, n));
+    return $(what, rows.find(n => $(`[data-register="${this.lastBox}"], a[href="#register/${this.lastBox}"]`, n)) ?? rows[0] ?? this.list);
   }
 
   keyPressed(event) {
     if (event.key !== 'Escape' || !selecting) return false;
-    selecting = false; app.selection.clear(); this.draw(); $('h1', this.view).focus({ preventScroll: true });
+    selecting = false; app.selection.clear(); this.draw(); (this.nearest('a') ?? $('h1', this.view)).focus();
     return true;
   }
 }
