@@ -9,6 +9,9 @@ from pathlib import Path
 
 from PIL import Image, ImageOps
 
+# The .deb runs with the Pillow of the system, that on Ubuntu 22.04 is older than Image.Resampling.
+LANCZOS = getattr(Image, 'Resampling', Image).LANCZOS
+
 
 def load(path: Path) -> Image.Image:
     img: Image.Image = Image.open(path)
@@ -19,7 +22,7 @@ def load(path: Path) -> Image.Image:
 def encode(img: Image.Image, max_side: int | None, quality: int = 90) -> bytes:
     if max_side and max(img.size) > max_side:
         img = img.copy()
-        img.thumbnail((max_side, max_side), Image.Resampling.LANCZOS)
+        img.thumbnail((max_side, max_side), LANCZOS)
     buf = io.BytesIO()
     img.save(buf, format='JPEG', quality=quality)
     return buf.getvalue()

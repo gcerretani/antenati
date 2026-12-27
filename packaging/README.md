@@ -15,7 +15,7 @@ The release workflow makes one for each system, with the desktop app and the `an
 On the system they are for, from the root of the repository:
 
 ```text
-pip install . -r requirements/release.txt
+pip install . -r requirements/release.txt -c requirements/installers.txt
 pyinstaller --noconfirm packaging/antenati.spec          # not on Linux. dist/antenati, and dist/Antenati.app on macOS
 ```
 
@@ -30,6 +30,11 @@ packaging/linux/build.sh 8.0
 `linux/try.sh` installs, opens and tests the package on a bare system, in a container.
 
 After changing `icons/antenati.svg` run `icons/build.py`.
+
+## Keep them small
+
+- `requirements/installers.txt` avoids versions of the libraries that bring large dependencies.
+- `UNUSED` in `antenati.spec` lists the parts of the libraries that are left out. Add one only if nothing in the programs loads it, then try the programs.
 
 ## What must not change
 

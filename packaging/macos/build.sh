@@ -17,7 +17,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cp -R "$app" "$work/"
 ln -s /Applications "$work/Applications"
-hdiutil create -volname Antenati -srcfolder "$work" -format UDZO -ov "$image"
+hdiutil create -volname Antenati -srcfolder "$work" -format ULMO -ov "$image"
 if [ -n "${SIGN_IDENTITY:-}" ] && [ -n "${NOTARY_PROFILE:-}" ]; then
     codesign --sign "$SIGN_IDENTITY" --timestamp "$image"
     xcrun notarytool submit "$image" --keychain-profile "$NOTARY_PROFILE" --wait

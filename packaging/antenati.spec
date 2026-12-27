@@ -19,11 +19,23 @@ ICON = str(ICONS / ('antenati.icns' if sys.platform == 'darwin' else 'antenati.i
 # On Windows and macOS "Antenati" and "antenati" would be the same file.
 APP, COMMAND = 'AntenatiApp', 'antenati'
 
+# Parts of the libraries that the programs never use, left out to keep the installers small.
+UNUSED = [
+    'tkinter',
+    'pytest',
+    'setuptools',
+    'pydoc_data',
+    '_pyrepl',
+    # Pillow: only the formats in image.py are read, and nothing is written on the images.
+    *('PIL.' + name for name in ('_avif', '_imagingcms', '_imagingft', '_imagingmath', '_imagingmorph', '_imagingtk')),
+    # Pygments, needed by Rich: an error shows only Python code.
+    *(name for name in collect_submodules('pygments.lexers') if name.rsplit('.', 1)[-1] not in ('lexers', '_mapping', 'python')),
+]
 shared = {
     'datas': [*collect_data_files('antenati.desktop'), *copy_metadata('keyring')],
     # Loaded by name while running, so that PyInstaller cannot see them (see #90 for the first).
     'hiddenimports': ['text_unidecode', *collect_submodules('keyring.backends')],
-    'excludes': ['tkinter', 'pytest'],
+    'excludes': UNUSED,
 }
 app = Analysis([str(ROOT / 'src/antenati/desktop/__main__.py')], **shared)
 command = Analysis([str(ROOT / 'src/antenati/__main__.py')], **shared)

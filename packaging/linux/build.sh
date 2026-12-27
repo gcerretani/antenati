@@ -13,15 +13,15 @@ trap 'rm -rf "$work"' EXIT
 deb=$work/deb lib=$work/deb/usr/lib/antenati
 
 mkdir -p "$deb/DEBIAN" "$lib" "$deb/usr/bin" "$deb/usr/share/applications" "$deb/usr/share/icons/hicolor/256x256/apps" "$deb/usr/share/icons/hicolor/scalable/apps" "$deb/usr/share/doc/antenati" dist
-# From 0.29 Typer needs pydantic, which is compiled for one version of Python.
-echo 'typer<0.29' > "$work/constraints.txt"
-python3 -m pip install --quiet --no-compile --target "$lib" --constraint "$work/constraints.txt" .
+python3 -m pip install --quiet --no-compile --target "$lib" --constraint requirements/installers.txt .
 # These come from the packages in Depends.
 (cd "$lib" && rm -rf bin PIL pillow-* pillow.libs cryptography cryptography-* cffi cffi-* _cffi_backend* pycparser pycparser-* \
     secretstorage secretstorage-* SecretStorage-* jeepney jeepney-*)
 # Faster copies of modules that are there in Python too, and parts of pywebview for Windows and Android.
 rm -f "$lib"/*__mypyc*.so "$lib"/charset_normalizer/*.so
 rm -rf "$lib/webview/lib"
+# As in antenati.spec: Rich colours only Python code.
+find "$lib/pygments/lexers" -name '*.py' ! -name __init__.py ! -name _mapping.py ! -name python.py -delete
 if find "$lib" -name '*.so*' | grep .; then
     echo 'These files are compiled for one version of Python: leave them out, or take them from the system' >&2
     exit 1
@@ -65,4 +65,4 @@ find /usr/lib/antenati -name __pycache__ -type d -prune -exec rm -rf {} +
 EOF
 chmod -R u=rwX,go=rX "$deb"
 chmod 755 "$deb"/usr/bin/* "$deb/DEBIAN/postinst" "$deb/DEBIAN/prerm"
-dpkg-deb --root-owner-group --build "$deb" "dist/antenati_${version}_all.deb"
+dpkg-deb --root-owner-group -Zxz -z9 --build "$deb" "dist/antenati_${version}_all.deb"
