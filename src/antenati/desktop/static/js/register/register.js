@@ -5,7 +5,7 @@
 import { $, el, fill, icon } from '../dom.js';
 import { t, tn } from '../text.js';
 import { act, call } from '../api.js';
-import { announce, iconButton, skeleton, toast } from '../widgets.js';
+import { announce, closeToast, iconButton, skeleton, toast } from '../widgets.js';
 import { plain } from '../grouping.js';
 import { Screen } from '../screen.js';
 import { app, isRunning, isWaiting } from '../state.js';
@@ -28,6 +28,7 @@ export class RegisterScreen extends Screen {
     app.lastRegister = id;
     this.finding = null;       // the result chosen in the list, or asked about in the review
     this.page = null;          // the number of the page on screen
+    this.judgements = [];      // what can be undone, the last at the end
     this.review = null;        // the review one at a time, when it is open
     this.filter = { surname: null, todo: false, fresh: false, sort: 'status' };  // fresh: only what the last search found
     this.highlight = true;     // whether the names are highlighted
@@ -114,21 +115,39 @@ export class RegisterScreen extends Screen {
     return changed.previous?.mark ?? null;
   }
 
+  /** Like `mark`, and it can be undone. In the list and in the review the judgements are in one row, the last at the end. */
+  async judge(finding, value) {
+    const people = chosenOf(finding).map(p => p.id), before = await this.mark(finding, value);
+    if (before === undefined) return false;
+    this.judgements.push({ id: finding.id, before, people });
+    return true;
+  }
+
+  /** Ctrl+Z, and the buttons that undo: one judgement at a time, from the last. */
+  async undo() {
+    const last = this.judgements.pop(), finding = last && this.findings.find(f => f.id === last.id);
+    if (!finding) { toast(t('There is nothing to undo.')); return; }
+    if (await this.mark(finding, last.before, last.people) === undefined) { this.judgements.push(last); return; }
+    if (this.review) this.review.askAgain(last.id); else this.choose(finding);
+    toast(t('{name}: judgement undone.', { name: short(finding) }));
+  }
+
   // From the list or the page. The same button again removes the mark.
   async toggleMark(value) {
-    const finding = this.finding, wanted = markOf(finding) === value ? null : value, who = chosenOf(finding), before = await this.mark(finding, wanted);
-    if (before === undefined) return;
+    const finding = this.finding, wanted = markOf(finding) === value ? null : value;
+    if (!await this.judge(finding, wanted)) return;
     this.drawSide(); this.drawAbout();
-    const undo = this.undoLast = async () => { this.undoLast = null; await this.mark(finding, before, who); this.drawSide(); this.drawAbout(); };
-    toast(wanted ? `${short(finding)}: ${markName(wanted, finding).toLowerCase()}.` : t('Judgement removed.'), { label: t('Undo'), run: undo });
+    $('.which', this.side)?.scrollIntoView({ block: 'nearest' });
+    toast(wanted ? `${short(finding)}: ${markName(wanted, finding).toLowerCase()}.` : t('Judgement removed.'), { label: t('Undo the judgement'), run: () => this.undo() });
   }
 
   markButtons(onmark, { keys = false } = {}) {
     const name = m => markName(m, this.finding);
-    return MARKS.map((m, i) => el(`button.b.${m}`, { type: 'button', 'data-key': `mark-${m}`, title: `${name(m)} (${i + 1})`, 'aria-pressed': String(markOf(this.finding) === m), onclick: () => onmark(m) }, name(m), keys && el('kbd', { 'aria-hidden': 'true' }, String(i + 1))));
+    return MARKS.map((m, i) => el(`button.b.${m}`, { type: 'button', 'data-key': `mark-${m}`, title: app.state.settings.shortcuts ? `${name(m)} (${i + 1})` : name(m), 'aria-pressed': String(markOf(this.finding) === m), onclick: () => onmark(m) }, name(m), keys && app.state.settings.shortcuts && el('kbd', { 'aria-hidden': 'true' }, String(i + 1))));
   }
 
   startReview(findings) {
+    closeToast();
     this.review = new Review(this, findings);
     this.choose(this.review.finding);
   }
@@ -161,9 +180,6 @@ export class RegisterScreen extends Screen {
     return !ended || (ended.length === 1 && !job.left.length);
   }
 
-  /** Ctrl+Z */
-  undo() { if (this.review?.answers.length) this.review.undo(); else if (!this.review) this.undoLast?.(); }
-
   keyPressed(event) {
     if (!this.viewer) return false;
     if (event.key === 'Escape' && this.review) { this.endReview(); return true; }
@@ -191,6 +207,7 @@ export class RegisterScreen extends Screen {
     const at = this.pages.findIndex(p => p.number === number), page = this.pages[at], url = `/image/${this.data.id}/`;
     for (const button of [...this.zoom, this.previous, this.next]) button.setAttribute('aria-disabled', String(!page));
     if (!page) { this.viewer.empty(t('The images are not here.')); this.place.textContent = ''; this.drawAbout(); this.drawNames(); return; }
+    const inStrip = this.strip.contains(document.activeElement);
     this.page = number;
     this.viewer.show(page.exists ? `${url}${number}?width=2400` : null, `${url}${number}?width=0`, t('Page {number} of the register', page));
     for (const near of [this.pages[at + 1], this.pages[at - 1]]) if (near?.exists) new Image().src = `${url}${near.number}?width=2400`;  // ready when the user turns the page
@@ -198,7 +215,9 @@ export class RegisterScreen extends Screen {
     this.previous.setAttribute('aria-disabled', String(at === 0)); this.next.setAttribute('aria-disabled', String(at === this.pages.length - 1));
     announce(t('Page {number}', { number }));
     this.drawStrip();
-    $('[aria-current]', this.strip)?.scrollIntoView({ block: 'nearest', inline: 'center' });
+    const small = $('[aria-current]', this.strip);
+    small?.scrollIntoView({ block: 'nearest', inline: 'center' });
+    if (inStrip) small?.focus({ preventScroll: true });
     this.drawAbout(); this.drawNames();
   }
 

@@ -18,7 +18,7 @@
 .steps b { font-size: 17px; } .steps small { display: block; font-size: 14px; color: var(--soft); }
 
 /* The list in groups: the archive, its collections, the places. Each level is quieter than the one above */
-.beside { display: flex; align-items: center; gap: 10px; white-space: nowrap; flex: none; } .beside > select { margin: 0; width: auto; }
+.beside { display: flex; align-items: center; gap: 10px; white-space: nowrap; flex: none; } .beside > select { margin: 0; width: auto; max-width: 100%; }
 .group + .group.level-2:has(> .inside:not([hidden])), .group:has(> .inside:not([hidden])) + .group.level-2 { margin-top: 26px; }
 .group-head { display: flex; align-items: center; gap: 4px 12px; min-height: 44px; } .group-head > * { flex: none; }
 .group-head > h2, .group-head > h3, .group-head > h4 { flex: 0 1 auto; }
@@ -58,6 +58,8 @@ dt { color: var(--soft); } dd { margin: 0; overflow-wrap: anywhere; }
 /* One register: the left side */
 .register { height: 100%; overflow: hidden; display: grid; grid-template-columns: minmax(340px, 380px) minmax(0, 1fr); }
 .side { border-right: 1px solid var(--line); overflow: hidden auto; padding: 24px 20px 40px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start; }
+.side { scroll-padding: 12px 0 120px; }
+.side:has(.panel[open] .sending) .review-all { background: var(--paper); border-color: var(--button-edge); color: var(--ink); }  /* one main button: here it is the one of the search */
 .side .title { display: flex; align-items: start; gap: 8px; } .side .title h1 { font-size: 22px; overflow-wrap: anywhere; }
 .side .panel { padding: 14px 16px; }
 .side .panel > summary { color: inherit; padding: 2px 0; } .side .panel > summary h2 { display: inline; font-size: 16px; }
@@ -82,7 +84,7 @@ form:has(> .how[open]) > .sending { position: static; }  /* it would cover the o
 .i-confirmed { color: var(--green); } .i-similar { color: var(--amber); } .results .i-to_check { color: var(--disabled); }
 .done-no b { text-decoration: line-through; text-decoration-thickness: 1px; }
 
-.which { border: 0; padding: 8px 10px 12px 41px; display: grid; gap: 6px; min-width: 0; } .which legend { float: left; padding: 0; font-weight: 600; } .which legend + * { clear: both; } .ask .which { padding: 0; }
+.which small { display: block; } .which { border: 0; padding: 8px 10px 12px 41px; display: grid; gap: 6px; min-width: 0; } .which legend { float: left; padding: 0; font-weight: 600; } .which legend + * { clear: both; } .ask .which { padding: 0; }
 .filters > summary { display: flex; align-items: center; gap: 10px; list-style-position: inside; }
 
 /* The review one at a time */
@@ -135,13 +137,17 @@ form:has(> .how[open]) > .sending { position: static; }  /* it would cover the o
 }
 @container (max-width: 560px) { .tools .b:not(.look) span { display: none; } }
 @container (max-width: 520px) {
-  .about { height: 156px; } .marks { flex-wrap: wrap; } .marks .b { padding: 6px 10px; min-height: 36px; }
+  .about { height: 156px; } .marks { flex-wrap: wrap; } .marks .b { padding: 6px 10px; min-height: max(36px, var(--chip)); }
   .tools .look span { display: none; } .strip { display: none; } .controls { height: 64px; flex-wrap: nowrap; justify-content: space-between; gap: 0; padding: 0 4px; } .controls .b.icon { width: 36px; padding: 6px; }
 }
+@container (max-width: 400px) { .controls { height: auto; min-height: 64px; flex-wrap: wrap; justify-content: center; } .place { min-width: 0; } }
 @media (max-width: 1120px) { .register { grid-template-columns: 330px minmax(0, 1fr); } }
 @media (max-width: 900px) { .register { grid-template-columns: 300px minmax(0, 1fr); } .side { padding: 16px 14px 30px; } }
 /* Too small for two columns, such as with the text enlarged to 200%: one column that scrolls, where nothing has a fixed height */
 @media (max-width: 760px), (max-height: 460px) {
+  .choice { position: static; }
+  .registers .choosing .main { grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 9px 4px; } .registers .choosing .main > img, .registers .choosing .main > .none { display: none; } .registers .choosing .counts { grid-column: 1; }
+  .registers b, .tag { overflow-wrap: anywhere; white-space: normal; }
   .register { display: block; height: auto; overflow: visible; }
   .side { border-right: 0; border-bottom: 1px solid var(--line); overflow: visible; }
   .viewer { grid-template-rows: auto auto auto; container-type: normal; }

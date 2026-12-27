@@ -15,8 +15,10 @@ export const statusHint = status => ({
 export const many = f => f.acts.reduce((sum, act) => sum + act.people.length, 0) > 1;
 export const markName = (mark, f) => many(f) ? { yes: t('Someone I look for'), no: t('Nobody I look for'), later: t('Not sure yet') }[mark] : { yes: t('Right person'), no: t('Not this one'), later: t('Not sure yet') }[mark];
 /** The people of a result, and those the user chose among them. */
-export const peopleOf = f => f.acts.flatMap(act => act.people.map(p => p.name));
-export const chosenOf = f => f.marks.user?.people ?? [];
+export const peopleOf = f => f.acts.flatMap(act => act.people.map(p => ({ ...p, act })));
+export const chosenOf = f => peopleOf(f).filter(p => f.marks.user?.people?.includes(p.id));
+/** Which act somebody is in: two people may have the same name. */
+export const where = p => [p.act.event, p.act.number && t('no. {number}', p.act), p.act.date].filter(Boolean).join(', ');
 export const markOf = f => f.marks.user?.mark ?? null;
 
 const VAGUE = ['altro', 'altra', 'other', 'autre', 'otro'];  // a role that says nothing
@@ -41,9 +43,9 @@ export function agentNote(f, tag = 'p') {
 
 /** "Which of them?": a box for each person of the page. `onchange` gets the names that are ticked. */
 export function whichOnes(f, onchange, { asked = false } = {}) {
-  const chosen = new Set(chosenOf(f));
-  return el('fieldset.which', {}, el(asked ? 'legend.unseen' : 'legend', {}, t('Which of them?')), [...new Set(peopleOf(f))].map(name => el('label.check', {}, el('input', { type: 'checkbox', checked: chosen.has(name), 'data-key': `who-${f.id}-${name}`, onchange: e => {
-    if (e.target.checked) chosen.add(name); else chosen.delete(name);
+  const chosen = new Set(chosenOf(f).map(p => p.id));
+  return el('fieldset.which', {}, el(asked ? 'legend.unseen' : 'legend', {}, t('Which of them?')), peopleOf(f).map(({ id, name, ...rest }) => el('label.check', {}, el('input', { type: 'checkbox', checked: chosen.has(id), 'data-key': `who-${f.id}-${id}`, onchange: e => {
+    if (e.target.checked) chosen.add(id); else chosen.delete(id);
     onchange([...chosen]);
-  } }), name)));
+  } }), el('span', {}, name, el('small', {}, where(rest))))));
 }

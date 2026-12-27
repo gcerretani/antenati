@@ -126,6 +126,7 @@ It follows the system, or the choice in **About**. Every name in `theme.css` has
 ### Hierarchy
 - **Headline** (650, 26px, 1.2): the title of the screen, one for each. 22px at the top of a register, 24px for the question of a review.
 - **Title** (650, 18px, 1.3): the parts of a screen.
+- **Name** (650, 16-17px): what a row, a record or a small group is called. The name of the app is 21px.
 - **Body** (400, 15px, 1.45): up to 70 characters a line.
 - **Label** (600, 14px): labels, tags, secondary lines. The menu of a narrow window and the numbers under the small pages may be 12-13px; nothing else goes below 14px.
 
@@ -193,5 +194,5 @@ One question at a time beside the image, with three answers, their keys 1, 2 and
 - **Don't** let the page scroll, zoom or change by itself while someone is looking at it.
 - **Don't** redraw a field while someone may be writing in it.
 - **Don't** call a surname absent, or a register read, when some of its pages were not.
-- **Don't** put more than one main button on a screen.
+- **Don't** put more than one main button on a screen: when a form is open, it is its own.
 - **Don't** ask for a tip more than once a day, or before something was found.

@@ -56,7 +56,7 @@ function tools(screen) {
   const change = changes => { Object.assign(filter, changes); screen.drawSide(); };
   const queue = left.length ? left : later;
   return el('div.stack', {},
-    queue.length > 0 ? el('button.b.main', { type: 'button', onclick: () => screen.startReview(screen.shown().filter(f => queue.includes(f)).concat(queue.filter(f => !screen.shown().includes(f)))) }, left.length ? t('Review one at a time ({count})', { count: left.length }) : t('Review those left open ({count})', { count: later.length }))
+    queue.length > 0 ? el('button.b.main.review-all', { type: 'button', onclick: () => screen.startReview(screen.shown().filter(f => queue.includes(f)).concat(queue.filter(f => !screen.shown().includes(f)))) }, left.length ? t('Review one at a time ({count})', { count: left.length }) : t('Review those left open ({count})', { count: later.length }))
       : el('p.note.good', {}, t('You have judged every result of this register.')),
     (names.length > 1 || findings.length > 3) && el('details.filters', { open: screen.filtering, ontoggle: e => { screen.filtering = e.target.open; } }, el('summary', {}, t('Filter and sort'), narrowed(filter) && el('span.tag', {}, narrowed(filter))), el('div.stack', {},
     (names.length > 1 || (fresh > 0 && fresh < findings.length)) && el('div.chips', { role: 'group', 'aria-label': t('Surnames') },
@@ -85,7 +85,7 @@ function item(screen, f, reachable) {
   const chosen = f.id === screen.finding?.id, mark = markOf(f);
   return el('li', {}, el('button', { type: 'button', 'data-key': `result-${f.id}`, tabindex: reachable ? 0 : -1, class: mark === 'no' ? 'done-no' : '', 'aria-current': chosen ? 'true' : null, onclick: () => screen.choose(f) },
     mark === 'no' ? icon('remove') : icon(f.status), el('span', {}, records(f, { others: chosen }), chosen && agentNote(f, 'small'),
-      mark && el(`span.tag.${mark}`, {}, mark === 'yes' && chosenOf(f).length ? chosenOf(f).join(', ') : markName(mark, f)), !screen.known.has(f.id) && el('span.tag.new', {}, t('New'))),
+      mark && el(`span.tag.${mark}`, {}, mark === 'yes' && chosenOf(f).length ? chosenOf(f).map(p => p.name).join(', ') : markName(mark, f)), !screen.known.has(f.id) && el('span.tag.new', {}, t('New'))),
     el('small', {}, t('page {page}', f))),
     chosen && mark === 'yes' && many(f) && whichOnes(f, async people => { await screen.mark(f, 'yes', people); screen.drawSide(); }));
 }

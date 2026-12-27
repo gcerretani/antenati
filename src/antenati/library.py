@@ -14,6 +14,7 @@ import os
 import re
 import threading
 import time
+from collections import Counter
 from collections.abc import Callable, Collection, Iterator
 from contextlib import contextmanager, suppress
 from datetime import datetime, timezone
@@ -356,7 +357,21 @@ def _findings(data: dict[str, Any], numbers: dict[str, int] | None = None) -> li
         finding['path'] = str(Path(data['folder']) / file)  # the folder may have been moved after the search
         finding['page'] = numbers.get(file, finding['page'])  # it changes if more pages are downloaded later
         finding['marks'] = data['marks'].get(name, {})
+        _tell_apart(finding)
     return sorted(best.values(), key=lambda f: (-_RANK[f['status']], f['maybe_blank'], f['page'], f['surname']))
+
+
+def _tell_apart(finding: dict[str, Any]) -> None:
+    """Give each person an `id`: the name, and also the act if another person of the page has the same one."""
+    names = Counter(p['name'] for act in finding['acts'] for p in act['people'])
+    used: Counter[str] = Counter()
+    for act in finding['acts']:
+        for person in act['people']:
+            who = person['name']
+            if names[who] > 1:
+                who = f'{who} ({act["number"] or act["date"] or "?"})'
+            used[who] += 1
+            person['id'] = who if used[who] == 1 else f'{who} {used[who]}'
 
 
 def _numbers(folder: Path) -> dict[str, int]:
@@ -424,7 +439,7 @@ def _read_files(data: dict[str, Any], reader: str, surnames: list[str], *, quick
 def mark(folder: Path, ids: list[str], value: str | None, author: str, note: str | None = None, people: list[str] | None = None) -> list[dict[str, Any]]:
     """Write down a decision, or remove it if `value` is None. The user and the agent never overwrite each other.
 
-    A result may have more than one person with the surname: `people` tells which ones the mark is about, by name.
+    A result may have more than one person with the surname: `people` tells which ones the mark is about, by their `id`.
     Each result comes back with the mark it replaces, if any, as `previous`."""
     previous: dict[str, Any] = {}
     _load(folder)
@@ -432,7 +447,7 @@ def mark(folder: Path, ids: list[str], value: str | None, author: str, note: str
         known = {f['id'] for f in _findings(data)}
         if missing := [i for i in ids if i not in known]:
             raise InputError('unknown_id', f'no such result: {", ".join(missing)}', 'antenati results FOLDER lists them')
-        named = {f['id']: {p['name'] for a in f['acts'] for p in a['people']} for f in _findings(data)}
+        named = {f['id']: {p['id'] for a in f['acts'] for p in a['people']} for f in _findings(data)}
         if wrong := [p for p in people or [] if not all(p in named[i] for i in ids)]:
             raise InputError('unknown_person', f'not in this result: {", ".join(wrong)}', 'antenati results FOLDER lists the people of each result')
         for i in ids:

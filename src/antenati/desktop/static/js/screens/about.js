@@ -14,6 +14,7 @@ export class AboutScreen extends Screen {
   async open() {
     const { settings, support, update } = app.state;
     const ask = el('input', { type: 'checkbox', checked: settings.ask_support, onchange: () => saveSettings({ ask_support: ask.checked }) });
+    const keys = el('input', { type: 'checkbox', checked: settings.shortcuts, onchange: () => saveSettings({ shortcuts: keys.checked }) });
     const language = el('select', { onchange: async () => { await saveSettings({ language: language.value }); location.reload(); } },
       Object.entries({ auto: t('Like the system'), en: 'English', it: 'Italiano', fr: 'Français', es: 'Español' }).map(([value, text]) => el('option', { value, selected: value === settings.language }, text)));
     const theme = el('select', { onchange: async () => { document.documentElement.dataset.theme = theme.value; await saveSettings({ theme: theme.value }); } },
@@ -23,6 +24,7 @@ export class AboutScreen extends Screen {
       el('p', {}, t('Independent and unofficial program, not connected to the Portale Antenati or the Ministry of Culture. The images remain subject to the terms of use of the portal.')),
       el('div.row.links', {}, el('a', { href: '#help' }, t('Guide')), link('https://github.com/gcerretani/antenati/issues', t('Report a problem')), link(support, t('Support the project'))),
       el('div.row', {}, el('label.beside', {}, t('Colours'), theme), el('label.beside', {}, t('Language'), language)),
+      el('label.check', {}, keys, t('Use single keys, such as 1, 2, 3 and N, as commands')),
       el('label.check', {}, ask, t('After a useful search, remind me that I can support the project'))));
   }
 }

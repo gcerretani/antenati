@@ -170,7 +170,7 @@ def test_wrong_arguments(folder: Path, service: Service, args: list[str], messag
 def test_select_pages(folder: Path) -> None:
     pages = load_pages(folder)
     assert [p.number for p in select_pages(pages, ' 4, 1-2,2')] == [1, 2, 4]
-    for bad in ('', '0', '3-2', '1-9', 'a', '1,,2', '-3'):
+    for bad in ('', '0', '1-9', 'a', '1,,2', '-3'):
         with pytest.raises(ValueError):
             select_pages(pages, bad)
 

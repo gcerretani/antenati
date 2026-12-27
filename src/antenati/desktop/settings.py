@@ -23,6 +23,7 @@ DEFAULTS: dict[str, Any] = {
     'group_by': 'archive',  # the list of registers: archive, place or none
     'language': 'auto',  # auto, or one of those in i18n.py
     'theme': 'auto',  # auto, light or dark
+    'shortcuts': True,  # single letters and figures as commands
     'ask_support': True,
     'support_after': '',  # not before this day, as 2026-12-31
 }

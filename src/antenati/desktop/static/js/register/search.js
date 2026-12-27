@@ -48,7 +48,7 @@ export class SearchPanel {
   // While it runs
 
   running(job) {
-    this.bar = progress(job);
+    this.bar = progress(job, t('Searching for {names}', { names: job.request.surnames.join(', ') }));
     this.found = el('p.soft');
     this.stop = el('button.b', { type: 'button', onclick: () => { if (this.stop.ariaDisabled !== 'true') { this.stop.ariaDisabled = 'true'; cancel('search'); } } }, icon('stop'), t('Stop'));
     return el('div.panel.stack', { 'data-running': true }, el('h2', {}, t('Searching for {names}', { names: job.request.surnames.join(', ') })), this.bar.bar, el('p', {}, this.bar.text), this.found, el('div', {}, this.stop));

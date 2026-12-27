@@ -69,11 +69,13 @@ def select_pages(pages: list[Page], ranges: str) -> list[Page]:
     """The pages listed in `ranges`, such as "18,19,40-45", counted from 1 as in the results. Those not downloaded are skipped."""
     wanted: set[int] = set()
     there = {p.number for p in pages}
-    for part in ranges.split(','):
-        m = re.fullmatch(r'\s*([0-9]+)\s*(?:-\s*([0-9]+)\s*)?', part)
+    # People also write long dashes, and 1 3 or 1; 3
+    tidy = re.sub(r'\s*[-\u2010-\u2015]\s*', '-', ranges.strip())
+    for part in re.split(r'\s*[,;]\s*|\s+', tidy):
+        m = re.fullmatch(r'([0-9]+)(?:-([0-9]+))?', part)
         if not m:
             raise InputError('bad_page_list', f'not a list of pages: {ranges!r}; write for example 18,19,40-45')
-        first, last = int(m[1]), int(m[2] or m[1])
+        first, last = sorted((int(m[1]), int(m[2] or m[1])))  # 5-2 is 2-5
         chosen = there & set(range(first, last + 1)) if last <= max(there, default=0) else set()
         if not chosen:
             raise InputError('bad_pages', f'no such pages: {part.strip()}; the folder has pages {page_ranges(there)}')

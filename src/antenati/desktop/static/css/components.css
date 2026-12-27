@@ -28,7 +28,7 @@ input:not([type=checkbox], [type=radio]), select { font: inherit; color: inherit
 label > input:not([type=checkbox]), label > select, label > .row { margin-top: 5px; }
 input::placeholder { color: var(--disabled); }
 input:focus-visible, select:focus-visible { border-color: var(--blue); outline-offset: 0; }
-.check { display: flex; gap: 9px; align-items: center; font-weight: 400; }
+.check { min-height: var(--chip); display: flex; gap: 9px; align-items: center; font-weight: 400; }
 .check input { width: 18px; height: 18px; flex: none; }
 .fields .wide { grid-column: 1 / -1; }
 .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 14px; align-items: end; }
@@ -92,7 +92,7 @@ progress::-moz-progress-bar { background: var(--blue); }
 /* The menu on the left */
 #menu { background: var(--ground); border-right: 1px solid var(--line); padding: 20px 12px; display: flex; flex-direction: column; gap: 2px; overflow: hidden auto; }
 #menu .name { font-size: 21px; font-weight: 700; padding: 0 12px 18px; letter-spacing: -.01em; }
-#menu > a, #menu .end a { display: flex; align-items: center; gap: 11px; padding: 10px 12px; border-radius: 8px; color: var(--menu-ink); text-decoration: none; font-weight: 500; }
+#menu > a, #menu .end a { display: flex; align-items: center; gap: 11px; min-height: var(--control); padding: 10px 12px; border-radius: 8px; color: var(--menu-ink); text-decoration: none; font-weight: 500; }
 #menu > a:hover, #menu .end a:hover { background: var(--grey-tint); }
 #menu a[aria-current] { background: var(--blue-chosen); color: var(--blue-ink); font-weight: 650; }
 #menu .end { margin-top: auto; padding-top: 12px; display: grid; gap: 2px; }
@@ -101,11 +101,12 @@ progress::-moz-progress-bar { background: var(--blue); }
 @media (max-width: 1120px) {
   #menu { padding: 14px 6px; } #menu .name { font-size: 17px; padding: 0 0 12px; text-align: center; }
   #menu > a, #menu .end a { flex-direction: column; gap: 4px; padding: 9px 4px; font-size: 13px; line-height: 1.2; text-align: center; }
-  .work { padding: 8px 6px; font-size: 13px; text-align: center; } .work .b { padding: 4px; min-height: 34px; gap: 4px; }
+  .work { padding: 8px 6px; font-size: 13px; text-align: center; } .work .what { hyphens: auto; overflow-wrap: break-word; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; } .work .b { padding: 4px; min-height: 34px; gap: 4px; }
 }
 
 /* Messages in the corner, and questions in the middle */
 #toast { position: fixed; right: 20px; bottom: 98px; max-width: 460px; display: flex; align-items: center; gap: 14px; overflow-wrap: anywhere; background: var(--toast); color: var(--toast-ink); border-radius: 8px; padding: 12px 16px; opacity: 0; transform: translateY(8px); transition: opacity .2s, transform .2s var(--smooth); pointer-events: none; z-index: 5; }
+body:has(.register) #toast { bottom: 142px; }  /* above the commands of the page */
 #toast.on { opacity: 1; transform: none; pointer-events: auto; }
 #toast button { flex: none; border: 0; border-radius: 6px; padding: 4px 6px; background: none; color: var(--toast-link); font-weight: 650; }
 #toast button:hover { background: var(--toast-hover); }

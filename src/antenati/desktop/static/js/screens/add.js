@@ -109,8 +109,8 @@ export class AddScreen extends Screen {
   }
 
   showProgress() {
-    this.bar = progress(app.jobs.download);
-    this.stop = iconButton('stop', t('Stop'), () => { this.stop.disabled = true; cancel('download'); });
+    this.bar = progress(app.jobs.download, t('Downloading'));
+    this.stop = iconButton('stop', t('Stop'), () => { this.stop.ariaDisabled = 'true'; cancel('download'); });
     fill(this.stop, icon('stop'), t('Stop'));
     this.stop.classList.remove('icon');
     this.name = el('p'); this.queue = el('div');
@@ -130,7 +130,7 @@ export class AddScreen extends Screen {
     if (name !== 'download') return false;
     if (change !== 'ended') {
       if (!this.bar) this.showProgress();
-      this.drawQueue(job); this.bar.update(job); this.stop.disabled = job.stopping;
+      this.drawQueue(job); this.bar.update(job); this.stop.ariaDisabled = String(job.stopping);
       return true;
     }
     if (isRunning('download')) { if (job.state === 'done' && !job.failed) return true; } else this.bar = null;

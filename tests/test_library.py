@@ -389,3 +389,22 @@ def test_a_mark_may_say_which_people(tmp_path: Path, monkeypatch: pytest.MonkeyP
     assert library._right(findings) == 2
     findings[0]['marks'] = {'agent': {'mark': 'yes'}}
     assert library._right(findings) == 0
+
+
+def test_people_with_the_same_name_are_told_apart(folder: Path) -> None:
+    two = finding('pag-1.jpg')
+    two['acts'] = [{**two['acts'][0], 'number': n, 'people': [{'name': 'Anna Rossi', 'role': None}]} for n in ('5', '6', None)]
+    library.save_search(folder, 'claude', ['Rossi'], [two], ['pag-1.jpg'])
+    ids = [p['id'] for act in library.results(folder)['findings'][0]['acts'] for p in act['people']]
+    assert ids == ['Anna Rossi (5)', 'Anna Rossi (6)', 'Anna Rossi (?)']
+    marked = library.mark(folder, ['pag-1:rossi'], 'yes', 'user', people=['Anna Rossi (6)'])[0]
+    assert marked['marks']['user']['people'] == ['Anna Rossi (6)']
+    with pytest.raises(InputError, match='Anna Rossi'):
+        library.mark(folder, ['pag-1:rossi'], 'yes', 'user', people=['Anna Rossi'])
+
+
+@pytest.mark.parametrize('ranges', ['2-3', '2\u20133', '3-2', '2 3', '2; 3', ' 2 - 3 '])
+def test_page_ranges_as_people_write_them(folder: Path, ranges: str) -> None:
+    from antenati.search.pages import load_pages, select_pages
+
+    assert [p.number for p in select_pages(load_pages(folder), ranges)] == [2, 3]

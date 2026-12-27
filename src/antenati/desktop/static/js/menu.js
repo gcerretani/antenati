@@ -12,13 +12,13 @@ const bars = {};  // kept and updated in place
 function bar(name) {
   if (!isRunning(name)) { delete bars[name]; return null; }
   if (!bars[name]) {
-    const parts = progress(app.jobs[name]), title = name === 'download' ? t('Downloading') : t('Searching');
-    const stop = el('button.b', { type: 'button', 'aria-label': `${t('Stop')}: ${title}`, onclick: () => { stop.disabled = true; cancel(name); } }, icon('stop'), t('Stop'));
+    const title = name === 'download' ? t('Downloading') : t('Searching'), parts = progress(app.jobs[name], title);
+    const stop = el('button.b', { type: 'button', 'aria-label': `${t('Stop')}: ${title}`, onclick: () => { stop.ariaDisabled = 'true'; cancel(name); } }, icon('stop'), t('Stop'));
     const turn = el('span.turn'), what = el('span.what'), queue = el('details');
     const where = name === 'search' ? el('a', { href: `#register/${app.jobs.search.register}` }, title) : el('a', { href: '#add' }, title);
     bars[name] = { update: job => {
       const now = app.jobs[name], many = now.batch.of > 1;
-      parts.update(job); stop.disabled = job.stopping; turn.hidden = !many;
+      parts.update(job); stop.ariaDisabled = String(job.stopping); turn.hidden = !many;
       if (many) turn.textContent = t('Register {at} of {of}', now.batch);
       what.textContent = name === 'search' ? `${job.request.surnames.join(', ')}: ${job.title}` : job.title;
       const waiting = now.waiting.map(w => w.title);

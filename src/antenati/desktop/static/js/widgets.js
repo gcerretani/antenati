@@ -12,14 +12,23 @@ export const skeleton = () => el('div.page', { 'aria-busy': 'true' }, el('div.sk
 
 /** A short message in a corner, perhaps with a button. `lasting` keeps it until it is closed. */
 let hiding;
+export function closeToast() {
+  clearTimeout(hiding);
+  $('#toast').classList.remove('on');
+  hiding = setTimeout(() => fill($('#toast')), 300);
+}
 export function toast(text, action = null, { lasting = false } = {}) {
-  const box = $('#toast'), hide = () => { box.classList.remove('on'); hiding = setTimeout(() => fill(box), 300); };
+  const box = $('#toast');
   clearTimeout(hiding);
   fill(box, el('span', {}, text),
-    action && el('button', { type: 'button', onclick: () => { hide(); action.run(); } }, action.label),
-    (action || lasting) && el('button', { type: 'button', 'aria-label': t('Close'), onclick: hide }, icon('remove')));
+    action && el('button', { type: 'button', onclick: () => { closeToast(); action.run(); } }, action.label),
+    (action || lasting) && el('button', { type: 'button', 'aria-label': t('Close'), onclick: closeToast }, icon('remove')));
   box.classList.add('on');
-  if (!lasting) hiding = setTimeout(hide, action ? 10000 : 6000);
+  // It waits for those who are reading it or about to press its button.
+  const wait = () => clearTimeout(hiding), go = () => { wait(); if (!lasting && box.classList.contains('on')) hiding = setTimeout(closeToast, action ? 10000 : 6000); };
+  Object.assign(box, { onpointerenter: wait, onpointerleave: go });
+  box.querySelectorAll('button').forEach(b => { b.addEventListener('focus', wait); b.addEventListener('blur', go); });
+  go();
 }
 
 /** Say something to those who use a screen reader, without showing it. */
@@ -64,9 +73,9 @@ function timeLeft(job) {
   return left < 60 ? t('less than a minute left') : left < 5400 ? tn(Math.round(left / 60), 'about {count} minute left', 'about {count} minutes left') : tn(Math.round(left / 3600), 'about {count} hour left', 'about {count} hours left');
 }
 
-/** A progress bar with its text. `update` takes a job as sent by Python. */
-export function progress(job) {
-  const bar = el('progress', { max: 1, value: 0 }), text = el('span');
+/** A progress bar with its text. `name` is for those who do not see it; `update` takes a job as sent by Python. */
+export function progress(job, name) {
+  const bar = el('progress', { 'aria-label': name, max: 1, value: 0 }), text = el('span');
   const update = j => {
     if (j.total) { bar.max = j.total; bar.value = j.done; } else bar.removeAttribute('value');
     text.textContent = j.stopping ? t('Stopping…') : j.total ? [t('{done} of {total} pages', j), timeLeft(j)].filter(Boolean).join(', ') : t('Getting ready…');

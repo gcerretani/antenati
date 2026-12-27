@@ -41,7 +41,7 @@ La posizione evidenziata è approssimativa. Alla fine puoi salvare i risultati i
 | ++left++ ++right++ | altra pagina |
 | ++z++ | vai al nome |
 | ++plus++ ++minus++ ++0++ | ingrandisci, riduci, pagina intera |
-| ++ctrl+z++ | ripristina l'ultimo giudizio |
+| ++ctrl+z++ | annulla l'ultimo giudizio |
 | ++question++ | mostra tutti i tasti |
 
 I colori chiari o scuri seguono il sistema; si cambiano in **Informazioni**.

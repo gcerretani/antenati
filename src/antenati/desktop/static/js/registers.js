@@ -42,7 +42,7 @@ export async function remove(register, after) {
   });
   if (!agreed || await act('forget', { register: register.id, delete_results: forGood.checked }) === undefined) return;
   const row = () => $(`.registers a[href="#register/${register.id}"]`), at = [...document.querySelectorAll('.registers a.main')].indexOf(row());
-  const undo = { label: t('Undo'), run: async () => { await act('restore', { register: register.id }); await after(); row()?.focus(); } };
+  const undo = { label: t('Put it back'), run: async () => { await act('restore', { register: register.id }); await after(); row()?.focus(); } };
   toast(t('Taken off the list.'), forGood.checked || register.damaged ? null : undo);
   await after();
   const rows = document.querySelectorAll('.registers a.main');  // the focus goes to the one that took its place

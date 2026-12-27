@@ -63,6 +63,7 @@ export class SearchForm {
     this.pages.value = pages;
     this.depth.value = quick ? 'quick' : 'full';
     this.changed();
+    this.drawRecent();
   }
 
   /** Put a request in the fields, ready to be sent. The user still sees what will be sent before sending it. */
@@ -94,7 +95,7 @@ export class SearchForm {
   // Surnames searched for lately, one click away.
   drawRecent() {
     const written = this.typed(), left = (this.known ?? []).filter(n => !written.some(w => w.toLowerCase() === n.toLowerCase())).slice(0, 6);
-    fill(this.recent, left.map(name => el('button', { type: 'button', onclick: () => { this.names.value = [...written, name].join(', '); this.changed(); this.drawRecent(); this.names.focus(); } }, icon('plus'), name)));
+    fill(this.recent, left.map(name => el('button', { type: 'button', onclick: () => { this.names.value = [...this.typed(), name].join(', '); this.changed(); this.drawRecent(); this.names.focus(); } }, icon('plus'), name)));
   }
 
   /** "rossi, de luca" becomes Rossi and De Luca: it is how they will be shown everywhere. */
@@ -130,6 +131,8 @@ export class SearchForm {
   doubt() {
     const short = this.typed().find(name => (name.match(/\p{L}/gu) ?? []).length < 3);
     if (short) return el('div.note.warn', {}, t('“{name}” is too short: a surname needs at least three letters.', { name: short }));
+    const odd = this.typed().find(name => /[^\p{L}\p{M}\s'’.-]/u.test(name));
+    if (odd) return el('div.note.warn', {}, t('“{name}” has something that is not a letter. Write only surnames, separated by commas.', { name: odd }));
     const name = this.typed().find(s => s.includes(' ') && !PARTICLES.test(s.split(' ')[0]) && !this.sure.has(s));
     if (!name) return null;
     const words = name.split(/\s+/), put = (...instead) => { this.names.value = this.typed().flatMap(s => s === name ? instead : [s]).join(', '); this.changed(); this.names.focus(); };

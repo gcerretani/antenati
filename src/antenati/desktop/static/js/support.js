@@ -21,6 +21,7 @@ export function inviteToSupport(jobs) {
   clearTimeout(waiting);
   const job = jobs.reduce((a, b) => b.result.confirmed > a.result.confirmed ? b : a);  // the register where most was found
   const { ask_support, support_after } = app.state.settings;
+  if (jobs.some(j => j.result.stopped) || jobs.at(-1).left.length) return;  // it is not finished: what matters is to continue
   if (!ask_support || day() < support_after || !job.result.confirmed || !jobs.some(j => j.result.requests)) return;
   const show = async () => {
     if (app.jobs.search?.started !== jobs.at(-1).started) return;  // another search has begun

@@ -4,6 +4,7 @@
 import { $, el, fill } from '../dom.js';
 import { t } from '../text.js';
 import { act, openWebsite } from '../api.js';
+import { announce } from '../widgets.js';
 import { Screen } from '../screen.js';
 import { app, saveSettings } from '../state.js';
 import { SERVICES, checking, keyForm, keyState, readiness, readinessText } from '../services.js';
@@ -24,7 +25,10 @@ export class ReadersScreen extends Screen {
     fill(this.view, el('div.page', {},
       el('div.stack', {}, el('h1', { tabindex: -1 }, t('Who reads the pages')), el('p', {}, t('The search uses models that can read old handwriting. Choose who runs them: before each search you will see how many pages are sent, to whom and at what cost.')), el('p.note', {}, t('Not sure? With a Claude or ChatGPT subscription, use that. Otherwise start with OpenRouter: a few dollars are enough for many registers.')), back),
       groups.map(([question, services]) => el('section.services', {}, el('h2', {}, question), services.map(s => this.card(s))))));
-    if (redrawn && (document.activeElement === document.body || document.activeElement === $('h1', this.view))) $('.service.chosen .b, h1', this.view).focus({ preventScroll: true });  // what was pressed is no longer there
+    if (redrawn && (document.activeElement === document.body || document.activeElement === $('h1', this.view))) {
+      ($('.service.chosen h3', this.view) ?? $('h1', this.view)).focus({ preventScroll: true });
+      announce(t('{service} will read the pages.', { service: SERVICES[app.state.settings.service]().name }));
+    }  // what was pressed is no longer there
   }
 
   card(service) {
@@ -45,7 +49,7 @@ export class ReadersScreen extends Screen {
     };
     readiness(service).then(show);
     return el('div.service', { class: chosen ? 'service chosen' : 'service' },
-      el('div.row', {}, el('h3', {}, info.name), tag, el('span.grow'), chosen ? el('b', {}, t('In use')) : el('button.b', { type: 'button', 'aria-label': `${t('Use this')}: ${info.name}`, onclick: async () => { await saveSettings({ service }); this.draw(); } }, t('Use this'))),
+      el('div.row', {}, el('h3', { tabindex: -1 }, info.name), tag, el('span.grow'), chosen ? el('b', {}, t('In use')) : el('button.b', { type: 'button', 'aria-label': `${t('Use this')}: ${info.name}`, onclick: async () => { await saveSettings({ service }); this.draw(); } }, t('Use this'))),
       el('p', {}, info.text, ' ', info.to ? t('The images go to {recipient}.', { recipient: info.to }) : t('The pages stay on this computer.')), status, extra);
   }
 }

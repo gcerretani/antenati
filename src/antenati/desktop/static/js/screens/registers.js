@@ -65,15 +65,15 @@ export class RegistersScreen extends Screen {
   }
 
   draw() {
-    const { registers } = this, any = registers.length > 0;
+    const { registers } = this, any = registers.length > 0, started = registers.some(r => r.surnames.length);
     this.many = registers.length >= MANY;
     this.list = el('div.list');
     this.bar = el('div.choice');
     fill(this.view, el('div.page', {},
       el('div.head', {}, el('h1.grow', { tabindex: -1 }, t('My registers')),
         registers.length > 1 && el('button.b', { type: 'button', 'data-key': 'choosing', 'aria-pressed': String(selecting), onclick: () => { selecting = !selecting; if (!selecting) app.selection.clear(); this.draw(); } }, selecting ? t('Done') : t('Choose several')),
-        any && !selecting && el('a.b.main', { href: '#add' }, icon('add'), t('Add a register'))),
-      !registers.some(r => r.surnames.length) && this.steps(),
+        any && !selecting && el(started ? 'a.b.main' : 'a.b', { href: '#add' }, icon('add'), t('Add a register'))),
+      !started && this.steps(),
       registers.length > 1 && this.tools(),
       this.list, this.bar));
     this.drawList();
@@ -97,7 +97,7 @@ export class RegistersScreen extends Screen {
     const search = el('input', { type: 'search', value: wanted, placeholder: t('Place, year or surname'), 'aria-label': t('Look for a register'), oninput: () => {
       wanted = search.value;
       clearTimeout(this.typing);
-      this.typing = setTimeout(() => { this.drawList(); announce(tn(this.shown.length, '{count} register', '{count} registers')); }, this.registers.length > 300 ? 200 : 0);  // drawing a very long list takes a while
+      this.typing = setTimeout(() => { this.drawList(); announce(tn(this.shown.length, '{count} register', '{count} registers')); }, this.registers.length > 300 ? 200 : 80);  // drawing a very long list takes a while
     } });
     const by = el('select', { onchange: async () => { await saveSettings({ group_by: by.value }); this.drawList(); } },
       Object.entries({ archive: t('Archive, as on the portal'), place: t('Place'), none: t('None, latest first') }).map(([value, text]) => el('option', { value, selected: value === app.state.settings.group_by }, text)));

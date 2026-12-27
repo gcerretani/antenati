@@ -74,9 +74,12 @@ function endOfMany(name, jobs) {
   return [text.join(' '), t('See them'), `#surnames/${encodeURIComponent(last.request.surnames[0])}`];
 }
 
+const WRITING = 'input:not([type=checkbox], [type=radio])';  // where every key is for the text
 addEventListener('keydown', event => {
-  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z' && !$('dialog[open]') && !event.target.closest('input') && screen.undo) { event.preventDefault(); screen.undo(); return; }
-  if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey || $('dialog[open]') || event.target.closest('input, select, summary, #menu, #toast')) return;
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z' && !$('dialog[open]') && !event.target.closest(WRITING) && screen.undo) { event.preventDefault(); screen.undo(); return; }
+  if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey || $('dialog[open]') || event.target.closest(`${WRITING}, select, #menu, #toast`)) return;
+  if ([' ', 'Enter'].includes(event.key) && event.target.closest('input, summary')) return;  // they press it
+  if (event.key.length === 1 && !app.state.settings.shortcuts) return;  // those who dictate or press keys by mistake can turn them off
   if (screen.keyPressed(event)) event.preventDefault();
   else if (event.key === '?') showKeys();
   else if (event.key.toLowerCase() === 'n') goTo('#add');
