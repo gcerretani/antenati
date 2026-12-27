@@ -10,6 +10,7 @@ import { app } from './state.js';
 import { openRegister } from './registers.js';
 
 const DAY = 864e5;
+const PAUSE = 1200;  // milliseconds without touching anything: enough not to catch a click or a key meant for something else
 const day = (from = 0) => new Date(Date.now() + from * DAY).toLocaleDateString('sv');  // as 2026-12-31
 let lastTouch = 0, waiting;
 for (const kind of ['pointerdown', 'keydown', 'wheel']) addEventListener(kind, () => { lastTouch = Date.now(); }, { capture: true, passive: true });
@@ -21,14 +22,14 @@ export function inviteToSupport(job) {
   if (!ask_support || day() < support_after || !job.result.confirmed || !job.result.requests) return;
   const show = async () => {
     if (app.jobs.search?.started !== job.started) return;  // another search has begun
-    if (Date.now() - lastTouch < 4000 || $('dialog[open], .menu[open]')) { waiting = setTimeout(show, 1000); return; }
+    if (Date.now() - lastTouch < PAUSE || $('dialog[open], .menu[open]')) { waiting = setTimeout(show, 200); return; }
     let register;
     try { register = await call('register', { register: job.register }); } catch { return; }
     const wanted = new Set(job.request.surnames), found = register.results.findings.filter(f => f.status === 'confirmed' && wanted.has(f.surname));
     const best = found.find(f => f.places.length) ?? found[0];
     if (best) showDialog(job, best);
   };
-  waiting = setTimeout(show, 1200);
+  show();
 }
 
 // The name as it is written on the page, with a little of what is around it.

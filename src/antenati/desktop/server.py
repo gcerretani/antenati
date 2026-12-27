@@ -12,6 +12,7 @@ import hmac
 import json
 import logging
 import secrets
+import sys
 import threading
 from functools import lru_cache
 from http.cookies import SimpleCookie
@@ -146,6 +147,10 @@ class Handler(BaseHTTPRequestHandler):
 
 class Server(ThreadingHTTPServer):
     daemon_threads = True
+
+    def handle_error(self, request: Any, client_address: Any) -> None:
+        if not isinstance(sys.exc_info()[1], ConnectionError):  # the page closes connections that it no longer needs
+            super().handle_error(request, client_address)
 
     def __init__(self, api: Api):
         super().__init__(('127.0.0.1', 0), Handler)

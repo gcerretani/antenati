@@ -10,11 +10,11 @@ import { STATUSES, agentNote, details, markName, markOf, others, person, statusH
 export function drawResults(screen) {
   const { data, findings } = screen, any = findings.length > 0;
   fill(screen.side,
-    el('div.title', {}, el('div.grow', {}, el('h1', { tabindex: -1 }, data.title), el('p.soft', {}, pagesText(data))),
+    el('div.title', {}, el('div.grow', {}, el('h1', { tabindex: -1 }, data.title), data.exists && el('p.soft', {}, pagesText(data))),
       registerMenu(data, { after: () => goTo('#registers'), hasResults: any })),
     !data.exists && missingFolder(data),
     data.exists && screen.search.node,
-    !screen.searching && coverage(screen),
+    data.exists && !screen.searching && coverage(screen),
     any && tools(screen),
     any && list(screen));
 }
@@ -37,7 +37,7 @@ function coverage(screen) {
     return el('div', {},
       el('p', {}, el('b', {}, names.join(', ')), ': ', left ? t('{read} of {pages} pages read.', { read: pages - left, pages }) : t('all pages read.'), ' ',
         never.length > 0 && (seen.length ? t('Never seen: {names}. They may have been missed.', { names: never.join(', ') }) : tn(never.length, 'It was not seen, but it may have been missed.', 'They were not seen, but they may have been missed.'))),
-      left > 0 && screen.data.exists && el('button.b.plain', { type: 'button', onclick: () => screen.search.prefill({ surnames: names, pages: missing }) }, tn(left, 'Read the other page', 'Read the other {count} pages')));
+      left > 0 && el('button.b.plain', { type: 'button', onclick: () => screen.search.prefill({ surnames: names, pages: missing }) }, tn(left, 'Read the other page', 'Read the other {count} pages')));
   });
   return lines.length > 0 && el('div.coverage', {}, lines);
 }

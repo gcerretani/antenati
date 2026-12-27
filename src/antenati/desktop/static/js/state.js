@@ -22,7 +22,7 @@ export const cancel = name => act(name === 'download' ? 'cancel_download' : 'can
 // one answer for every bar on screen, so that they never disagree. It is what `after()` does in tkinter.
 const listeners = new Set();
 const before = {};
-let clock;
+let clock, firstTime = true;
 
 /** `listener(name, job, change)` is called while a job runs: change is 'progress', 'found' for new results, or 'ended'. */
 export function onJob(listener) { listeners.add(listener); }
@@ -34,9 +34,10 @@ export async function poll() {
     if (!job) continue;
     const old = before[name]?.started === job.started ? before[name] : null;
     before[name] = { started: job.started, state: job.state, found: job.found };
-    if (old && old.state !== 'running') continue;
+    if ((old || firstTime) && (old ?? job).state !== 'running') continue;  // already told, or ended before the page was loaded
     const change = job.state !== 'running' ? 'ended' : old && old.found !== job.found ? 'found' : 'progress';
     for (const listener of listeners) await listener(name, job, change);
   }
+  firstTime = false;
   if (isRunning('download') || isRunning('search')) clock = setTimeout(poll, 400);
 }
