@@ -251,3 +251,80 @@ def test_another_register_is_not_taken_for_the_moved_one(folder: Path) -> None:
         library.relocate(library.register_id(folder), other)
     library.remember(other)
     assert len(library.registers()) == 2
+
+
+def partial(folder: Path, source: str = 'antenati.example/r', whole: int = 6) -> None:
+    """A register of which only pages 1 to 3 were downloaded, but as pages 4 to 6."""
+    downloaded(folder, source)
+    canvases = [{'@id': f'https://{source}/{n - 3 if n > 3 else -n}'} for n in range(1, whole + 1)]
+    (folder / '.antenati-manifest.json').write_text(json.dumps({'sequences': [{'canvases': canvases}]}), encoding='utf-8')
+
+
+def test_pages_keep_the_numbers_of_the_whole_register(folder: Path) -> None:
+    from antenati.search.pages import load_pages, select_pages
+
+    partial(folder)
+    pages = load_pages(folder)
+    assert [(p.number, p.path.name) for p in pages] == [(4, 'pag-1.jpg'), (5, 'pag-2.jpg'), (6, 'pag-3.jpg')]
+    assert [p.number for p in select_pages(pages, '1-5')] == [4, 5]
+    with pytest.raises(InputError, match='4-6'):
+        select_pages(pages, '1-3')
+    library.save_search(folder, 'claude', ['Rossi'], [finding('pag-2.jpg')], ['pag-1.jpg', 'pag-2.jpg'])
+    result = library.results(folder)
+    assert (result['pages_read'], result['pages_missing'], result['findings'][0]['page']) == ({'Rossi': '4-5'}, {'Rossi': '6'}, 5)
+    [row] = library.registers()
+    assert (row['pages'], row['total'], row['partly_read'], row['to_judge']) == (3, 6, ['Rossi'], 1)
+
+
+def test_an_interrupted_search_is_remembered(folder: Path) -> None:
+    files = ['pag-1.jpg', 'pag-2.jpg', 'pag-3.jpg']
+    library.begin_search(folder, 'claude', ['Rossi'], files)
+    library.save_search(folder, 'claude', ['Rossi'], [], files[:1])
+    left = library.results(folder)['unfinished']
+    assert left is not None and (left['reader'], left['surnames'], left['pages'], left['quick']) == ('claude', ['Rossi'], '2-3', False)
+    library.save_search(folder, 'claude', ['Rossi'], [], files[1:])
+    assert library.results(folder)['unfinished'] is None
+    library.begin_search(folder, 'codex', ['Rossi'], files)
+    library.drop_request(folder)
+    assert library.results(folder)['unfinished'] is None
+
+
+def test_a_register_taken_off_the_list_can_be_put_back(folder: Path) -> None:
+    searched(folder)
+    register = library.register_id(folder)
+    library.forget(register)
+    assert library.registers() == []
+    library.restore(register)
+    assert [r['id'] for r in library.registers()] == [register] and results_of(folder)[0][1] == 'yes'
+
+
+def test_a_damaged_file_is_shown_and_never_deleted(folder: Path) -> None:
+    library.remember(folder)
+    register = library.register_id(folder)
+    [path] = (library.user_data_dir() / 'registers').glob('*.json')
+    path.write_text('{"folder": ', encoding='utf-8')
+    [row] = library.registers()
+    assert row['damaged'] and row['id'] == register
+    library.forget(register)
+    assert library.registers() == [] and path.with_suffix('.damaged').read_text(encoding='utf-8') == '{"folder": '
+
+
+def test_where_a_register_came_from(folder: Path) -> None:
+    library.remember(folder)
+    with pytest.raises(InputError) as refused:
+        library.origin(library.register_id(folder))
+    assert refused.value.code == 'no_origin'
+
+
+def test_keys_are_kept_in_the_credential_store(monkeypatch: pytest.MonkeyPatch) -> None:
+    from antenati.search import keys
+
+    monkeypatch.delenv('OPENROUTER_API_KEY', raising=False)
+    saved = runner.invoke(search_cli.app, ['key', 'save', '--format', 'json'], input='sk-secret\n')
+    assert saved.exit_code == 0 and 'sk-secret' not in saved.output, saved.output
+    assert keys.find('openrouter') == ('sk-secret', 'saved')
+    monkeypatch.setenv('OPENROUTER_API_KEY', 'other')
+    assert keys.find('openrouter') == ('other', 'environment')
+    monkeypatch.delenv('OPENROUTER_API_KEY')
+    assert json.loads(run('key', 'delete', '--format', 'json').stdout)['result']['deleted']
+    assert keys.find('openrouter') is None

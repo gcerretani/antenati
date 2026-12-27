@@ -39,7 +39,14 @@ If you already have one of the two subscriptions, start there. Otherwise use Ope
 2. Create a key on the [keys page](https://openrouter.ai/settings/keys).
 3. Run the search. You are asked for the key, which is neither shown nor saved.
 
-To avoid typing it every time, put it in the environment variable `OPENROUTER_API_KEY`. Set this way, it lasts until you close the terminal:
+To avoid typing it every time, save it in the safe place where the system keeps passwords (Windows Credential Manager, macOS Keychain, Secret Service on Linux):
+
+```text
+antenati key save
+antenati key delete
+```
+
+Or put it in the environment variable `OPENROUTER_API_KEY`, which comes first. Set this way, it lasts until you close the terminal:
 
 ```text
 $env:OPENROUTER_API_KEY = "your-key"     (Windows, PowerShell)
@@ -97,7 +104,7 @@ Each page is first looked at for your surnames. Flagged pages are then transcrib
 | **To check by eye** | only the first look saw it | look at the page, especially if the surname is rare |
 | **Pages NOT read** | the service did not answer | run the same command again |
 
-Page numbers start from 1 and follow the order of the register. The ID, such as `pag-06:puccinelli`, contains the name of the file to open.
+Page numbers are those of the whole register, starting from 1: if you downloaded only pages 40-60, the first one is 40. The ID, such as `pag-06:puccinelli`, contains the name of the file to open.
 
 **A record may continue on the next page.** If the date or some names are missing, look at the pages around it too: two results may be the same record.
 
@@ -124,17 +131,20 @@ antenati mark viareggio-1807 yes pag-06:puccinelli --note "grandfather of Bernar
 
 - `register list` shows the registers downloaded or searched, with surnames and number of results.
 - `results` brings together all the searches made in the register, even with different services. `--status` chooses the kind: `confirmed`, `similar` or `to_check`.
+- `results` also tells which pages are still to be read for each surname, and whether the last search was interrupted.
 - `mark` annotates a result: `yes` is the right person, `no` is not, `later` to see again, `clear` removes the mark.
 
 ### Manage the list of registers
 
 ```text
 antenati register add archive-photos
+antenati register complete viareggio-1807
 antenati register relocate viareggio-1807 D:\archive\viareggio-1807
 antenati register forget viareggio-1807
 ```
 
 - `add` adds a folder of images.
+- `complete` downloads the pages missing from a register taken from the portal.
 - `relocate` tells where a moved or renamed register is now: results and marks follow it. Registers downloaded with `antenati` usually do not need it, because they are recognised as soon as you use the new folder.
 - `forget` takes a register off the list without touching its images. Results and marks come back if you add it again; with `--delete-results` they are deleted for good.
 
@@ -183,7 +193,7 @@ Details are in [SECURITY.md](https://github.com/gcerretani/antenati/blob/master/
 | Message or symptom | What to do |
 |---|---|
 | Not sure a service is ready | `antenati check` says what is missing, without sending pages |
-| The API key is missing | set `OPENROUTER_API_KEY`, or run the command in an interactive terminal |
+| The API key is missing | save it with `antenati key save`, set `OPENROUTER_API_KEY`, or run the command in an interactive terminal |
 | Spending limit reached | run it again with a higher `--max-cost`: it continues from there |
 | Search paused because of the quota | wait for the renewal, or press Ctrl+C and resume later |
 | Codex starts slowly | the first quota request may take about half a minute |

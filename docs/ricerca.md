@@ -39,7 +39,14 @@ Se hai già uno dei due abbonamenti, parti da quello. Altrimenti usa OpenRouter.
 2. Crea una chiave nella [pagina delle chiavi](https://openrouter.ai/settings/keys).
 3. Lancia la ricerca. La chiave ti viene chiesta senza mostrarla e non viene salvata.
 
-Per non scriverla ogni volta, mettila nella variabile d'ambiente `OPENROUTER_API_KEY`. In questo modo vale fino alla chiusura del terminale:
+Per non scriverla ogni volta, salvala nel posto sicuro in cui il sistema tiene le password (Gestione credenziali di Windows, Portachiavi di macOS, Secret Service su Linux):
+
+```text
+antenati key save
+antenati key delete
+```
+
+Oppure mettila nella variabile d'ambiente `OPENROUTER_API_KEY`, che ha la precedenza. In questo modo vale fino alla chiusura del terminale:
 
 ```text
 $env:OPENROUTER_API_KEY = "la-tua-chiave"     (Windows, PowerShell)
@@ -97,7 +104,7 @@ Ogni pagina viene guardata una prima volta cercando i tuoi cognomi. Quelle segna
 | **Da controllare a occhio** | l'ha visto solo la prima lettura | guarda la pagina, soprattutto se il cognome è raro |
 | **Pagine NON lette** | il servizio non ha risposto | rilancia lo stesso comando |
 
-I numeri di pagina partono da 1 e seguono l'ordine del registro. L'ID, per esempio `pag-06:puccinelli`, contiene il nome del file da aprire.
+I numeri di pagina sono quelli dell'intero registro, a partire da 1: se hai scaricato solo le pagine 40-60, la prima è la 40. L'ID, per esempio `pag-06:puccinelli`, contiene il nome del file da aprire.
 
 **Un atto può continuare nella pagina seguente.** Se mancano la data o alcuni nomi, guarda anche le pagine vicine: due risultati possono essere lo stesso atto.
 
@@ -124,17 +131,20 @@ antenati mark viareggio-1807 yes pag-06:puccinelli --note "nonno di Bernardo"
 
 - `register list` elenca i registri scaricati o cercati, con i cognomi e il numero di risultati.
 - `results` riunisce tutte le ricerche fatte nel registro, anche con servizi diversi. `--status` ne sceglie il tipo: `confirmed`, `similar` o `to_check`.
+- `results` dice anche quali pagine restano da leggere per ogni cognome e se l'ultima ricerca è rimasta a metà.
 - `mark` annota un risultato: `yes` è la persona giusta, `no` non lo è, `later` da rivedere, `clear` toglie il segno.
 
 ### Gestire l'elenco dei registri
 
 ```text
 antenati register add foto-archivio
+antenati register complete viareggio-1807
 antenati register relocate viareggio-1807 D:\archivio\viareggio-1807
 antenati register forget viareggio-1807
 ```
 
 - `add` aggiunge una cartella di immagini.
+- `complete` scarica le pagine che mancano a un registro preso dal portale.
 - `relocate` indica dove si trova ora un registro spostato o rinominato: risultati e giudizi lo seguono. Per i registri scaricati con `antenati` di solito non serve, perché vengono riconosciuti appena usi la nuova cartella.
 - `forget` toglie un registro dall'elenco senza toccare le immagini. Risultati e giudizi tornano se lo aggiungi di nuovo; con `--delete-results` vengono cancellati per sempre.
 
@@ -183,7 +193,7 @@ I dettagli sono in [SECURITY.md](https://github.com/gcerretani/antenati/blob/mas
 | Messaggio o sintomo | Che cosa fare |
 |---|---|
 | Non sai se un servizio è pronto | `antenati check` dice che cosa manca, senza inviare pagine |
-| Manca la chiave API | imposta `OPENROUTER_API_KEY`, oppure lancia il comando in un terminale interattivo |
+| Manca la chiave API | salvala con `antenati key save`, imposta `OPENROUTER_API_KEY`, oppure lancia il comando in un terminale interattivo |
 | Limite di spesa raggiunto | rilancia con un `--max-cost` più alto: riparte da dove era |
 | Ricerca in pausa per la quota | aspetta il rinnovo, oppure premi Ctrl+C e riprendi più tardi |
 | Codex parte lentamente | la prima richiesta della quota può durare circa mezzo minuto |

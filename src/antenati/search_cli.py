@@ -19,7 +19,7 @@ from typing import Annotated, Any
 
 import typer
 
-from antenati import cli_json, cli_ui, library, register_cli, search_ui
+from antenati import cli_json, cli_ui, key_cli, library, register_cli, search_ui
 from antenati.cli import OutputFormat, _configure_logging, _is_interactive_terminal
 from antenati.cli_common import FolderArgument, FormatOption, emit, fail
 from antenati.errors import InputError
@@ -38,6 +38,7 @@ from antenati.search import (
     search,
     select_pages,
 )
+from antenati.search import keys as api_keys
 from antenati.search.catalogue import list_models
 from antenati.search.export import SUFFIXES, base_payload, finding_payload, report_payload, save
 from antenati.search.pages import page_ranges
@@ -48,6 +49,7 @@ DEFAULT_WORKERS = 4
 
 app = typer.Typer(add_completion=False, rich_markup_mode='rich', context_settings={'help_option_names': ['-h', '--help']})
 app.add_typer(register_cli.app, name='register')
+app.add_typer(key_cli.app, name='key')
 
 
 class Status(str, Enum):
@@ -123,12 +125,12 @@ def _api_key(reader: Reader, variable: str | None, *, may_ask: bool) -> str | No
         return key
     if not reader.key_variable:
         return None
-    if key := os.environ.get(reader.key_variable, '').strip():
-        return key
+    if found := api_keys.find(reader.service):
+        return found[0]
     if not may_ask:
         raise InputError(
             'missing_key',
-            _('The API key is missing: put it in the environment variable {name}.', name=reader.key_variable),
+            _('The API key is missing: save it with "antenati key save", or put it in the environment variable {name}.', name=reader.key_variable),
             'antenati check shows the services that are ready',
         )
     return typer.prompt(_('API key for {service} (neither shown nor saved)', service=reader.service), hide_input=True, err=True).strip()
@@ -227,6 +229,9 @@ def search_command(
             if not typer.confirm(_('Continue?'), default=False):
                 raise typer.Exit(code=1)
         engine = reader.engine(_api_key(reader, key_env, may_ask=may_ask), cache=user_data_dir() / 'search', wait=wait)
+
+        with suppress(OSError):  # an interrupted search can be continued
+            library.begin_search(folder, reader.name, wanted, [p.path.name for p in selected], quick=quick)
 
         progress = _json_progress(len(selected)) if json_mode and show_progress else search_ui.progress(len(selected), enabled=not json_mode)
         with _ctrl_c(cancel), progress as on_page:

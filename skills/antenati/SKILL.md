@@ -18,17 +18,17 @@ Every command takes `--format json`: one compact JSON object on stdout, never a 
 | Results of all searches | `antenati results FOLDER [SURNAME...] [--status confirmed] [--unmarked] --format json` |
 | Record a judgement | `antenati mark FOLDER yes\|no\|later ID... --by agent --note "why" --format json` |
 
-`antenati register relocate OLD NEW` follows a register whose folder was moved (`exists` is false in the list). `register forget` takes one off the list: only if the user asks, and `--delete-results` cannot be undone.
+`antenati register complete FOLDER --format json` downloads the pages still missing. `register relocate OLD NEW` follows a register whose folder was moved (`exists` is false in the list). `register forget` takes one off the list: only if the user asks, and `--delete-results` cannot be undone.
 
 antenati does not search the portal: the user must give the URL of a register, or a folder of images.
 
 ## Before searching
 
-Look at `results` first: `pages_read` says which pages were already searched for each surname. In the dry run, `already_read` lists the pages that this service has already answered, normally not sent again; with a subscription there is no cost, only quota (see `check`).
+Look at `results` first: `pages_read` and `pages_missing` say which pages were and were not searched for each surname; `unfinished` is a search that was interrupted. In the dry run, `already_read` lists the pages that this service has already answered, normally not sent again; with a subscription there is no cost, only quota (see `check`).
 
-Pages leave the computer, and may cost money. Run `--dry-run` and tell the user the recipient, the number of pages and the cost, unless they already agreed. `--yes` only skips the question of the program, not this one. Keep `--max-cost` (0.50 USD by default) unless the user raises it; it does nothing with a subscription, where the quota is the limit.
+Pages leave the computer, and may cost money. Run `--dry-run` and tell the user the recipient, the number of pages and the cost, unless they already agreed. `--yes` only skips the question of the program, not this one. If a key is missing, ask the user to run `antenati key save` in their own terminal: never ask for the key in the conversation. Keep `--max-cost` (0.50 USD by default) unless the user raises it; it does nothing with a subscription, where the quota is the limit.
 
-Try a few pages first with `--pages 1-10`. Pages count from 1, in downloads too; avoid `--first` and `--last`, which count from 0. Quote surnames with a space.
+Try a few pages first with `--pages 1-10`. Pages count from 1 in the whole register, in downloads too, so a partial download may start from page 40; avoid `--first` and `--last`, which count from 0. Quote surnames with a space.
 
 A search takes from 10 to 30 seconds a page, with 4 pages at a time: run long ones in the background. `--progress` writes a JSON line on stderr for each page. Running the same command again continues, without paying twice for the answers already received.
 

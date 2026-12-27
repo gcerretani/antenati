@@ -8,10 +8,11 @@ import json
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 
 from antenati.errors import InputError
-from antenati.provenance import INDEX_FILENAME
+from antenati.provenance import INDEX_FILENAME, MANIFEST_FILENAME
 
 IMAGE_SUFFIXES = {'.jpg', '.jpeg', '.png', '.tif', '.tiff', '.webp'}
 
@@ -19,7 +20,7 @@ IMAGE_SUFFIXES = {'.jpg', '.jpeg', '.png', '.tif', '.tiff', '.webp'}
 @dataclass(frozen=True)
 class Page:
     path: Path
-    number: int  # from 1
+    number: int  # from 1, as in the whole register: a partial download may start from 40
     label: str
     canvas_id: str | None = None
 
@@ -29,6 +30,21 @@ def _natural(path: Path) -> list[tuple[int, int, str]]:
     return [(0, int(x), '') if x.isdigit() else (1, 0, x) for x in re.split(r'([0-9]+)', path.name.lower()) if x]
 
 
+@lru_cache(maxsize=64)
+def _positions(manifest: Path, _modified: int) -> dict[str, int]:
+    canvases = json.loads(manifest.read_text(encoding='utf-8'))['sequences'][0]['canvases']
+    return {str(c['@id']): n for n, c in enumerate(canvases, 1)}
+
+
+def positions(folder: Path) -> dict[str, int]:
+    """The place of each page in the whole register, by canvas ID. Empty for photos, or if the manifest is not there."""
+    manifest = folder / MANIFEST_FILENAME
+    try:
+        return _positions(manifest, manifest.stat().st_mtime_ns)
+    except (OSError, ValueError, KeyError, IndexError, TypeError):
+        return {}
+
+
 def load_pages(folder: Path) -> list[Page]:
     """Pages in register order. A page listed by antenati but missing on disk is kept: it will be reported as not read."""
     index = folder / INDEX_FILENAME
@@ -36,7 +52,13 @@ def load_pages(folder: Path) -> list[Page]:
         try:
             images = json.loads(index.read_text(encoding='utf-8'))['images']
             # Only the name counts: a doctored index must not make us send out files from other folders.
-            return [Page(folder / Path(i['filename']).name, n, str(i.get('label') or ''), i.get('canvas_id')) for n, i in enumerate(images, 1)]
+            places = positions(folder)
+            numbers = [places.get(str(i.get('canvas_id'))) for i in images]
+            known = [n for n in numbers if n is not None]
+            if len(set(known)) != len(images):
+                known = list(range(1, len(images) + 1))
+            pages = [Page(folder / Path(i['filename']).name, n, str(i.get('label') or ''), i.get('canvas_id')) for n, i in zip(known, images, strict=True)]
+            return sorted(pages, key=lambda p: p.number)
         except (ValueError, KeyError, TypeError, AttributeError) as e:
             raise InputError('bad_index', f'{index}: not a valid antenati index') from e
     files = sorted((p for p in folder.iterdir() if p.is_file() and p.suffix.lower() in IMAGE_SUFFIXES and not p.name.startswith('.')), key=_natural)
@@ -44,16 +66,18 @@ def load_pages(folder: Path) -> list[Page]:
 
 
 def select_pages(pages: list[Page], ranges: str) -> list[Page]:
-    """The pages listed in `ranges`, such as "18,19,40-45", counted from 1 as in the results."""
+    """The pages listed in `ranges`, such as "18,19,40-45", counted from 1 as in the results. Those not downloaded are skipped."""
     wanted: set[int] = set()
+    there = {p.number for p in pages}
     for part in ranges.split(','):
         m = re.fullmatch(r'\s*([0-9]+)\s*(?:-\s*([0-9]+)\s*)?', part)
         if not m:
             raise InputError('bad_pages', f'not a list of pages: {ranges!r}; write for example 18,19,40-45')
         first, last = int(m[1]), int(m[2] or m[1])
-        if not 1 <= first <= last <= len(pages):
-            raise InputError('bad_pages', f'no such pages: {part.strip()}; the folder has pages 1 to {len(pages)}')
-        wanted.update(range(first, last + 1))
+        chosen = there & set(range(first, last + 1)) if last <= max(there, default=0) else set()
+        if not chosen:
+            raise InputError('bad_pages', f'no such pages: {part.strip()}; the folder has pages {page_ranges(there)}')
+        wanted |= chosen
     return [p for p in pages if p.number in wanted]
 
 

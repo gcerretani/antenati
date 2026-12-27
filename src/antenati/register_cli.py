@@ -8,14 +8,14 @@ from typing import Annotated
 
 import typer
 
-from antenati import cli_ui, library, search_ui
+from antenati import cli, cli_json, cli_ui, library, search_ui
 from antenati.cli import OutputFormat
 from antenati.cli_common import FolderArgument, FormatOption, emit, fail
 from antenati.errors import InputError
 from antenati.i18n import _
 from antenati.search import load_pages
 
-app = typer.Typer(no_args_is_help=True, help=_('Manage the list of the registers on this computer: list, add, relocate, forget'))
+app = typer.Typer(no_args_is_help=True, help=_('Manage the list of the registers on this computer: list, add, complete, relocate, forget'))
 
 
 @app.command('list', help=_('List the registers downloaded or searched on this computer'))
@@ -43,6 +43,20 @@ def add_command(folder: FolderArgument, output_format: FormatOption = OutputForm
     except (OSError, ValueError) as exc:
         fail(exc, output_format)
     _tell('add', library.register_id(folder), output_format, _('Added to the list: {folder}', folder=folder.resolve()))
+
+
+@app.command('complete', help=_('Download the pages of a register that are not on this computer'))
+def complete_command(
+    register: Annotated[str, typer.Argument(help=_('The folder, or the ID shown by "register list --format json"'))],
+    output_format: FormatOption = OutputFormat.TEXT,
+) -> None:
+    try:
+        origin = library.origin(library.find(register))
+    except (OSError, ValueError) as exc:
+        fail(exc, output_format)
+    names = ['--descriptive-names'] if origin['descriptive_names'] else []
+    options = ['--size', str(origin['size'] or 0), '--output', origin['folder'], '--existing', 'resume', '--format', output_format.value]
+    cli_json.run_app(cli.app, [origin['url'], *options, *names])
 
 
 @app.command('relocate', help=_('Tell where the folder of a register is now: results and marks follow it'))

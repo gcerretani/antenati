@@ -120,6 +120,12 @@ def get_metadata_value(manifest: dict[str, Any], label: str) -> str:
         raise ManifestError(f'Cannot get {label} from manifest') from exc
 
 
+def register_title(manifest: dict[str, Any]) -> str:
+    """``Viareggio, Matrimoni 1807``: place, kind and year, as a person would call the register."""
+    context, typology, title = (get_metadata_value(manifest, label) for label in (META_CONTEXT, META_TYPOLOGY, META_TITLE))
+    return f'{context.split(">")[-1].strip()}, {typology} {title}'
+
+
 def slice_canvases(manifest: dict[str, Any], first: int, last: int | None) -> list[dict[str, Any]]:
     """Return the canvases of the manifest sliced by ``first:last``.
 

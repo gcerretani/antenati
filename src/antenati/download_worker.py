@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Protocol
 
 from antenati import library
+from antenati.cli_json import error_code
 from antenati.config import DownloadConfig
 from antenati.downloader import Downloader, DownloadReport, ProgressBar
 from antenati.formatting import metadata_rows
@@ -59,6 +60,7 @@ class Cancelled:
 @dataclass(frozen=True)
 class Failed:
     message: str
+    code: str = 'failed'
 
 
 WorkerEvent = Phase | Destination | ExistingOutput | Progress | Tick | Done | Cancelled | Failed
@@ -193,7 +195,7 @@ class DownloadWorker:
             )
         except Exception as ex:
             logger.exception('Download worker failed')
-            self.events.put(Failed(message=str(ex)))
+            self.events.put(Failed(message=str(ex), code=error_code(ex)))
             return
 
         if report.completed or report.skipped:

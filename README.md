@@ -167,7 +167,7 @@ Before sending anything it shows how many pages will leave your computer, who re
 
 | `--with` | Needs | Cost |
 |---|---|---|
-| `openrouter` (default) | An [OpenRouter](https://openrouter.ai/) API key, in `OPENROUTER_API_KEY` or typed when asked | Per page, up to `--max-cost` (0.50 USD unless changed) |
+| `openrouter` (default) | An [OpenRouter](https://openrouter.ai/) API key, in `OPENROUTER_API_KEY` or saved with `antenati key save`, or typed when asked | Per page, up to `--max-cost` (0.50 USD unless changed) |
 | `claude` | Claude Code installed and signed in | Quota of your subscription |
 | `codex` | Codex installed and signed in | Quota of your subscription |
 | `ollama:MODEL` | [Ollama](https://ollama.com/) with a model that reads images | Free, on your computer |

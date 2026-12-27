@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
+import sys
 import tempfile
 import time
 from datetime import datetime
@@ -15,13 +17,26 @@ import requests
 
 from antenati.errors import InputError
 
-from . import cli_tools
+from . import cli_tools, keys
 from .engines import OPENROUTER
 from .recipes import KEY_VARIABLES, SERVICE_NAMES
 
 TIMEOUT = 30  # seconds
 INSTALL = {'claude': 'https://code.claude.com/docs/en/setup', 'codex': 'https://developers.openai.com/codex/cli', 'ollama': 'https://ollama.com/download'}
 SIGN_IN = {'claude': (['auth', 'status'], 'claude auth login'), 'codex': (['login', 'status'], 'codex login')}
+
+
+def sign_in(tool: str) -> None:
+    """Open the sign-in of a program in a window of its own, where the user completes it. Only on Windows."""
+    if tool not in SIGN_IN:
+        raise InputError('unknown_service', f'{tool} has no sign-in')
+    try:
+        program = cli_tools.find(tool)
+    except cli_tools.CliError as e:
+        raise InputError('not_installed', str(e), f'Install it: {INSTALL[tool]}') from e
+    if sys.platform != 'win32':
+        raise InputError('no_terminal', f'Open a terminal and run: {SIGN_IN[tool][1]}')
+    subprocess.Popen([program, *SIGN_IN[tool][1].split()[1:]], creationflags=subprocess.CREATE_NEW_CONSOLE)
 
 
 def _signed_in(tool: str) -> bool:
@@ -97,7 +112,8 @@ def check(service: str, key: str | None = None) -> dict[str, Any]:
     if service not in SERVICE_NAMES:
         raise InputError('unknown_service', f'unknown service {service!r}: choose one of {", ".join(SERVICE_NAMES)}')
     if service == 'openrouter':
-        state = _openrouter(key or os.environ.get(KEY_VARIABLES['openrouter'], '').strip())
+        found = keys.find(service)
+        state = _openrouter(key or (found[0] if found else None))
     else:
         state = _ollama() if service == 'ollama' else _tool(service)
     return {'service': service, **state}

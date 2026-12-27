@@ -156,7 +156,7 @@ def test_ctrl_c_keeps_what_was_read(folder: Path, service: Service) -> None:
         (['Re'], 'three letters'),
         (['Rossi', '--with', 'gemini'], 'unknown service'),
         (['Rossi', '--with', 'ollama'], 'antenati models ollama'),
-        (['Rossi', '--pages', '9'], 'pages 1 to 4'),
+        (['Rossi', '--pages', '9'], 'pages 1-4'),
         (['Rossi', '-o', 'r.txt'], '.json'),
     ],
 )

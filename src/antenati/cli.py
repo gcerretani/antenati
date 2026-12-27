@@ -33,7 +33,7 @@ class OutputFormat(str, Enum):
     JSON = 'json'
 
 
-COMMANDS = ('search', 'results', 'mark', 'register', 'check', 'models')
+COMMANDS = ('search', 'results', 'mark', 'register', 'check', 'models', 'key')
 _SEARCH_HELP = _('Other commands, each with its own --help: {commands}', commands=', '.join(COMMANDS))
 _EPILOG = f'{_SEARCH_HELP}\n\n{__copyright__} · {cli_ui.symbol("♥", "<3")} {_("Support this project")}: {__support__}'
 

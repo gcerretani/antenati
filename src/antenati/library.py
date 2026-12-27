@@ -119,10 +119,15 @@ def _write(path: Path, data: dict[str, Any]) -> None:
 def _identity(folder: Path) -> dict[str, Any]:
     from antenati import provenance
 
-    source = None
-    with suppress(OSError, ValueError):
-        source = (provenance.read_index(folder) or {}).get('manifest_url')
-    return {**_describe(folder), 'source': source}
+    origin: dict[str, Any] = {'source': None, 'url': None}
+    with suppress(OSError, ValueError, TypeError, KeyError):
+        if index := provenance.read_index(folder):
+            names = [i['filename'] for i in index['images']]
+            origin = {
+                'source': index.get('manifest_url'), 'url': index.get('source_url') or index.get('manifest_url'),
+                'size': index.get('requested_size') or 0, 'descriptive_names': any('+' in n for n in names),
+            }  # fmt: skip
+    return {**_describe(folder), **origin}
 
 
 def _follow(folder: Path) -> None:
@@ -142,12 +147,40 @@ def remember(folder: Path) -> None:
         data.pop('hidden', None)
 
 
+def restore(register: str) -> None:
+    """Undo `forget`, even if the folder is not there."""
+    path = user_data_dir() / 'registers' / f'{register}.json'
+    folder_of(register)
+    with _locked(path):
+        if data := _read(path):
+            data.pop('hidden', None)
+            _write(path, data)
+
+
+def origin(register: str) -> dict[str, Any]:
+    """What is needed to download a register again, or the rest of it, where it was."""
+    folder = folder_of(register)
+    known = _identity(folder) if folder.is_dir() else (_load(folder).get('known_as') or {})
+    if not known.get('url'):
+        raise InputError('no_origin', f'{folder} was not downloaded with antenati')
+    return {'folder': str(folder), **{k: known.get(k) for k in ('url', 'size', 'descriptive_names')}}
+
+
+def downloaded_from(manifest_url: str) -> list[dict[str, Any]]:
+    """The registers in the list that come from the same place of the portal."""
+    there = [path.stem for path, data in _all() if not data.get('hidden') and (data.get('known_as') or {}).get('source') == manifest_url]
+    return [r for r in map(describe, there) if r['exists']]
+
+
 def forget(register: str, *, delete_results: bool = False) -> None:
     """Take a register off the list. The images stay where they are.
 
     What was found is kept, and comes back if the folder is added again, unless `delete_results`."""
     path = user_data_dir() / 'registers' / f'{register}.json'
-    folder_of(register)
+    if (row := describe(register)).get('damaged'):
+        os.replace(path, path.with_suffix('.damaged'))  # nobody can read it, but someone may be able to repair it
+        return
+    logger.debug('Taking %s off the list', row['folder'])
     with _locked(path):
         if delete_results:
             path.unlink(missing_ok=True)
@@ -237,6 +270,29 @@ def save_search(folder: Path, reader: str, surnames: list[str], findings: list[d
                 outcome[key] = _newer(outcome.get(key), found.get((file, key)))
 
 
+def begin_search(folder: Path, reader: str, surnames: list[str], files: list[str], *, quick: bool = False) -> None:
+    """Keep the request, so that a search that is interrupted, even by closing the program, can be continued."""
+    with _edit(folder) as data:
+        data['request'] = {'reader': reader, 'surnames': surnames, 'files': files, 'quick': quick, 'at': _now()}
+
+
+def drop_request(folder: Path) -> None:
+    """The user does not want to continue the last search."""
+    with _edit(folder) as data:
+        data.pop('request', None)
+
+
+def _unfinished(data: dict[str, Any], numbers: dict[str, int]) -> dict[str, Any] | None:
+    """What the last search asked for and did not get."""
+    from antenati.search.pages import page_ranges
+
+    if not (request := data.get('request')):
+        return None
+    done = _read_files(data, request['reader'], request['surnames'], quick=request['quick'])
+    left = [numbers[f] for f in request['files'] if f in numbers and f not in done]
+    return {**{k: request[k] for k in ('reader', 'surnames', 'quick', 'at')}, 'pages': page_ranges(left)} if left else None
+
+
 def _newer(old: dict[str, Any] | None, new: dict[str, Any] | None) -> dict[str, Any] | None:
     """The outcome to keep after the same reader searched again, perhaps with a quick search or without locating."""
     if not old or not new:
@@ -318,6 +374,10 @@ def results(folder: Path, surnames: list[str] | None = None) -> dict[str, Any]:
     return {
         'searched': data.get('searched'),
         'pages_read': {data['surnames'][key]: page_ranges(numbers[f] for f in files if f in numbers) for key, files in read.items()},
+        'pages_missing': {
+            data['surnames'][key]: page_ranges(numbers[f] for f in numbers if f not in files) for key, files in read.items() if numbers.keys() - files
+        },
+        'unfinished': _unfinished(data, numbers),
         'never_seen': [data['surnames'][key] for key, files in read.items() if files and key not in seen],
         'findings': findings,
     }
@@ -333,7 +393,11 @@ def already_read(folder: Path, reader: str, surnames: list[str], *, quick: bool 
 
     Unless the search is `quick`, a page flagged but never read again does not count."""
     _follow(folder)
-    pages = (_read(_file(folder)) or {'readings': {}})['readings'].get(reader, {})
+    return _read_files(_read(_file(folder)) or {'readings': {}}, reader, surnames, quick=quick)
+
+
+def _read_files(data: dict[str, Any], reader: str, surnames: list[str], *, quick: bool) -> set[str]:
+    pages = data['readings'].get(reader, {})
 
     def done(outcome: dict[str, Any], key: str) -> bool:
         return key in outcome and (quick or outcome[key] is None or bool(outcome[key].get('reread')))
@@ -378,39 +442,86 @@ def find(text: str) -> str:
 
 def registers() -> list[dict[str, Any]]:
     """The registers downloaded or searched on this computer, the latest first."""
-    out = []
-    for path, data in _all():
-        if data.get('hidden'):
-            continue
-        findings = _findings(data)
-        folder = Path(data['folder'])
-        exists = folder.is_dir()
-        known = data.get('known_as') or {}
-        out.append(
-            {
-                'id': path.stem,
-                'folder': data['folder'],
-                'exists': exists,
-                **(_describe(folder) if exists or not known else {k: known[k] for k in ('title', 'pages')}),
-                'surnames': list(data['surnames'].values()),
-                **{status: sum(f['status'] == status for f in findings) for status in _RANK},
-                'unmarked': sum(not f['marks'] for f in findings),
-                'used': data.get('searched') or data['added'],
-            }
-        )
-    return sorted(out, key=lambda r: r['used'], reverse=True)
+    rows = [_row(path) for path in (user_data_dir() / 'registers').glob('*.json')]
+    return sorted((r for r in rows if r), key=lambda r: r['used'], reverse=True)
+
+
+def describe(register: str) -> dict[str, Any]:
+    """One row of `registers`, even if it was taken off the list."""
+    if re.fullmatch('[0-9a-f]{20}', register) and (row := _row(user_data_dir() / 'registers' / f'{register}.json', hidden=True)):
+        return row
+    raise InputError('unknown_register', 'this register is not in the list')
+
+
+def _row(path: Path, *, hidden: bool = False) -> dict[str, Any] | None:
+    try:
+        data = _read(path)
+    except OSError as e:  # shown as it is: a register must not vanish in silence
+        logger.warning('%s', e)
+        nothing = dict.fromkeys((*_RANK, 'unmarked', 'to_judge', 'later', 'right', 'pages'), 0)
+        when = datetime.fromtimestamp(path.stat().st_mtime, timezone.utc).isoformat(timespec='seconds') if path.exists() else ''
+        return {
+            'id': path.stem,
+            'folder': str(path),
+            'exists': False,
+            'damaged': True,
+            'title': path.name,
+            'total': 0,
+            'url': None,
+            'surnames': [],
+            'partly_read': [],
+            **nothing,
+            'used': when,
+        }
+    if data is None or (data.get('hidden') and not hidden):
+        return None
+    findings = _findings(data)
+    folder = Path(data['folder'])
+    exists = folder.is_dir()
+    known = _identity(folder) if exists else (data.get('known_as') or {})
+    about = (
+        {k: known[k] for k in ('title', 'pages', 'total')}
+        if exists
+        else _describe(folder)
+        if not known
+        else {'title': known['title'], 'pages': known['pages'], 'total': known.get('total', known['pages'])}
+    )
+    decided = [(f['marks'].get('user') or {}).get('mark') for f in findings]
+    read = {key: sum(key in outcome for outcome in _by_file(data).values()) for key in data['surnames']}
+    return {
+        'id': path.stem,
+        'folder': data['folder'],
+        'exists': exists,
+        **about,
+        'url': known.get('url'),  # where the rest of it can be downloaded from
+        'surnames': list(data['surnames'].values()),
+        'partly_read': [data['surnames'][key] for key, count in read.items() if count < about['pages']],
+        **{status: sum(f['status'] == status for f in findings) for status in _RANK},
+        'unmarked': sum(not f['marks'] for f in findings),
+        'to_judge': decided.count(None),  # by the user: an agent does not decide in their place
+        'later': decided.count('later'),
+        'right': decided.count('yes'),
+        'used': data.get('searched') or data['added'],
+    }
+
+
+def _by_file(data: dict[str, Any]) -> dict[str, set[str]]:
+    """The surnames searched for in each file, whoever read it."""
+    out: dict[str, set[str]] = {}
+    for pages in data['readings'].values():
+        for file, outcome in pages.items():
+            out.setdefault(file, set()).update(outcome)
+    return out
 
 
 def _describe(folder: Path) -> dict[str, Any]:
     from antenati import iiif, provenance
-    from antenati.search.pages import load_pages
+    from antenati.search.pages import load_pages, positions
 
     title, pages = folder.name, 0
     # A folder of photos has no manifest, and a manifest may lack some fields: the name of the folder is enough.
     with suppress(Exception):
-        manifest = json.loads((folder / provenance.MANIFEST_FILENAME).read_text(encoding='utf-8'))
-        parts = [iiif.get_metadata_value(manifest, label) for label in (iiif.META_CONTEXT, iiif.META_TYPOLOGY, iiif.META_TITLE)]
-        title = f'{parts[0].split(">")[-1].strip()}, {parts[1]} {parts[2]}'
+        title = iiif.register_title(json.loads((folder / provenance.MANIFEST_FILENAME).read_text(encoding='utf-8')))
     with suppress(OSError, ValueError):
         pages = len(load_pages(folder)) if folder.is_dir() else 0
-    return {'title': title, 'pages': pages}
+    return {'title': title, 'pages': pages, 'total': max(pages, len(positions(folder)))}
