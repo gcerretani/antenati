@@ -20,7 +20,6 @@ The library does the work and knows nothing about who calls it: it never prints 
 | API keys | `search/keys.py`, in the credential store of the system |
 | Command line | `cli.py` the download, `search_cli.py`, `register_cli.py`, `register_search_cli.py`, `key_cli.py`; `search_run.py`, `cli_common.py` and `cli_json.py` what they share |
 | Desktop app | `desktop/`, described below |
-| Previous desktop app, in Tk | `gui/` |
 | Installers | `packaging/`, described in [its README](../packaging/README.md) |
 | Guide for the users | `docs/it`, `docs/en`, described in [the README of `docs`](README.md) |
 | For AI agents | `skills/`, offered as a plugin by `.claude-plugin/` |

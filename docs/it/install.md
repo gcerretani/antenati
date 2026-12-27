@@ -50,11 +50,12 @@ Scarica il file per il tuo sistema dall'[ultima versione pubblicata](https://git
     Con Python 3.10 o successivo:
 
     ```bash
-    pip install antenati               # solo la riga di comando
-    pip install "antenati[desktop]"    # anche l'app: antenati-desktop
+    pip install antenati
     ```
 
-    Per tenerlo separato dagli altri programmi Python usa [pipx](https://pipx.pypa.io/) o [uv](https://docs.astral.sh/uv/): `uv tool install "antenati[desktop]"`. Su Linux l'app richiede anche Qt: `pip install "pywebview[qt]"`.
+    Installa il comando `antenati` e l'app, che si apre con `antenati-gui`.
+
+    Per tenerlo separato dagli altri programmi Python usa [pipx](https://pipx.pypa.io/) o [uv](https://docs.astral.sh/uv/): `uv tool install antenati`. Su Linux l'app richiede anche Qt: `pip install "antenati[qt]"`.
 
 ## Aggiornare
 

@@ -19,7 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `antenati key save|delete` keeps the API key in the credential store of the operating system, only if the user asks; so does the desktop app
 - An interrupted search is remembered and can be continued, and results tell which pages were not read yet for each surname
 - Pages keep the number they have in the whole register, also after a partial download
-- Installers for Windows, macOS, Debian and Ubuntu, and an AppImage for other Linux distributions. They hold the new desktop app and the `antenati` command, and replace the `antenati_gui_*.zip` files; `antenati-gui` is still installed by pip
+- Installers for Windows, macOS, Debian and Ubuntu, and an AppImage for other Linux distributions. They hold the new desktop app and the `antenati` command, and replace the `antenati_gui_*.zip` files
 - A guide in English and Italian, with example prompts for AI agents and legal notes: where the images come from and what the terms of the portal allow
 - Two skills for AI agents, `antenati` for the commands and `genealogy-research` for the method, installable as a Claude Code plugin
 - `antenati mark --person NAME` tells which people a judgement is about, when a page has more than one with the surname; the desktop app asks it too
@@ -27,11 +27,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The desktop app highlights where each surname is written on the page, approximately. It can be turned off, or asked for one page with **Find the name**; on the command line, `--locate` adds `places` to the JSON output
 - After a search that confirmed something, the desktop app shows the name cut out of its page and invites to leave a tip: at most once a day, never again if the user prefers, and nothing depends on it
 - A quick search, `--quick` or in the desktop app, only flags the pages to look at. Searching again in full reuses its answers
-- `antenati-desktop`, a new desktop app in preview (`pip install "antenati[desktop]"`): the registers on this computer, downloads, the surname search, and each result beside the image of its page, to judge from a list or one at a time. The page is served only to its own window, and `antenati-gui` is unchanged
-- Pillow is now a runtime dependency
-- The desktop app and the command line check GitHub for a newer release in the background and show an unobtrusive notice with a link to it; **File > Check for updates** in the desktop app runs the same check on demand. The command line skips the check outside an interactive terminal and with `--format json`. Nothing is downloaded or installed automatically, and `ANTENATI_NO_UPDATE_CHECK=1` disables the automatic check
+- A new desktop app: the registers on this computer, downloads, the surname search, and each result beside the image of its page, to judge from a list or one at a time. The page is served only to its own window
+- Pillow and pywebview are now runtime dependencies
+- The desktop app and the command line check GitHub for a newer release in the background and show an unobtrusive notice with a link to it. The command line skips the check outside an interactive terminal and with `--format json`. Nothing is downloaded or installed automatically, and `ANTENATI_NO_UPDATE_CHECK=1` disables the automatic check
 
 ### Changed
+- `antenati-gui` opens the new desktop app, which replaces the Tk one. On Linux it needs Qt: `pip install "antenati[qt]"`
 - With `--format json`, errors are also reported as JSON on stdout, and the output is indented only in a terminal
 
 ## [7.2] - 2026-12-23

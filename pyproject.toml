@@ -42,12 +42,14 @@ dependencies = [
     "rich>=14,<16",
     "typer>=0.27,<1",
     "python-slugify>=8.0.4,<10",
+    "pywebview>=6.2,<7",
     "requests>=2.32.5,<3",
 ]
 dynamic = ["version"]
 
 [project.optional-dependencies]
-desktop = ["pywebview>=6.2,<7"]
+# What draws the window on Linux. Windows and macOS have their own.
+qt = ["pywebview[qt]>=6.2,<7"]
 # Pinned dev tooling. Install with: pip install -e ".[dev]"
 dev = [
     "mypy==2.4.1",
@@ -68,8 +70,7 @@ Changelog = "https://github.com/gcerretani/antenati/blob/master/CHANGELOG.md"
 antenati = "antenati.cli:main"
 
 [project.gui-scripts]
-antenati-gui = "antenati.gui:main"
-antenati-desktop = "antenati.desktop:main"
+antenati-gui = "antenati.desktop:main"
 
 [tool.hatch.version]
 source = "vcs"

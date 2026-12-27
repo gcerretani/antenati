@@ -16,7 +16,7 @@ The release workflow makes one for each system, with the desktop app and the `an
 On the system they are for, from the root of the repository:
 
 ```text
-pip install ".[desktop]" -r requirements/release.txt     # on Linux also "pywebview[qt]"
+pip install . -r requirements/release.txt                # on Linux ".[qt]"
 pyinstaller --noconfirm packaging/antenati.spec          # dist/antenati, and dist/Antenati.app on macOS
 ```
 

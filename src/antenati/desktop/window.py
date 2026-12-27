@@ -41,10 +41,8 @@ def main() -> None:
     # The window only shows pages of this computer. Without this, on Windows it first waits for the automatic proxy
     # configuration, which takes half a minute when a company server cannot be reached.
     os.environ.setdefault('WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS', '--no-proxy-server')
-    try:
-        import webview
-    except ImportError:
-        sys.exit('The desktop app needs pywebview: pip install "antenati[desktop]"')
+    import webview
+    from webview.errors import WebViewException
 
     from antenati.desktop import settings
     from antenati.desktop.api import Api
@@ -81,7 +79,11 @@ def main() -> None:
         window.confirm_close = api.busy()  # read by pywebview just after this event
 
     window.events.closing += ask_if_busy
-    webview.start()
-    api.close()
-    server.shutdown()
-    alone.close()
+    try:
+        webview.start()
+    except WebViewException as e:  # Linux without Qt or GTK
+        sys.exit(f'The window cannot be opened: {e}\nOn Linux: pip install "antenati[qt]"')
+    finally:
+        api.close()
+        server.shutdown()
+        alone.close()

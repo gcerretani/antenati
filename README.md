@@ -39,8 +39,7 @@ pip install antenati
 This installs both:
 
 - `antenati` — command-line interface;
-- `antenati-gui` — Tk desktop interface.
-- `antenati-desktop` — new desktop app, in preview: your registers, the surname search and the page images in one window. It needs `pip install "antenati[desktop]"` and, on macOS, Safari 16 or later.
+- `antenati-gui` — desktop app: your registers, the surname search and the page images in one window. On Linux it also needs Qt: `pip install "antenati[qt]"`. On macOS it needs Safari 16 or later.
 
 To upgrade an existing PyPI installation:
 
@@ -79,7 +78,7 @@ https://antenati.cultura.gov.it/ark:/12657/an_ua19944535/w9DWR8x
 
 ### 2. Download it
 
-- **Desktop app** — paste the URL into **Gallery or manifest URL** and click **Download**.
+- **Desktop app** — in **Add a register**, paste the URL and press **Download**.
 - **Command line**:
 
   ```text
@@ -101,7 +100,7 @@ archivio-di-stato-di-lucca-stato-civile-napoleonico-viareggio-1807-matrimoni-199
 └── .antenati-index.json
 ```
 
-By default the folder is created in the current directory; use `-o`/`--output` (or the GUI's **Save in**) to choose an exact destination. See "Output files and resume" below for what the two hidden files are for.
+By default the folder is created in the current directory; use `-o`/`--output` (or **Save in** in the desktop app) to choose an exact destination. See "Output files and resume" below for what the two hidden files are for.
 
 ## Everyday use
 
@@ -196,27 +195,9 @@ The guide has [workflows and example prompts](https://gcerretani.github.io/anten
 
 Press Ctrl+C to stop. The same command later continues from there, because answers already received are kept on your computer and not paid for again. The exit code is `0` if every page was read, `1` if some were not, `130` if you stopped it. Scripts need `--yes`, and can use `--format json`. See [SECURITY.md](https://github.com/gcerretani/antenati/blob/master/SECURITY.md) for where images, keys and answers go.
 
-## Classic desktop app
+## Desktop app
 
-The installers contain the new app, described in the [guide](https://gcerretani.github.io/antenati/en/app/). The previous one, only for downloading, comes with `pip install antenati`:
-
-```text
-antenati-gui
-```
-
-![GUI Screenshot](https://raw.githubusercontent.com/gcerretani/antenati/master/docs/gui_screenshot.png)
-
-Paste a gallery or manifest URL. When you leave the field (or press Enter), the **Register** panel on the right shows the register's metadata and page count, so you can check it is the right one before downloading. Then set:
-
-- **Size (px)** / **Maximum size** — keep **Maximum size** checked (the default) for full resolution, or clear it to choose a pixel size.
-- **First page** / **Last page** — zero-based; **Last page** is excluded.
-- **Workers** — concurrent image downloads.
-- **Filenames** — include archive/image IDs.
-- **Existing files** — `ask`, `error`, `overwrite`, `skip` or `resume`.
-
-The **Destination** panel keeps a fixed **Save in** base folder. With **Create a separate folder for each register** enabled (the default), each register gets its own metadata-derived subfolder without the base path ever changing, so consecutive downloads land side by side instead of nesting into each other. Use **Change…** to pick another base folder, or clear the checkbox to save directly into the selected folder.
-
-The desktop app runs the same download engine, validation and reporting as the command line, except for the `--dry-run` preview, which is CLI-only for now.
+It opens from the Start menu or the applications folder, or with `antenati-gui`. It keeps the list of your registers, downloads and searches them in the background, and shows every result beside the image of its page. The [guide](https://gcerretani.github.io/antenati/en/app/) explains it step by step.
 
 ## Language
 

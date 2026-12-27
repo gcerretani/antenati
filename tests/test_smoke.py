@@ -35,16 +35,16 @@ def test_antentati_downloader_alias_emits_deprecation_warning() -> None:
 
 
 def test_gui_version_flag_prints_version_without_creating_a_window(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
-    pytest.importorskip('tkinter')
-    import antenati.gui
-    import antenati.gui.app as gui_app
+    import webview
 
-    def _fail_if_called() -> None:
-        raise AssertionError('the --version flag must not start the Tk event loop')
+    import antenati.desktop
 
-    monkeypatch.setattr(gui_app, 'main', _fail_if_called)
-    monkeypatch.setattr(sys, 'argv', ['antenati_gui', '--version'])
+    def _fail_if_called(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError('the --version flag must not open a window')
 
-    antenati.gui.main()
+    monkeypatch.setattr(webview, 'create_window', _fail_if_called)
+    monkeypatch.setattr(sys, 'argv', ['antenati-gui', '--version'])
+
+    antenati.desktop.main()
 
     assert capsys.readouterr().out.strip() == antenati.__version__

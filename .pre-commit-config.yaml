@@ -23,6 +23,6 @@ repos:
     rev: v1.19.1
     hooks:
       - id: mypy
-        files: ^(src/antenati/.*\.py|antenati_gui\.py)$
+        files: ^src/antenati/.*\.py$
         additional_dependencies:
           - types-requests
