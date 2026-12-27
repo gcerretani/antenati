@@ -25,9 +25,14 @@ def list_command(
     to_judge: Annotated[bool, typer.Option('--to-judge', help=_('Only those with results still to judge'))] = False,
     never_searched: NeverOption = False,
     partly_read: Annotated[bool, typer.Option('--partly-read', help=_('Only those read in part'))] = False,
+    unfinished: Annotated[bool, typer.Option('--unfinished', help=_('Only those with a search that was interrupted'))] = False,
     output_format: FormatOption = OutputFormat.TEXT,
 ) -> None:
-    only = [name for name, wanted in (('to_judge', to_judge), ('never_searched', never_searched), ('partly_read', partly_read)) if wanted]
+    only = [
+        name
+        for name, wanted in (('to_judge', to_judge), ('never_searched', never_searched), ('partly_read', partly_read), ('unfinished', unfinished))
+        if wanted
+    ]
     # Without conditions the damaged ones are shown too.
     registers = library.matching(archive, place, only) if archive or place or only else library.registers()
     if output_format is OutputFormat.JSON:

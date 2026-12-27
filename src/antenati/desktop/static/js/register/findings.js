@@ -31,12 +31,13 @@ function detailsOf(act) {
   const written = act.people.length === 1 && act.people[0].role, role = written && !VAGUE.includes(written.toLowerCase()) && written.replace(/^compare$/i, 'padrino (compare)');  // alone, it reads as a verb
   return [role, act.event, act.date, act.number && t('no. {number}', act)].filter(Boolean).join(', ');
 }
-const notRead = f => f.reread ? t('Seen once, not found when reading again') : t('Seen once, not read again');
+const notRead = f => f.status === 'confirmed' ? t('Surname read twice.') : f.reread ? t('Seen once, not found when reading again') : t('Seen once, not read again');
 /** On one line, for where there is little room. */
 export const details = f => !f.acts.length ? notRead(f) : f.acts.length === 1 ? detailsOf(f.acts[0]) : tn(f.acts.length, '{count} record', '{count} records');
-/** Each act by itself: who, what and when, and with `others` who else is named in it. */
-export const records = (f, { others = false } = {}) => !f.acts.length ? [el('b', {}, person(f)), el('small', {}, notRead(f))]
-  : f.acts.map(act => el('span.record', {}, el('b', {}, namesOf(act)), el('small', {}, detailsOf(act)), others && act.others.length > 0 && el('small.others', {}, `${t('With')} ${act.others.join(', ')}`)));
+/** Each act by itself: who, what and when, and with `others` who else is named in it. Beyond `most` acts, how many more, or with `rest` who. */
+export const records = (f, { others = false, most = Infinity, rest = false } = {}) => !f.acts.length ? [el('b', {}, person(f)), el('small', {}, notRead(f))]
+  : [...f.acts.slice(0, most).map(act => el('span.record', {}, el('b', {}, namesOf(act)), el('small', {}, detailsOf(act)), others && act.others.length > 0 && el('small.others', {}, `${t('With')} ${act.others.join(', ')}`))),
+    f.acts.length > most && el('small.record', {}, rest ? `${t('Also')}: ${f.acts.slice(most).map(namesOf).join(', ')}` : tn(f.acts.length - most, 'and {count} more record', 'and {count} more records'))];
 export function agentNote(f, tag = 'p') {
   const m = f.marks.agent;
   return m && el(`${tag}.soft`, {}, `${t('An AI agent says')}: ${markName(m.mark, f)}${m.note ? `. ${m.note}` : ''}`);

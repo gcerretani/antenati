@@ -26,7 +26,7 @@ antenati does not search the portal: the user must give the URL of a register, o
 
 ## Before searching
 
-Look at `results` first: `pages_read` and `pages_missing` say which pages were and were not searched for each surname; `unfinished` is a search that was interrupted. In the dry run, `already_read` lists the pages that this service has already answered, normally not sent again; with a subscription there is no cost, only quota (see `check`).
+Look at `results` first: `pages_read` and `pages_missing` say which pages were and were not searched for each surname; `unfinished` lists the searches that were interrupted. In the dry run, `already_read` lists the pages that this service has already answered, normally not sent again; with a subscription there is no cost, only quota (see `check`).
 
 Pages leave the computer, and may cost money. Run `--dry-run` and tell the user the recipient, the number of pages and the cost, unless they already agreed. `--yes` only skips the question of the program, not this one. If a key is missing, ask the user to run `antenati key save` in their own terminal: never ask for the key in the conversation. Keep `--max-cost` (0.50 USD by default) unless the user raises it; it does nothing with a subscription, where the quota is the limit.
 
@@ -34,7 +34,7 @@ Try a few pages first with `--pages 1-10`. Pages count from 1 in the whole regis
 
 A search takes from 10 to 30 seconds a page, with 4 pages at a time: run long ones in the background. `--progress` writes a JSON line on stderr for each page. Running the same command again continues, without paying twice for the answers already received.
 
-`register list` places each register as the portal does: `context` is `[archive, collection, place]`, empty for a folder of photos, then `kind` and `year`. The same town may be under more than one archive: choose with `--place`. Narrow the list with `--archive`, `--place`, `--to-judge`, `--never-searched` and `--partly-read`. `register search` sends only the pages this service has not read yet for these surnames, asks consent once and shares one `--max-cost`: show the user its `--dry-run` first. In its plan, `folders_missing` and `unreadable` are the registers left out. With `--never-searched` it still continues the same search where it was interrupted. If an error stops it halfway, `result.registers` has what was already read and `result.error` the reason.
+`register list` places each register as the portal does: `context` is `[archive, collection, place]`, empty for a folder of photos, then `kind` and `year`. The same town may be under more than one archive: choose with `--place`. Narrow the list with `--archive`, `--place`, `--to-judge`, `--never-searched` and `--partly-read`, `--unfinished`. `register search` sends only the pages this service has not read yet for these surnames, asks consent once and shares one `--max-cost`: show the user its `--dry-run` first. In its plan, `folders_missing` and `unreadable` are the registers left out. With `--never-searched` it still continues the same search where it was interrupted. If an error stops it halfway, `result.registers` has what was already read and `result.error` the reason.
 
 With many registers, `--quick` makes a cheap first pass: same pages flagged, but all `to_check` and never confirmed. Then search in full, with the same service and without `--quick`, only the registers or the `--pages` worth it: the first look is not paid for again.
 

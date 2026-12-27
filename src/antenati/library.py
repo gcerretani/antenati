@@ -287,27 +287,47 @@ def save_search(folder: Path, reader: str, surnames: list[str], findings: list[d
                 outcome[key] = _newer(outcome.get(key), found.get((file, key)))
 
 
+def _same_search(a: dict[str, Any], b: dict[str, Any]) -> bool:
+    return all(a[k] == b[k] for k in ('reader', 'surnames', 'quick'))
+
+
 def begin_search(folder: Path, reader: str, surnames: list[str], files: list[str], *, quick: bool = False) -> None:
-    """Keep the request, so that a search that is interrupted, even by closing the program, can be continued."""
+    """Keep the request, so that a search that is interrupted, even by closing the program, can be continued. The others not finished stay too."""
+    new = {'reader': reader, 'surnames': surnames, 'files': files, 'quick': quick, 'at': _now()}
     with _edit(folder) as data:
-        data['request'] = {'reader': reader, 'surnames': surnames, 'files': files, 'quick': quick, 'at': _now()}
+        others = []
+        for old in data.get('requests', []):
+            if not (left := _still_to_read(data, old)):
+                continue
+            if _same_search(old, new):
+                new['files'] = [*files, *(f for f in left if f not in files)]
+            else:
+                others.append(old)
+        data['requests'] = [*others, new]
 
 
-def drop_request(folder: Path) -> None:
-    """The user does not want to continue the last search."""
+def drop_request(folder: Path, index: int = -1) -> None:
+    """The user does not want to continue a search: `index` is its place in `unfinished`."""
     with _edit(folder) as data:
-        data.pop('request', None)
+        left = _unfinished(data, _numbers(folder))
+        if left:
+            data['requests'] = [r for r in data['requests'] if not _same_search(r, left[index])]
 
 
-def _unfinished(data: dict[str, Any], numbers: dict[str, int]) -> dict[str, Any] | None:
-    """What the last search asked for and did not get."""
+def _still_to_read(data: dict[str, Any], request: dict[str, Any]) -> list[str]:
+    done = _read_files(data, request['reader'], request['surnames'], quick=request['quick'])
+    return [f for f in request['files'] if f not in done]
+
+
+def _unfinished(data: dict[str, Any], numbers: dict[str, int]) -> list[dict[str, Any]]:
+    """The searches that did not get all they asked for, the last one at the end."""
     from antenati.search.pages import page_ranges
 
-    if not (request := data.get('request')):
-        return None
-    done = _read_files(data, request['reader'], request['surnames'], quick=request['quick'])
-    left = [numbers[f] for f in request['files'] if f in numbers and f not in done]
-    return {**{k: request[k] for k in ('reader', 'surnames', 'quick', 'at')}, 'pages': page_ranges(left)} if left else None
+    out = []
+    for request in data.get('requests', []):
+        if left := [numbers[f] for f in _still_to_read(data, request) if f in numbers]:
+            out.append({**{k: request[k] for k in ('reader', 'surnames', 'quick', 'at')}, 'pages': page_ranges(left)})
+    return out
 
 
 def _newer(old: dict[str, Any] | None, new: dict[str, Any] | None) -> dict[str, Any] | None:
@@ -497,6 +517,7 @@ ONLY: dict[str, Callable[[dict[str, Any]], bool]] = {
     'to_judge': lambda r: r['to_judge'] + r['later'] > 0,
     'never_searched': lambda r: not r['surnames'],
     'partly_read': lambda r: bool(r['partly_read']),
+    'unfinished': lambda r: r['unfinished'],
 }
 
 
@@ -556,6 +577,7 @@ def _row(path: Path, *, hidden: bool = False) -> dict[str, Any] | None:
             'surnames': [],
             'searched': [],
             'partly_read': [],
+            'unfinished': False,
             **nothing,
             'used': when,
         }
@@ -589,6 +611,7 @@ def _row(path: Path, *, hidden: bool = False) -> dict[str, Any] | None:
         'id': path.stem,
         'folder': data['folder'],
         'exists': exists,
+        'unfinished': exists and bool(data.get('requests')) and bool(_unfinished(data, _numbers(folder))),
         **about,
         'url': known.get('url'),  # where the rest of it can be downloaded from
         'surnames': list(data['surnames'].values()),

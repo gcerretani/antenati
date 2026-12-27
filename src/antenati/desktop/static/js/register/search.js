@@ -69,7 +69,8 @@ export class SearchPanel {
   }
 
   waiting() {
-    return el('div.panel.stack', { 'data-waiting': true }, el('h2', {}, t('Waiting for its turn')), el('p', {}, t('Another register is being searched. This one comes next, by itself.')));
+    return el('div.panel.stack', { 'data-waiting': true }, el('h2', {}, t('Waiting for its turn')), el('p', {}, t('Another register is being searched. This one comes next, by itself.')),
+      el('div', {}, el('button.b', { type: 'button', onclick: async () => { if (await act('leave_queue', { register: this.id }) !== undefined) await this.screen.refresh(); } }, icon('remove'), t('Take it out of the queue'))));
   }
 
   // How it ended
@@ -88,12 +89,19 @@ export class SearchPanel {
       r.complete && !total && el('div', {}, el('button.b', { type: 'button', onclick: () => { this.prefill({ ...request, surnames: [] }); } }, t('Try another spelling'))));
   }
 
-  // A search that did not reach the end, even if the app was closed in the meantime.
+  // Searches that did not reach the end, even if the app was closed in the meantime.
   unfinished() {
-    const request = this.screen.data.results.unfinished;
-    if (!request || !this.screen.data.exists) return null;
-    const drop = async () => { if (await act('drop_request', { register: this.screen.data.id }) !== undefined) { this.screen.data.results.unfinished = null; this.draw(); this.screen.drawSide(); } };
-    return [el('p', {}, tn(countPages(request.pages), 'The search for {names} is not finished: {count} page is still to be read.', 'The search for {names} is not finished: {count} pages are still to be read.', { names: request.surnames.join(', ') })),
-      el('div.row', {}, el('button.b', { type: 'button', onclick: () => this.prefill(request) }, t('Continue')), el('button.b.plain', { type: 'button', onclick: drop }, t('Leave it')))];
+    const { data } = this.screen;
+    if (!data.exists || !data.results.unfinished.length) return null;
+    const drop = async index => {
+      if (await act('drop_request', { register: data.id, index }) === undefined) return;
+      data.results.unfinished.splice(index, 1);
+      this.draw(); this.screen.drawSide();
+    };
+    return data.results.unfinished.map((request, index) => {
+      const names = request.surnames.join(', ');
+      return el('div.unfinished', {}, el('p', {}, tn(countPages(request.pages), 'The search for {names} is not finished: {count} page is still to be read.', 'The search for {names} is not finished: {count} pages are still to be read.', { names })),
+        el('div.row', {}, el('button.b', { type: 'button', 'aria-label': `${t('Continue')}: ${names}`, onclick: () => this.prefill(request) }, t('Continue')), el('button.b.plain', { type: 'button', 'aria-label': `${t('Leave it')}: ${names}`, onclick: () => drop(index) }, t('Leave it'))));
+    });
   }
 }

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The review one at a time: one question for each result, and at the end what came out of it.
 import { $, el, fill, icon } from '../dom.js';
+import { app } from '../state.js';
 import { t, tn } from '../text.js';
 import { announce } from '../widgets.js';
 import { exportResults } from '../registers.js';
@@ -38,8 +39,13 @@ export class Review {
     this.go(this.who ? at : at + 1);
   }
 
+  /** The user turned the page, perhaps because the act goes on there. */
+  away() { return Boolean(this.finding && !this.who && this.screen.page !== this.finding.page); }
+  comeBack() { this.screen.choose(this.finding); }
+
   /** While it asks which of them: a figure ticks a person, Enter goes on. */
   keyPressed({ key, target }) {
+    if (key.toLowerCase() === 'z' && this.away()) { this.comeBack(); return true; }
     if (!this.who) return false;
     if (key === 'Enter' && !target.closest('button, a')) { this.go(this.at + 1); return true; }
     const box = [...this.screen.side.querySelectorAll('.which input')][Number(key) - 1];
@@ -68,11 +74,12 @@ export class Review {
     const evidence = { confirmed: t('Surname read twice.'), similar: t('Similar surname: compare it with the image.'), to_check: t('Seen only once: it may be a mistake.') }[f.status];
     fill(side, top, el('div.ask', {},
       el('p.soft', {}, t('{at} of {all}, page {page}', { at: this.at + 1, all: this.ids.length, page: f.page })),
-      el('h1', { tabindex: -1, 'data-landing': true, 'data-key': 'question' }, !f.acts.length ? t('Do you read {surname} on this page?', f) : many(f) ? t('Is anyone here who you are looking for?') : t('{person}: is this who you are looking for?', { person: person(f) })),
+      el('h1', { tabindex: -1, 'data-landing': true, 'data-key': 'question' }, !f.acts.length ? t('Do you read {surname} on page {page}?', f) : many(f) ? t('Is anyone here who you are looking for?') : t('{person}: is this who you are looking for?', { person: person(f) })),
       el('div.records', {}, records(f, { others: true })), agentNote(f),
       el('p', { class: f.status === 'confirmed' ? 'note good' : 'note warn' }, evidence),
       screen.toFind() && el('p.where', {}, t('Where it is written on the page is not known.'), ' ', el('button.b', { type: 'button', disabled: Boolean(screen.finding_name), title: screen.findHint(), onclick: () => screen.findName() }, icon('target'), screen.finding_name ? t('Looking for it…') : t('Find the name'))),
-      screen.markButtons(m => this.answer(m), { keys: true }),
+      el('div.answers', {}, this.away() && el('div.note.stack', {}, el('p', {}, t('You are looking at page {number}, the question is about page {page}.', { number: screen.page, page: f.page })), el('div', {}, el('button.b', { type: 'button', onclick: () => this.comeBack() }, icon('back'), t('Back to page {page}', f), app.state.settings.shortcuts && el('kbd', { 'aria-hidden': 'true' }, 'Z')))),
+        screen.markButtons(m => this.answer(m), { keys: true })),
       el('div.row', {}, el('button.b.plain', { type: 'button', disabled: this.at === 0, onclick: () => this.go(this.at - 1) }, t('Previous')), el('button.b.plain', { type: 'button', onclick: () => this.go(this.at + 1) }, t('Skip'))),
       undo, el('p.hint', {}, t('A record may continue on the next page.'))));
   }

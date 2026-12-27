@@ -223,6 +223,7 @@ export class RegisterScreen extends Screen {
     small?.scrollIntoView({ block: 'nearest', inline: 'center' });
     if (inStrip) small?.focus({ preventScroll: true });
     this.drawAbout(); this.drawNames();
+    if (this.review?.away() !== this.wasAway) { this.wasAway = this.review?.away(); if (this.review) this.drawSide(); }
   }
 
   // The row of small pages: which one is on screen, which ones have results, and which ones nobody has read.

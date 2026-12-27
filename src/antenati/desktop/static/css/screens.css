@@ -90,7 +90,11 @@ form:has(> .how[open]) > .sending { position: static; }  /* it would cover the o
 /* The review one at a time */
 .ask { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .ask h1 { font-size: 24px; overflow-wrap: anywhere; }
-.ask > .b { min-height: 50px; font-size: 16px; } .ask > .b kbd { margin-left: auto; margin-right: -4px; } .ask > .b:has(kbd) { justify-content: start; }
+.ask > .b, .answers .b { min-height: 50px; font-size: 16px; } .ask > .b kbd, .answers kbd { margin-left: auto; margin-right: -4px; } .ask > .b:has(kbd), .answers .b:has(kbd) { justify-content: start; }
+.unfinished:not(:first-child) { margin-top: 14px; }
+.answers { display: grid; gap: 10px; position: sticky; bottom: -40px; padding: 10px 0; background: var(--paper); }  /* always at hand, however many people there are */
+.reviewing .side { scroll-padding-bottom: 230px; }
+@media (max-height: 620px) { .answers { position: static; } }
 .ask > .row { justify-content: space-between; }
 .undo { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); color: var(--soft); font-size: 14px; }
 .found { display: grid; gap: 10px; } .found small { display: block; color: var(--soft); font-size: 14px; }
@@ -145,7 +149,7 @@ form:has(> .how[open]) > .sending { position: static; }  /* it would cover the o
 @media (max-width: 900px) { .register { grid-template-columns: 300px minmax(0, 1fr); } .side { padding: 16px 14px 30px; } }
 /* Too small for two columns, such as with the text enlarged to 200%: one column that scrolls, where nothing has a fixed height */
 @media (max-width: 760px), (max-height: 460px) {
-  .choice { position: static; }
+  .choice, .answers { position: static; }
   .registers .choosing .main { grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 9px 4px; } .registers .choosing .main > img, .registers .choosing .main > .none { display: none; } .registers .choosing .counts { grid-column: 1; }
   .registers b, .tag { overflow-wrap: anywhere; white-space: normal; }
   .register { display: block; height: auto; overflow: visible; }

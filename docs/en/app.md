@@ -18,7 +18,7 @@ Open the register, press **Search for surnames** and write them separated by com
 
 ## 4. Review the results
 
-Press **Review one at a time**: for each result you see the page with the name highlighted and answer **Right person**, **Not this one** or **Not sure yet**. You can always undo.
+Press **Review one at a time**: for each result you see the page with the name highlighted and answer **Right person**, **Not this one** or **Not sure yet**. You can always undo. If a page names several people with that surname, the app asks which ones: tick them with the figures and press Enter.
 
 - **Read twice** are the surest: a second reading, made without being told your surnames, found them too.
 - **Similar readings** are surnames one letter away.
@@ -28,7 +28,7 @@ The highlighted place is approximate. At the end you can save the results in a f
 
 ## When there are many registers
 
-**My registers** follows the portal: archive, collection, place. **Search here** looks for the same surnames in a whole archive, with one confirmation. **Surnames** shows where each surname was found, where it was not seen and where nobody has looked for it.
+**My registers** follows the portal: archive, collection, place. **Search here** looks for the same surnames in a whole archive, with one confirmation; with **Choose several** you decide which registers to search or to take off the list. Searches that were stopped are marked **Search to finish**. **Surnames** shows where each surname was found, where it was not seen and where nobody has looked for it.
 
 ![The list of registers, in order of archive](images/registers.png)
 
@@ -44,4 +44,4 @@ The highlighted place is approximate. At the end you can save the results in a f
 | ++ctrl+z++ | undo the last judgement |
 | ++question++ | show all the keys |
 
-Light or dark colours follow the system; change them in **About**.
+Light or dark colours follow the system; change them in **About**, where the single keys can also be turned off.

@@ -36,7 +36,7 @@ function coverage(screen) {
   const { results, pages, total } = screen.data, groups = new Map();
   for (const name of Object.keys(results.pages_read)) {
     const missing = results.pages_missing[name] ?? '';
-    if (results.unfinished?.surnames.includes(name)) continue;  // the search panel offers to continue it
+    if (results.unfinished.some(r => r.surnames.includes(name))) continue;  // the search panel offers to continue it
     groups.set(missing, [...groups.get(missing) ?? [], name]);
   }
   const lines = [...groups].map(([missing, names]) => {
@@ -90,7 +90,7 @@ function list(screen) {
 function item(screen, f, reachable) {
   const chosen = f.id === screen.finding?.id, mark = markOf(f);
   return el('li', {}, el('button', { type: 'button', 'data-key': `result-${f.id}`, tabindex: reachable ? 0 : -1, class: mark === 'no' ? 'done-no' : '', 'aria-current': chosen ? 'true' : null, onclick: () => screen.choose(f) },
-    mark === 'no' ? icon('remove') : icon(f.status), el('span', {}, records(f, { others: chosen }), chosen && agentNote(f, 'small'),
+    mark === 'no' ? icon('remove') : icon(f.status), el('span', {}, records(f, { others: chosen, most: 3, rest: chosen }), chosen && agentNote(f, 'small'),
       mark && el(`span.tag.${mark}`, {}, mark === 'yes' && chosenOf(f).length ? chosenOf(f).map(p => p.name).join(', ') : markName(mark, f)), !screen.known.has(f.id) && el('span.tag.new', {}, t('New'))),
     el('small', {}, t('page {page}', f))),
     chosen && mark === 'yes' && many(f) && whichOnes(f, async people => { await screen.mark(f, 'yes', people); screen.drawSide(); }));

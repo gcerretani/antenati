@@ -176,8 +176,13 @@ class Api:
         self.searches.drop_register(register)
 
     @action
-    def drop_request(self, register: str) -> None:
-        library.drop_request(library.folder_of(register))
+    def drop_request(self, register: str, index: int = -1) -> None:
+        library.drop_request(library.folder_of(register), index)
+
+    @action
+    def leave_queue(self, register: str) -> None:
+        """The search of a register that waits for its turn is not made now: it is kept among those to finish."""
+        self.searches.drop_register(register)
 
     @action
     def open_folder(self, register: str) -> None:

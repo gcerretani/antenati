@@ -7,7 +7,7 @@ import { call, openWebsite } from '../api.js';
 import { announce, skeleton } from '../widgets.js';
 import { Screen } from '../screen.js';
 import { app, isRunning, isWaiting, saveSettings } from '../state.js';
-import { complete, findFolder, goTo, pagesText, registerMenu } from '../registers.js';
+import { complete, findFolder, goTo, pagesText, registerMenu, removeMany } from '../registers.js';
 import { archive, group, kindAndYear, plain, years } from '../grouping.js';
 import { SERVICES, checking, readiness, readinessText } from '../services.js';
 
@@ -20,6 +20,7 @@ const FILTERS = {
   to_judge: { name: () => t('To judge'), keep: r => r.to_judge + r.later > 0 },
   never: { name: () => t('Never searched'), keep: r => !r.damaged && !r.surnames.length },
   partly: { name: () => t('Read in part'), keep: r => r.partly_read.length > 0 },
+  unfinished: { name: () => t('To finish'), keep: r => r.unfinished && !isRunning('search', r.id) && !isWaiting('search', r.id) },
   missing: { name: () => t('Without folder'), keep: r => !r.exists },
 };
 // Kept while the app is open: whoever comes back from a register finds the list as it was.
@@ -84,7 +85,8 @@ export class RegistersScreen extends Screen {
     const { registers } = this, first = registers.find(r => r.exists), service = app.state.settings.service;
     const state = el('small', {}, checking(service)), reader = el('li', {}, el('div', {}, el('b', {}, t('Choose who reads the pages')), state), el('a.b', { href: '#readers' }, t('Choose')));
     readiness(service).then(r => {
-      state.textContent = `${SERVICES[service]().name}: ${readinessText(r)}`;
+      const { name } = SERVICES[service](), text = readinessText(r);
+      state.textContent = text.startsWith(name) ? text : `${name}: ${text}`;
       reader.classList.toggle('done', r.ready);
     });
     return el('ol.steps', {},
@@ -173,6 +175,7 @@ export class RegistersScreen extends Screen {
     const tags = r.damaged ? [] : [
       isRunning('search', r.id) && el('span.tag.todo', {}, t('Searching')),
       isWaiting('search', r.id) && el('span.tag', {}, t('In the queue')),
+      FILTERS.unfinished.keep(r) && el('span.tag.later', {}, t('Search to finish')),
       r.right > 0 && el('span.tag.yes', {}, tn(r.right, '{count} right', '{count} right ones')),
       r.to_judge > 0 && el('span.tag.todo', {}, t('{count} to judge', { count: r.to_judge })),
       r.later > 0 && el('span.tag.later', {}, t('{count} not sure', { count: r.later })),
@@ -221,6 +224,7 @@ export class RegistersScreen extends Screen {
     fill(this.bar, el('span.grow', { role: 'status' }, count ? tn(count, '{count} register chosen', '{count} registers chosen') : t('Tick the registers, or a whole group.'), hidden > 0 && `. ${t('Not visible with these filters: {count}.', { count: hidden })}`),
       hidden > 0 && el('button.b.plain', { type: 'button', onclick: () => this.showAll() }, t('Show them all')),
       count > 0 && el('button.b.plain', { type: 'button', onclick: () => { app.selection.clear(); this.drawList(); this.nearest('input')?.focus(); } }, t('Clear')),
+      count > 0 && el('button.b', { type: 'button', onclick: () => removeMany(this.registers.filter(r => app.selection.has(r.id)), async () => { app.selection.clear(); selecting = false; await this.refresh(); }) }, icon('remove'), t('Take off the list')),
       el('button.b.main', { type: 'button', disabled: !count, onclick: () => { selecting = false; location.hash = '#search'; } }, icon('search'), t('Search for surnames')));
   }
 

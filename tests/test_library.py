@@ -281,13 +281,25 @@ def test_an_interrupted_search_is_remembered(folder: Path) -> None:
     files = ['pag-1.jpg', 'pag-2.jpg', 'pag-3.jpg']
     library.begin_search(folder, 'claude', ['Rossi'], files)
     library.save_search(folder, 'claude', ['Rossi'], [], files[:1])
-    left = library.results(folder)['unfinished']
-    assert left is not None and (left['reader'], left['surnames'], left['pages'], left['quick']) == ('claude', ['Rossi'], '2-3', False)
+    [left] = library.results(folder)['unfinished']
+    assert (left['reader'], left['surnames'], left['pages'], left['quick']) == ('claude', ['Rossi'], '2-3', False)
     library.save_search(folder, 'claude', ['Rossi'], [], files[1:])
-    assert library.results(folder)['unfinished'] is None
+    assert library.results(folder)['unfinished'] == []
     library.begin_search(folder, 'codex', ['Rossi'], files)
     library.drop_request(folder)
-    assert library.results(folder)['unfinished'] is None
+    assert library.results(folder)['unfinished'] == []
+
+
+def test_several_interrupted_searches_are_kept(folder: Path) -> None:
+    library.begin_search(folder, 'claude', ['Rossi'], ['pag-1.jpg', 'pag-2.jpg'])
+    library.begin_search(folder, 'claude', ['Verdi'], ['pag-1.jpg'])
+    library.begin_search(folder, 'claude', ['Rossi'], ['pag-3.jpg'])  # the same search, on other pages
+    assert [(r['surnames'], r['pages']) for r in library.results(folder)['unfinished']] == [(['Verdi'], '1'), (['Rossi'], '1-3')]
+    assert library.registers()[0]['unfinished']
+    library.drop_request(folder, 0)
+    assert [r['surnames'] for r in library.results(folder)['unfinished']] == [['Rossi']]
+    library.save_search(folder, 'claude', ['Rossi'], [], ['pag-1.jpg', 'pag-2.jpg', 'pag-3.jpg'])
+    assert not library.registers()[0]['unfinished']
 
 
 def test_a_register_taken_off_the_list_can_be_put_back(folder: Path) -> None:

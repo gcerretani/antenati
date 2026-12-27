@@ -5,7 +5,7 @@ import { $, el } from './dom.js';
 import { t, tn } from './text.js';
 import { act } from './api.js';
 import { ask, menuButton, toast } from './widgets.js';
-import { isRunning, poll } from './state.js';
+import { isRunning, isWaiting, poll } from './state.js';
 
 /** Show a screen, drawing it again if it is already there. */
 export function goTo(hash) { if (location.hash === hash) dispatchEvent(new Event('hashchange')); else location.hash = hash; }
@@ -32,11 +32,16 @@ export async function exportResults(register) {
 /** Take a register off the list, after saying what happens to images, results and marks. `after` runs when it is done or undone. */
 export async function remove(register, after) {
   if (isRunning('search', register.id) || isRunning('download', register.id)) { toast(t('Wait for the current operation to finish.')); return; }
-  const forGood = el('input', { type: 'checkbox', onchange: () => { $('#dialog .danger').textContent = forGood.checked ? t('Delete for good') : t('Take off the list'); } });
+  const kept = t('The images stay in their folder. Results and marks come back if you add the register again.'), says = el('p', {}, kept);
+  const forGood = el('input', { type: 'checkbox', onchange: () => {
+    $('#dialog .danger').textContent = forGood.checked ? t('Delete for good') : t('Take off the list');
+    says.textContent = forGood.checked ? t('The images stay in their folder. Results and marks are deleted, and cannot be recovered.') : kept;
+  } });
   const agreed = await ask({
     title: t('Take {title} off the list?', register), yes: t('Take off the list'), danger: true,
     body: el('div.stack', {},
-      !register.damaged && el('p', {}, t('The images stay in their folder. Results and marks come back if you add the register again.')),
+      !register.damaged && says,
+      isWaiting('search', register.id) && el('p', {}, t('Its search, which is waiting for its turn, will not be made.')),
       register.damaged && el('p', {}, t('The file is kept with another name, in case it can be repaired.')),
       !register.damaged && register.surnames.length > 0 && el('label.check', {}, forGood, t('Also delete results and marks for good'))),
   });
@@ -47,6 +52,22 @@ export async function remove(register, after) {
   await after();
   const rows = document.querySelectorAll('.registers a.main');  // the focus goes to the one that took its place
   (rows[Math.min(at, rows.length - 1)] ?? $('#view h1'))?.focus();
+}
+
+/** The same for those that were ticked in the list. */
+export async function removeMany(registers, after) {
+  const free = registers.filter(r => !isRunning('search', r.id) && !isRunning('download', r.id));
+  if (!free.length) { toast(t('Wait for the current operation to finish.')); return; }
+  const agreed = await ask({
+    title: tn(free.length, 'Take {count} register off the list?', 'Take {count} registers off the list?'), yes: t('Take off the list'), danger: true,
+    body: el('p', {}, t('The images stay in their folder. Results and marks come back if you add the register again.')),
+  });
+  if (!agreed) return;
+  const gone = [];
+  for (const { id } of free) { if (await act('forget', { register: id, delete_results: false }) === undefined) break; gone.push(id); }
+  toast(tn(gone.length, '{count} register taken off the list.', '{count} registers taken off the list.'), gone.length > 0 && { label: t('Put them back'), run: async () => { for (const register of gone) await act('restore', { register }); await after(); } });
+  await after();
+  $('#view h1')?.focus();
 }
 
 /** The "…" button of a register. */

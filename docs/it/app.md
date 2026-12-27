@@ -18,7 +18,7 @@ Apri il registro, premi **Cerca cognomi** e scrivili separati da virgole. Il pul
 
 ## 4. Rivedi i risultati
 
-Premi **Rivedi uno alla volta**: per ogni risultato vedi la pagina con il nome evidenziato e rispondi **Persona giusta**, **Persona sbagliata** o **Non so ancora**. Si può sempre annullare.
+Premi **Rivedi uno alla volta**: per ogni risultato vedi la pagina con il nome evidenziato e rispondi **Persona giusta**, **Persona sbagliata** o **Non so ancora**. Si può sempre annullare. Se una pagina nomina più persone con quel cognome, l'app chiede quali sono: spuntale con i numeri e premi Invio.
 
 - **Letti due volte** sono i risultati più sicuri: li ha trovati anche una seconda lettura, fatta senza conoscere i tuoi cognomi.
 - **Letture simili** sono cognomi diversi per una lettera.
@@ -28,7 +28,7 @@ La posizione evidenziata è approssimativa. Alla fine puoi salvare i risultati i
 
 ## Quando i registri diventano molti
 
-**I miei registri** li ordina come il portale: archivio, fondo, luogo. **Cerca qui** cerca gli stessi cognomi in tutto un archivio, con una sola conferma. **Cognomi** mostra dove ogni cognome è stato trovato, dove non è stato visto e dove non è mai stato cercato.
+**I miei registri** li ordina come il portale: archivio, fondo, luogo. **Cerca qui** cerca gli stessi cognomi in tutto un archivio, con una sola conferma; con **Scegline più di uno** decidi tu quali registri cercare o togliere dall'elenco. Le ricerche fermate restano segnate come **Ricerca da finire**. **Cognomi** mostra dove ogni cognome è stato trovato, dove non è stato visto e dove non è mai stato cercato.
 
 ![L'elenco dei registri ordinato per archivio](images/registers.png)
 
@@ -44,4 +44,4 @@ La posizione evidenziata è approssimativa. Alla fine puoi salvare i risultati i
 | ++ctrl+z++ | annulla l'ultimo giudizio |
 | ++question++ | mostra tutti i tasti |
 
-I colori chiari o scuri seguono il sistema; si cambiano in **Informazioni**.
+I colori chiari o scuri seguono il sistema; si cambiano in **Informazioni**, dove puoi anche spegnere i tasti singoli.

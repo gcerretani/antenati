@@ -68,10 +68,10 @@ def _interrupted(row: dict[str, Any], reader: str, wanted: list[str]) -> bool:
     if not row['exists']:
         return False
     try:
-        request = library.results(Path(row['folder']))['unfinished']
+        requests = library.results(Path(row['folder']))['unfinished']
     except (OSError, ValueError):
         return False
-    return bool(request and request['reader'] == reader and {slugify(s) for s in request['surnames']} == {slugify(s) for s in wanted})
+    return any(r['reader'] == reader and {slugify(s) for s in r['surnames']} == {slugify(s) for s in wanted} for r in requests)
 
 
 def search_command(

@@ -19,7 +19,7 @@ export function tn(count, one, many, values = {}) {
   return t(count === 1 ? one : many, { count, ...values });
 }
 
-export const usd = value => `${value > 0 && value < .01 ? '< 0.01' : value.toFixed(2)} USD`;
+export const usd = value => { const few = value > 0 && value < .01; return `${few ? '< ' : ''}${(few ? .01 : value).toLocaleString(language, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD`; };
 const format = (when, options) => new Date(when).toLocaleString(language, options);
 export const time = when => format(when, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 export const day = when => format(when, { day: 'numeric', month: 'long', year: 'numeric' });
