@@ -8,23 +8,25 @@
 
 `antenati` downloads the digitised pages of a register from the Italian [Portale Antenati](https://antenati.cultura.gov.it/) — the state civil/parish record archive — as a folder of image files on your computer.
 
-Point it at the URL of a register you found on the portal, and it downloads that register: full resolution or a smaller size, with a desktop app or a command line, no Python required if you use the standalone app. One run always covers a single gallery/register; it never searches the portal, crawls an archive, or mirrors search results.
+Point it at the URL of a register you found on the portal, and it downloads that register: full resolution or a smaller size, with a desktop app or a command line. Then it finds your surnames in the handwritten pages. It covers the registers you choose, one at a time: it never searches the portal, crawls an archive, or mirrors search results.
+
+**Guide:** [English](https://gcerretani.github.io/antenati/en/) · [Italiano](https://gcerretani.github.io/antenati/it/)
+
+![A register open in the app: the results on the left, the page with the surname highlighted on the right](https://raw.githubusercontent.com/gcerretani/antenati/master/docs/en/images/register.png)
 
 ## Install
 
-There are several supported ways to run the program. **If you do not use Python, the standalone GUI from GitHub Releases is the simplest option.**
+### 1. Installer — recommended for most users
 
-### 1. Standalone graphical application — recommended for most users
+Open the project's [GitHub Releases](https://github.com/gcerretani/antenati/releases), choose the latest release and download the file for your operating system from **Assets**. It installs the desktop app and the `antenati` command, and does not need Python:
 
-Open the project's [GitHub Releases](https://github.com/gcerretani/antenati/releases), choose the latest release and download the archive for your operating system from **Assets**:
+- **Windows 10 and 11** — `Antenati-…-windows-x64-setup.exe`. No administrator password is needed.
+- **macOS 13 or later, Apple Silicon** — `Antenati-…-macos-arm64.dmg`: drag Antenati to Applications.
+- **Debian 12, Ubuntu 22.04, Mint 21 or later** — `antenati_…_all.deb`. On other Linux distributions use `pip`, below.
 
-- **Windows** — `antenati_gui_windows.exe.zip`; extract the ZIP and run `antenati_gui.exe`.
-- **macOS Apple Silicon** — `antenati_gui_macos-15.zip`; extract it and run `antenati_gui`.
-- **Ubuntu/Linux x86_64** — `antenati_gui_ubuntu-22.04.zip`; extract it and run `antenati_gui`.
+The files are not signed yet, so Windows and macOS ask for a confirmation the first time: see [the guide](https://gcerretani.github.io/antenati/en/install/).
 
-These are standalone applications built by the release workflow: **Python and `pip` are not required**. On macOS/Linux you may need to allow execution according to your operating system's security settings.
-
-The app tells you when a newer release is available: click **Update…** to open its download page, then replace the old executable with the new one. The check contacts GitHub at startup; set the environment variable `ANTENATI_NO_UPDATE_CHECK=1` to disable it.
+The app tells you when a newer release is available: download it and install it over the old one: registers and results stay. The check contacts GitHub at startup; set the environment variable `ANTENATI_NO_UPDATE_CHECK=1` to disable it.
 
 ### 2. Install from PyPI — recommended for Python/command-line users
 
@@ -37,7 +39,7 @@ pip install antenati
 This installs both:
 
 - `antenati` — command-line interface;
-- `antenati-gui` — Tk desktop interface.
+- `antenati-gui` — desktop app: your registers, the surname search and the page images in one window. On Linux it also needs Qt: `pip install "antenati[qt]"`. On macOS it needs Safari 16 or later.
 
 To upgrade an existing PyPI installation:
 
@@ -58,7 +60,7 @@ python -m venv .venv
 pip install -e ".[dev]"
 ```
 
-Activate the virtual environment using the command appropriate for your operating system, then run `antenati` or `antenati-gui`. This method is intended for development and testing; normal users should prefer a release executable or PyPI.
+Activate the virtual environment using the command appropriate for your operating system, then run `antenati` or `antenati-gui`. This method is intended for development and testing; normal users should prefer an installer or PyPI.
 
 Pull requests to `master` require the **CI passed** check (offline lint and test matrix) before they can be merged. The live-download canary and dependency security scan run on every push too, but are informational and don't block merging.
 
@@ -76,7 +78,7 @@ https://antenati.cultura.gov.it/ark:/12657/an_ua19944535/w9DWR8x
 
 ### 2. Download it
 
-- **Desktop app** — paste the URL into **Gallery or manifest URL** and click **Download**.
+- **Desktop app** — in **Add a register**, paste the URL and press **Download**.
 - **Command line**:
 
   ```text
@@ -98,13 +100,13 @@ archivio-di-stato-di-lucca-stato-civile-napoleonico-viareggio-1807-matrimoni-199
 └── .antenati-index.json
 ```
 
-By default the folder is created in the current directory; use `-o`/`--output` (or the GUI's **Save in**) to choose an exact destination. See "Output files and resume" below for what the two hidden files are for.
+By default the folder is created in the current directory; use `-o`/`--output` (or **Save in** in the desktop app) to choose an exact destination. See "Output files and resume" below for what the two hidden files are for.
 
 ## Everyday use
 
 | I want to... | Do this |
 |---|---|
-| Download only some pages | `-f 19 -l 40` — zero-based, `-l` excluded (pages 20 to 40) |
+| Download only some pages | `--pages 20-40` — counted from 1 |
 | Save time/disk with smaller images | `-s 2000` — longest side in pixels; `0` requests full resolution |
 | Resume an interrupted download | `--existing resume` |
 | See what would be downloaded before committing | `--dry-run` |
@@ -116,6 +118,7 @@ By default the folder is created in the current directory; use `-o`/`--output` (
 |---|---|
 | `-s`, `--size N` | Maximum image size in pixels; `0` requests full resolution. |
 | `-n`, `--workers N` | Maximum number of image workers. Deprecated `--nthreads` alias kept for v6 script compatibility. |
+| `--pages RANGE` | One range of pages counted from 1, such as `20-40`, `20` or `20-`. |
 | `-f`, `--first N` | Zero-based index of the first page to include. |
 | `-l`, `--last N` | Zero-based exclusive end index. |
 | `-d`, `--descriptive-names` | Include archive/image identifiers in filenames. |
@@ -142,7 +145,7 @@ Run `antenati -h` for the authoritative option list.
 
 ### Scripting
 
-Use `--format json` for a stable, versioned JSON result on stdout; logging and diagnostics stay on stderr:
+Use `--format json` for a stable, versioned JSON result on stdout; logging and diagnostics stay on stderr. Failures are reported on stdout too, as `{"error": {"code", "message", "hint"}}`:
 
 ```text
 antenati https://antenati.cultura.gov.it/ark:/12657/an_ua19944535/w9DWR8x --existing resume --format json
@@ -150,27 +153,51 @@ antenati https://antenati.cultura.gov.it/ark:/12657/an_ua19944535/w9DWR8x --exis
 
 `--dry-run --format json` returns the planned filenames, canvas IDs and IIIF source URLs instead of downloading anything.
 
-## Desktop app
+## Search surnames
 
-If you downloaded a standalone release executable, launch that application directly. If you installed from PyPI, run:
+`antenati search` looks for surnames in the pages you downloaded, using AI models that read old handwriting:
 
 ```text
-antenati-gui
+antenati search ./viareggio-1836 Rossi "De Luca"
+antenati search ./viareggio-1836 Rossi --with claude --pages 18,40-45 -o results.csv
 ```
 
-![GUI Screenshot](https://raw.githubusercontent.com/gcerretani/antenati/master/docs/gui_screenshot.png)
+**Step-by-step guide:** [English](https://gcerretani.github.io/antenati/en/) · [Italiano](https://gcerretani.github.io/antenati/it/)
 
-Paste a gallery or manifest URL. When you leave the field (or press Enter), the **Register** panel on the right shows the register's metadata and page count, so you can check it is the right one before downloading. Then set:
+Before sending anything it shows how many pages will leave your computer, who receives them and what it may cost, then asks for confirmation. Add `--dry-run` to see only that.
 
-- **Size (px)** / **Maximum size** — keep **Maximum size** checked (the default) for full resolution, or clear it to choose a pixel size.
-- **First page** / **Last page** — zero-based; **Last page** is excluded.
-- **Workers** — concurrent image downloads.
-- **Filenames** — include archive/image IDs.
-- **Existing files** — `ask`, `error`, `overwrite`, `skip` or `resume`.
+| `--with` | Needs | Cost |
+|---|---|---|
+| `openrouter` (default) | An [OpenRouter](https://openrouter.ai/) API key, in `OPENROUTER_API_KEY` or saved with `antenati key save`, or typed when asked | Per page, up to `--max-cost` (0.50 USD unless changed) |
+| `claude` | Claude Code installed and signed in | Quota of your subscription |
+| `codex` | Codex installed and signed in | Quota of your subscription |
+| `ollama:MODEL` | [Ollama](https://ollama.com/) with a model that reads images | Free, on your computer |
 
-The **Destination** panel keeps a fixed **Save in** base folder. With **Create a separate folder for each register** enabled (the default), each register gets its own metadata-derived subfolder without the base path ever changing, so consecutive downloads land side by side instead of nesting into each other. Use **Change…** to pick another base folder, or clear the checkbox to save directly into the selected folder.
+With a subscription, the search pauses when 85% of the quota of any time window is used, and goes on by itself when the window is renewed; `ANTENATI_QUOTA_MAX=0.5` lowers the threshold to 50%.
 
-The desktop app runs the same download engine, validation and reporting as the command line, except for the `--dry-run` preview, which is CLI-only for now.
+To choose the model, write it after a colon, as in `--with codex:gpt-6.2-sol`; `antenati models codex` lists those available.
+
+Every page flagged by the first look is read again by a model that is not told which surnames you want. The results are divided into:
+
+- **Confirmed** — the second reading found the surname, in the same or an equivalent spelling (`Rofsi` for `Rossi`).
+- **Similar readings** — it found a surname one letter away: a misreading, or another family.
+- **To check by eye** — only the first look saw it.
+
+Models make mistakes: always check the image, and do not take a surname that was not found as proof that it is absent. Pages that could not be read are listed separately.
+
+Results are kept on your computer: `antenati register list` shows your registers, `antenati results FOLDER` shows again what was found, `antenati mark FOLDER yes ID` writes down that a result is the right person, and `antenati check` tells which services are ready. For AI agents there are two skills, one for the commands and one for the method of a genealogical research; in Claude Code install them with:
+
+```text
+/plugin install antenati --marketplace gcerretani/antenati
+```
+
+The guide has [workflows and example prompts](https://gcerretani.github.io/antenati/en/agents/).
+
+Press Ctrl+C to stop. The same command later continues from there, because answers already received are kept on your computer and not paid for again. The exit code is `0` if every page was read, `1` if some were not, `130` if you stopped it. Scripts need `--yes`, and can use `--format json`. See [SECURITY.md](https://github.com/gcerretani/antenati/blob/master/SECURITY.md) for where images, keys and answers go.
+
+## Desktop app
+
+It opens from the Start menu or the applications folder, or with `antenati-gui`. It keeps the list of your registers, downloads and searches them in the background, and shows every result beside the image of its page. The [guide](https://gcerretani.github.io/antenati/en/app/) explains it step by step.
 
 ## Language
 
@@ -213,6 +240,8 @@ Getting a WAF/HTTP 403 error on the gallery page, an "incomplete" download, or a
 ## Disclaimer
 
 `antenati` is an independent, unofficial tool. It is not affiliated with, endorsed by, or sponsored by the Direzione Generale Archivi, the Ministero della Cultura, or the Portale Antenati.
+
+The program runs on your computer: images come directly from the portal, at your request. They do not pass through any server of this project, which does not receive, keep or redistribute them. If you search for surnames with an external service, pages are sent to that service only after you confirm.
 
 Finding a register still requires browsing the portal yourself, exactly as when viewing it in a web browser: the tool takes the URL of a register you already located and downloads its pages, it does not search, index or crawl the portal. Downloaded images remain subject to the Portale Antenati's own [terms of use](https://antenati.cultura.gov.it/note-legali/), including their personal/non-commercial use restriction and the prohibition on republishing or mirroring them elsewhere; using this tool does not change or waive those terms, and users remain solely responsible for complying with them.
 

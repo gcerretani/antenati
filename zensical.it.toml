@@ -1,0 +1,38 @@
+# The guide in one language. The two are built apart, side by side: see docs/README.md
+[project]
+site_name = "Antenati"
+site_description = "Ricerche genealogiche nei registri del Portale Antenati"
+site_url = "https://gcerretani.github.io/antenati/it/"
+repo_url = "https://github.com/gcerretani/antenati"
+repo_name = "gcerretani/antenati"
+docs_dir = "docs/it"
+site_dir = "site/it"
+nav = [{ "Home" = "index.md" }, { "Installazione" = "install.md" }, { "Primi passi" = "app.md" }, { "Chi legge le pagine" = "services.md" }, { "Capire i risultati" = "search.md" }, { "Agenti IA" = "agents.md" }, { "Riga di comando" = "cli.md" }, { "Problemi e privacy" = "problems.md" }, { "Note legali" = "legal.md" }]
+
+[project.theme]
+language = "it"
+logo = "images/logo.svg"
+favicon = "images/logo.svg"
+features = ["content.code.copy", "content.tabs.link", "navigation.footer", "navigation.instant", "navigation.top", "search.highlight"]
+palette = [
+  { media = "(prefers-color-scheme: light)", scheme = "default", primary = "indigo", toggle = { icon = "lucide/moon", name = "Passa al tema scuro" } },
+  { media = "(prefers-color-scheme: dark)", scheme = "slate", primary = "indigo", toggle = { icon = "lucide/sun", name = "Passa al tema chiaro" } },
+]
+
+[project.extra]
+alternate = [
+  { name = "Italiano", link = "/antenati/it/", lang = "it" },
+  { name = "English", link = "/antenati/en/", lang = "en" },
+]
+
+[project.markdown_extensions]
+admonition = {}
+attr_list = {}
+md_in_html = {}
+tables = {}
+toc.permalink = true
+pymdownx.details = {}
+pymdownx.keys = {}
+pymdownx.superfences = {}
+pymdownx.highlight.anchor_linenums = true
+pymdownx.tabbed.alternate_style = true

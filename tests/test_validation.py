@@ -4,8 +4,8 @@ import pytest
 import responses
 
 from antenati import Downloader, ProgressBar
+from antenati.download_worker import DownloadParams
 from antenati.errors import ValidationError
-from antenati.gui.worker import DownloadParams
 from antenati.validation import DownloadOptions
 
 

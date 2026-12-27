@@ -1,0 +1,9 @@
+{
+  "name": "antenati",
+  "description": "Download registers from the Italian Portale Antenati, find surnames in their handwritten pages, and carry out documented genealogical research.",
+  "author": { "name": "Giovanni Cerretani" },
+  "homepage": "https://gcerretani.github.io/antenati/",
+  "repository": "https://github.com/gcerretani/antenati",
+  "license": "GPL-3.0-or-later",
+  "keywords": ["genealogy", "italy", "archives", "handwriting"]
+}

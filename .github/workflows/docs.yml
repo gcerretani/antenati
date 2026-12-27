@@ -1,0 +1,52 @@
+name: Guide
+# Publishes docs/it and docs/en. It needs Settings > Pages > Source set to "GitHub Actions".
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths: ['docs/**', 'zensical.*.toml', 'requirements/docs.txt', '.github/workflows/docs.yml']
+  pull_request:
+    paths: ['docs/**', 'zensical.*.toml', 'requirements/docs.txt', '.github/workflows/docs.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: guide-${{ github.ref }}
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-24.04
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+    - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: '3.12'
+    - run: pip install -r requirements/docs.txt
+    - run: |
+        zensical build --strict -f zensical.it.toml
+        zensical build --strict -f zensical.en.toml
+        cp docs/index.html site/
+    - if: github.event_name != 'pull_request'
+      uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+      with:
+        path: site
+
+  publish:
+    name: Publish
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+    - id: deploy
+      uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

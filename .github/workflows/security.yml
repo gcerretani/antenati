@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: security-${{ github.ref }}
+  group: security-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -38,8 +38,10 @@ jobs:
         python -m pip install --upgrade pip
         pip install -r requirements/audit.txt
 
+    # CVE-2026-137940 (Pillow): a crash in ImageMath, which antenati never uses. No version fixes it yet:
+    # remove the exception, and raise the minimum in pyproject.toml, when one does.
     - name: Audit runtime dependencies
-      run: pip-audit --strict .
+      run: pip-audit --strict --ignore-vuln CVE-2026-137940 .
 
     - name: Audit release tooling
       run: pip-audit --strict -r requirements/release.txt

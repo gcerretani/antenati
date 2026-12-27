@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import logging
 import queue
+import re
 import sys
 from enum import Enum
 from pathlib import Path
@@ -16,10 +17,10 @@ import typer
 from requests import RequestException
 from rich.progress import BarColumn, MofNCompleteColumn, Progress, SpinnerColumn, TaskID, TaskProgressColumn, TextColumn, TimeElapsedColumn
 
-from antenati import __copyright__, __support__, __version__, cli_json, cli_ui
+from antenati import __copyright__, __support__, __version__, cli_json, cli_ui, library
 from antenati.config import DownloadConfig
 from antenati.downloader import DEFAULT_N_THREADS, DEFAULT_SIZE, Downloader, DownloadItem, DownloadReport, ProgressBar
-from antenati.errors import AntenatiError
+from antenati.errors import AntenatiError, InputError
 from antenati.i18n import _
 from antenati.output import ExistingPolicy, existing_output_requires_decision, output_directory, planned_path, prepare_output, run_with_policy
 from antenati.updates import UpdateChecker, automatic_check_enabled
@@ -32,7 +33,9 @@ class OutputFormat(str, Enum):
     JSON = 'json'
 
 
-_EPILOG = f'{__copyright__} · {cli_ui.symbol("♥", "<3")} {_("Support this project")}: {__support__}'
+COMMANDS = ('search', 'results', 'surnames', 'mark', 'register', 'check', 'models', 'key')
+_SEARCH_HELP = _('Other commands, each with its own --help: {commands}', commands=', '.join(COMMANDS))
+_EPILOG = f'{_SEARCH_HELP}\n\n{__copyright__} · {cli_ui.symbol("♥", "<3")} {_("Support this project")}: {__support__}'
 
 app = typer.Typer(
     add_completion=False,
@@ -104,6 +107,15 @@ def run_cli(
             progress.stop()
 
 
+def _page_range(pages: str) -> tuple[int, int | None]:
+    """``20-40``, ``20`` or ``20-``, counted from 1, as first and last for the downloader."""
+    match = re.fullmatch(r'\s*([1-9][0-9]*)\s*(-?)\s*([1-9][0-9]*)?\s*', pages)
+    if not match or (match[3] and (not match[2] or int(match[3]) < int(match[1]))):
+        raise typer.BadParameter(_('Write one range of pages counted from 1, such as 20-40.'), param_hint='--pages')
+    first = int(match[1])
+    return first - 1, int(match[3]) if match[3] else None if match[2] else first
+
+
 def _planned_filename(item: DownloadItem) -> str:
     return planned_path(Path('.'), item).name
 
@@ -127,11 +139,12 @@ def _resolve_cli_policy(
 
     directory = output_directory(downloader, output)
     if not allow_prompt:
-        raise RuntimeError(
+        raise InputError(
+            'output_exists',
             _(
                 'Output directory already exists and is not empty: {directory}. Choose an explicit --existing policy when using --format json.',
                 directory=directory,
-            )
+            ),
         )
 
     cli_ui.render_existing_output(directory)
@@ -249,6 +262,7 @@ def cli(
     ] = DEFAULT_N_THREADS,
     first: Annotated[int, typer.Option('-f', '--first', help=_('First image to download'))] = 0,
     last: Annotated[int | None, typer.Option('-l', '--last', help=_('Exclusive end index: first image NOT to download'))] = None,
+    pages: Annotated[str | None, typer.Option('--pages', help=_('Only this range of pages, counted from 1, such as 20-40'))] = None,
     descriptive_names: Annotated[bool, typer.Option('-d', '--descriptive-names', help=_('Include archive and image IDs in saved file names'))] = False,
     output: Annotated[Path | None, typer.Option('-o', '--output', help=_('Exact output directory (default: generated archive directory)'))] = None,
     existing: Annotated[ExistingPolicy, typer.Option('--existing', help=_('How to handle an existing output directory'))] = ExistingPolicy.ASK,
@@ -263,6 +277,11 @@ def cli(
     json_mode = output_format is OutputFormat.JSON
     if json_mode and url is None:
         raise typer.BadParameter(_('URL is required with --format json.'), param_hint='URL')
+
+    if pages is not None:
+        if first or last is not None:
+            raise typer.BadParameter(_('Use either --pages or --first and --last.'), param_hint='--pages')
+        first, last = _page_range(pages)
 
     _configure_logging(verbose)
     debug_logging = verbose >= 2
@@ -328,13 +347,19 @@ def cli(
         )
     except KeyboardInterrupt:
         cli_ui.render_error(_('Cancelled by user.'))
+        if json_mode:
+            cli_json.emit_error('cancelled', 'cancelled')
         raise typer.Exit(code=130) from None
     except (AntenatiError, RequestException, OSError, RuntimeError, ValueError) as exc:
         if debug_logging:
             raise
         cli_ui.render_error(str(exc))
+        if json_mode:
+            cli_json.emit_error(cli_json.error_code(exc), str(exc), getattr(exc, 'hint', None))
         raise typer.Exit(code=1) from None
 
+    if report.completed or report.skipped:
+        library.try_remember(downloader.dirname)
     if json_mode:
         cli_json.emit(cli_json.report_payload(downloader, config, policy, report))
     else:
@@ -344,7 +369,13 @@ def cli(
 
 
 def main() -> None:
-    app(prog_name='antenati')
+    # A gallery URL is never one of these words, so `antenati URL` keeps working as it always did.
+    if sys.argv[1:2] and sys.argv[1] in COMMANDS:
+        from antenati import search_cli  # imports the image library, useless for downloads
+
+        search_cli.main()
+        return
+    cli_json.run_app(app, sys.argv[1:])
 
 
 if __name__ == '__main__':

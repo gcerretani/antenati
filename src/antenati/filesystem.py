@@ -6,8 +6,10 @@ from __future__ import annotations
 
 import logging
 import os
+import sys
 import time
 from os import PathLike
+from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
@@ -16,6 +18,18 @@ _REPLACE_ATTEMPTS = 10
 _INITIAL_RETRY_DELAY = 0.02
 _MAX_RETRY_DELAY = 0.5
 _TRANSIENT_WINDOWS_ERRORS = {5, 32}
+
+
+def read_shared_text(path: Path) -> str:
+    """Read a file that another thread or program may be replacing: meanwhile, Windows denies access to it."""
+    for attempt in range(_REPLACE_ATTEMPTS):
+        try:
+            return path.read_text(encoding='utf-8')
+        except PermissionError:
+            if not _IS_WINDOWS or attempt == _REPLACE_ATTEMPTS - 1:
+                raise
+            time.sleep(_INITIAL_RETRY_DELAY * (attempt + 1))
+    raise AssertionError('unreachable')
 
 
 def atomic_replace(source: str | PathLike[str], destination: str | PathLike[str]) -> None:
@@ -49,3 +63,18 @@ def atomic_replace(source: str | PathLike[str], destination: str | PathLike[str]
             )
             time.sleep(delay)
             delay = min(delay * 2, _MAX_RETRY_DELAY)
+
+
+def user_data_dir() -> Path:
+    """The private folder where the operating system expects antenati to keep its data. It may not exist yet.
+
+    ANTENATI_DATA_DIR chooses another one."""
+    if chosen := os.environ.get('ANTENATI_DATA_DIR'):
+        return Path(chosen)
+    if _IS_WINDOWS:
+        base = os.environ.get('LOCALAPPDATA') or Path.home() / 'AppData' / 'Local'
+    elif sys.platform == 'darwin':
+        base = Path.home() / 'Library' / 'Application Support'
+    else:
+        base = os.environ.get('XDG_DATA_HOME') or Path.home() / '.local' / 'share'
+    return Path(base) / 'antenati'

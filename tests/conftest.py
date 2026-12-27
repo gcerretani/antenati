@@ -12,6 +12,8 @@ import json
 import os
 from pathlib import Path
 
+import keyring.backend
+import keyring.errors
 import pytest
 import responses as responses_module
 
@@ -37,8 +39,32 @@ MANIFEST_URL = 'https://dam-antenati.cultura.gov.it/antenati/containers/test/man
 TINY_JPEG = b'\xff\xd8\xff\xd9'  # SOI + EOI (smallest "valid" JPEG)
 
 
+class MemoryKeyring(keyring.backend.KeyringBackend):
+    priority = 1  # type: ignore[assignment]
+
+    def __init__(self) -> None:
+        self.kept: dict[tuple[str, str], str] = {}
+
+    def get_password(self, service, username):
+        return self.kept.get((service, username))
+
+    def set_password(self, service, username, password):
+        self.kept[service, username] = password
+
+    def delete_password(self, service, username):
+        if (service, username) not in self.kept:
+            raise keyring.errors.PasswordDeleteError
+        del self.kept[service, username]
+
+
 @pytest.fixture(autouse=True)
-def _english_interface(monkeypatch: pytest.MonkeyPatch):
+def _own_keyring():
+    keyring.set_keyring(MemoryKeyring())  # never the real one
+
+
+@pytest.fixture(autouse=True)
+def _english_interface(monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.TempPathFactory):
+    monkeypatch.setenv('ANTENATI_DATA_DIR', str(tmp_path_factory.mktemp('data')))  # never the real one
     monkeypatch.setenv('ANTENATI_LANG', 'en')
     i18n.set_language('en')
     yield
