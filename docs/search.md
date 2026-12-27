@@ -148,6 +148,31 @@ antenati register forget viareggio-1807
 - `relocate` tells where a moved or renamed register is now: results and marks follow it. Registers downloaded with `antenati` usually do not need it, because they are recognised as soon as you use the new folder.
 - `forget` takes a register off the list without touching its images. Results and marks come back if you add it again; with `--delete-results` they are deleted for good.
 
+### Many registers together
+
+`register list` also gives archive, collection, place, kind and year, in the same hierarchy as the portal, and can be narrowed down:
+
+```bash
+antenati register list --archive Lucca --place Viareggio
+antenati register list --to-judge
+```
+
+`register search` looks for the same surnames in all the registers of the list, or in those chosen, one after the other. You confirm once, and `--max-cost` is for all of them together. Pages already read are skipped, so the same command continues an interrupted search.
+
+```bash
+antenati register search Rossi "De Luca" --place Viareggio --with claude --dry-run
+antenati register search Rossi "De Luca" --place Viareggio --with claude
+```
+
+`surnames` starts from the surname instead: in which registers it was found, in which it was not seen, which were read only in part, and in which it was never searched for.
+
+```bash
+antenati surnames
+antenati surnames Rossi
+```
+
+In the app these are the choice **Group by** and the filters at the top of **My registers**, the buttons **Search here** and **Choose several**, and the screen **Surnames**. Downloads queue up too: while one is running you can add others.
+
 ## Search options
 
 | Option | Effect | Default |

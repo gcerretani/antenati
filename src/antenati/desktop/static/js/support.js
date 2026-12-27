@@ -16,18 +16,20 @@ let lastTouch = 0, waiting;
 for (const kind of ['pointerdown', 'keydown', 'wheel']) addEventListener(kind, () => { lastTouch = Date.now(); }, { capture: true, passive: true });
 const saveQuietly = async changes => { try { app.state.settings = await call('set_settings', changes); } catch { /* at worst it is asked once more */ } };
 
-export function inviteToSupport(job) {
+/** `jobs` are the searches that have just ended, one for each register. */
+export function inviteToSupport(jobs) {
   clearTimeout(waiting);
+  const job = jobs.reduce((a, b) => b.result.confirmed > a.result.confirmed ? b : a);  // the register where most was found
   const { ask_support, support_after } = app.state.settings;
-  if (!ask_support || day() < support_after || !job.result.confirmed || !job.result.requests) return;
+  if (!ask_support || day() < support_after || !job.result.confirmed || !jobs.some(j => j.result.requests)) return;
   const show = async () => {
-    if (app.jobs.search?.started !== job.started) return;  // another search has begun
+    if (app.jobs.search?.started !== jobs.at(-1).started) return;  // another search has begun
     if (Date.now() - lastTouch < PAUSE || $('dialog[open], .menu[open]')) { waiting = setTimeout(show, 200); return; }
     let register;
     try { register = await call('register', { register: job.register }); } catch { return; }
     const wanted = new Set(job.request.surnames), found = register.results.findings.filter(f => f.status === 'confirmed' && wanted.has(f.surname));
     const best = found.find(f => f.places.length) ?? found[0];
-    if (best) showDialog(job, best);
+    if (best) showDialog(jobs, job, best);
   };
   show();
 }
@@ -49,8 +51,9 @@ function cutting(register, f) {
   return box;
 }
 
-function showDialog(job, f) {
-  const box = $('#dialog'), { confirmed, seconds, unread } = job.result, minutes = Math.round(seconds / 60), read = job.done - unread;
+function showDialog(jobs, job, f) {
+  const box = $('#dialog'), sum = of => jobs.reduce((total, j) => total + of(j), 0);
+  const confirmed = sum(j => j.result.confirmed), minutes = Math.round(sum(j => j.result.seconds) / 60), read = sum(j => j.done - j.result.unread);
   const name = f.acts[0]?.people[0]?.name ?? f.written_as;
   const tip = el('div.tip', {}, el('p', {}, t('Antenati is free: I make it in my spare time. If it saved you some work, you can leave me a tip.')),
     el('div.row', {}, el('button.b.thanks', { type: 'button', onclick: async () => {

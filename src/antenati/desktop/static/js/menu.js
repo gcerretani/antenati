@@ -14,8 +14,16 @@ function bar(name) {
   if (!bars[name]) {
     const parts = progress(app.jobs[name]), title = name === 'download' ? t('Downloading') : t('Searching');
     const stop = el('button.b', { type: 'button', 'aria-label': `${t('Stop')}: ${title}`, onclick: () => { stop.disabled = true; cancel(name); } }, icon('stop'), t('Stop'));
+    const turn = el('span.turn');
     const where = name === 'search' ? el('a', { href: `#register/${app.jobs.search.register}` }, title) : el('a', { href: '#add' }, title);
-    bars[name] = { update: job => { parts.update(job); stop.disabled = job.stopping; }, node: el('div.work', {}, where, parts.bar, parts.text, stop) };
+    bars[name] = { update: job => {
+      const now = app.jobs[name], many = now.batch.of > 1;
+      parts.update(job); stop.disabled = job.stopping; turn.hidden = !many;
+      if (many) turn.textContent = t('Register {at} of {of}', now.batch);
+      where.title = job.title;
+      if (name === 'search') where.href = `#register/${job.register}`;
+    }, node: el('div.work', {}, where, turn, parts.bar, parts.text, stop) };
+    bars[name].update(app.jobs[name]);
   }
   return bars[name].node;
 }
@@ -23,12 +31,12 @@ function bar(name) {
 export function drawMenu() {
   const place = location.hash || '#registers', { update, support } = app.state;
   const item = (hash, name, text) => {
-    const here = place === hash || (hash === '#registers' && place.startsWith('#register/'));
+    const here = place === hash || (hash === '#registers' && /^#(register\/|search)/.test(place)) || (hash === '#surnames' && place.startsWith('#surnames/'));
     return el('a', { href: hash, 'aria-current': here ? 'page' : null }, icon(name), el('span', {}, text));
   };
   fill($('#menu'),
     el('div.name', {}, 'Antenati'),
-    item('#registers', 'registers', t('My registers')), item('#add', 'add', t('Add a register')), item('#readers', 'reader', t('Who reads the pages')),
+    item('#registers', 'registers', t('My registers')), item('#surnames', 'person', t('Surnames')), item('#add', 'add', t('Add a register')), item('#readers', 'reader', t('Who reads the pages')),
     bar('download'), bar('search'),
     el('div.end', {},
       update && el('a', { href: '#about' }, icon('download'), el('span', {}, t('New version {version}', update))),
@@ -36,7 +44,7 @@ export function drawMenu() {
       el('a', { href: support, onclick: e => { e.preventDefault(); openWebsite(support); } }, icon('heart'), el('span', {}, t('Support the project')))));
 }
 
-onJob((name, job) => {
+onJob((name, job, change) => {
   if (Boolean(bars[name]) !== isRunning(name)) drawMenu();
-  bars[name]?.update(job);
+  if (change !== 'ended') bars[name]?.update(job);
 });

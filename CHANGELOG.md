@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `antenati search FOLDER SURNAME...` looks for surnames in the pages of a downloaded register, using AI models that read handwriting: through OpenRouter, the user's own Claude Code or Codex, or Ollama on the same computer (`--with SERVICE[:MODEL]`). Flagged pages are read again by a model that does not know the surnames, and results are divided into confirmed, similar readings and to check. Nothing is sent without confirmation or `--yes`
 - `antenati models SERVICE` lists the models a service offers, and `antenati check` tells which services are ready
 - `antenati register list|add|complete|relocate|forget` manages the list of the registers on this computer. A moved download is recognised by itself, and results follow a folder that is found again
+- The list of registers follows the hierarchy of the portal, archive, collection and place, or only the place; it can be narrowed to what is still to judge, never searched or read in part. On the command line, `register list --archive --place --to-judge --never-searched --partly-read`
+- `antenati register search SURNAME...` and **Search here** in the desktop app look for the same surnames in many registers, with one consent and one spending limit. In the app downloads and searches queue up
+- `antenati surnames [SURNAME]` and the screen **Surnames** tell in which registers a surname was found, not seen or never searched for
 - `antenati results FOLDER` and `antenati mark FOLDER yes|no|later ID...` show what was found in a register, and the judgement of the user or of an AI agent, kept apart
 - `--pages 20-40` downloads a range of pages counted from 1
 - `antenati key save|delete` keeps the API key in the credential store of the operating system, only if the user asks; so does the desktop app

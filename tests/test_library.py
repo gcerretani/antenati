@@ -328,3 +328,53 @@ def test_keys_are_kept_in_the_credential_store(monkeypatch: pytest.MonkeyPatch) 
     monkeypatch.delenv('OPENROUTER_API_KEY')
     assert json.loads(run('key', 'delete', '--format', 'json').stdout)['result']['deleted']
     assert keys.find('openrouter') is None
+
+
+def place_in_archive(folder: Path, context: str, kind: str, year: str) -> None:
+    entries = {'Contesto archivistico': context, 'Tipologia': kind, 'Titolo': year}
+    metadata = [{'label': k, 'value': v} for k, v in entries.items()]
+    (folder / '.antenati-manifest.json').write_text(json.dumps({'metadata': metadata}), encoding='utf-8')
+
+
+def test_registers_are_placed_as_on_the_portal_and_can_be_chosen(tmp_path: Path) -> None:
+    folders = [tmp_path / name for name in ('a', 'b', 'photos')]
+    for folder in folders:
+        folder.mkdir()
+        for number in (1, 2):
+            (folder / f'pag-{number}.jpg').touch()
+    place_in_archive(folders[0], 'Archivio di Stato di Nord > Stato civile (1815-1865) > Borgo', 'Nati', '1820')
+    place_in_archive(folders[1], 'Archivio di Stato di Sud > Stato civile italiano > Borgo', 'Morti', '1870')
+    for folder in folders:
+        library.remember(folder)
+    library.save_search(folders[0], 'claude', ['Rossi'], [], ['pag-1.jpg'])
+
+    row = library.describe(library.register_id(folders[0]))
+    assert (row['context'], row['kind'], row['year']) == (['Archivio di Stato di Nord', 'Stato civile (1815-1865)', 'Borgo'], 'Nati', '1820')
+    assert library.describe(library.register_id(folders[2]))['context'] == []
+
+    def chosen(*args: str, **kwargs: object) -> set[str]:
+        return {Path(r['folder']).name for r in library.matching(*args, **kwargs)}
+
+    assert chosen(place='borgo') == {'a', 'b'} and chosen(archive='sud') == {'b'} and chosen(place='phot') == {'photos'}
+    assert chosen(only=['never_searched']) == {'b', 'photos'} and chosen(only=['partly_read']) == {'a'} and chosen(archive='sud', only=['partly_read']) == set()
+
+    # Its place is still known when the folder is gone.
+    folders[0].rename(tmp_path / 'elsewhere')
+    assert library.describe(library.register_id(folders[0]))['context'][-1] == 'Borgo'
+
+
+def test_a_surname_over_all_the_registers(tmp_path: Path) -> None:
+    folders = {name: tmp_path / name for name in ('found', 'whole', 'part', 'never')}
+    for folder in folders.values():
+        folder.mkdir()
+        for number in (1, 2):
+            (folder / f'pag-{number}.jpg').touch()
+        library.remember(folder)
+    everything = ['pag-1.jpg', 'pag-2.jpg']
+    library.save_search(folders['found'], 'claude', ['De Luca'], [finding('pag-1.jpg', 'De Luca')], everything)
+    library.save_search(folders['whole'], 'claude', ['de luca'], [], everything)
+    library.save_search(folders['part'], 'claude', ['De Luca'], [], everything[:1])
+    result = library.surname('DE LUCA')
+    names = {key: [Path(r['folder']).name for r in rows] for key, rows in result.items() if key != 'surname'}
+    assert names == {'found': ['found'], 'not_seen': ['whole'], 'partly_read': ['part'], 'never_searched': ['never']}
+    assert len(library.surnames()) == 1  # written in two ways, but one surname

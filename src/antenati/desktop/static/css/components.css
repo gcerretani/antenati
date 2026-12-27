@@ -86,7 +86,7 @@ progress::-moz-progress-bar { background: var(--blue); }
 #menu a[aria-current] { background: var(--blue-chosen); color: var(--blue-dark); font-weight: 650; }
 #menu .end { margin-top: auto; padding-top: 12px; display: grid; gap: 2px; }
 .work { margin: 12px 0 0; padding: 12px; border-radius: 8px; background: var(--white); border: 1px solid var(--line); font-size: 14px; display: grid; gap: 7px; }
-.work a { font-weight: 650; }
+.work a { font-weight: 650; } .work .turn { color: var(--soft); }
 @media (max-width: 1120px) {
   #menu { padding: 14px 6px; } #menu .name { font-size: 17px; padding: 0 0 12px; text-align: center; }
   #menu > a, #menu .end a { flex-direction: column; gap: 4px; padding: 9px 4px; font-size: 12.5px; line-height: 1.2; text-align: center; }

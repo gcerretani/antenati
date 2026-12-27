@@ -98,11 +98,11 @@ def test_register_plan_and_errors(app, folder, monkeypatch):
     monkeypatch.delenv('OPENROUTER_API_KEY', raising=False)
     register = call('registers').json()['result'][0]['id']
     assert [p['number'] for p in call('register', register=register).json()['result']['page_list']] == [1, 2]
-    plan = call('plan', register=register, surnames=['Rossi'], reader='openrouter', pages='2').json()['result']
+    plan = call('plan', registers=[register], surnames=['Rossi'], reader='openrouter', pages='2').json()['result']
     assert plan['pages'] == 1 and plan['needs_key'] and plan['recipient']
-    refused = call('search', register=register, surnames=['Rossi'], reader='openrouter')
+    refused = call('search', registers=[register], surnames=['Rossi'], reader='openrouter')
     assert refused.status_code == 400 and refused.json()['error']['code'] == 'missing_key'
-    assert call('plan', register='../../x', surnames=['Rossi'], reader='openrouter').json()['error']['code'] == 'unknown_register'
+    assert call('plan', registers=['../../x'], surnames=['Rossi'], reader='openrouter').json()['error']['code'] == 'unknown_register'
     assert call('open_website', url='https://evil.example/').status_code == 400
     assert call('open_website', url='file:///C:/').status_code == 400
 
@@ -129,7 +129,7 @@ def test_search_runs_in_the_background_and_is_saved(app, folder, monkeypatch):
     monkeypatch.setenv('OPENROUTER_API_KEY', 'x')
     _api, _server, _session, call = app
     register = library.register_id(folder)
-    assert call('search', register=register, surnames=['Rossi'], reader='openrouter').status_code == 200
+    assert call('search', registers=[register], surnames=['Rossi'], reader='openrouter').status_code == 200
     for _ in range(100):
         if (job := call('jobs').json()['result']['search'])['state'] != 'running':
             break
@@ -192,7 +192,7 @@ def test_a_key_is_remembered_only_if_asked(app, monkeypatch):
 def test_pages_already_read_are_not_sent_again(app, folder, monkeypatch):
     _api, _server, _session, call = app
     monkeypatch.setenv('OPENROUTER_API_KEY', 'x')
-    request = {'register': library.register_id(folder), 'surnames': ['Rossi'], 'reader': 'openrouter'}
+    request = {'registers': [library.register_id(folder)], 'surnames': ['Rossi'], 'reader': 'openrouter'}
     library.save_search(folder, 'openrouter', ['Rossi'], [], ['pag-01.jpg'])
     plan = call('plan', **request).json()['result']
     assert (plan['pages'], plan['already_read']) == (1, 1)

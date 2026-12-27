@@ -18,7 +18,7 @@ The library does the work and knows nothing about who calls it: it never prints 
 | Search | `search/`: `pages.py` which pages, `engines.py` and `cli_tools.py` who reads them, `pipeline.py` the steps, `names.py` comparing surnames, `export.py` the outcome |
 | Registers, results, marks | `library.py`: one JSON file for each register, in the user's data folder |
 | API keys | `search/keys.py`, in the credential store of the system |
-| Command line | `cli.py` the download, `search_cli.py`, `register_cli.py`, `key_cli.py`; `cli_common.py` and `cli_json.py` what they share |
+| Command line | `cli.py` the download, `search_cli.py`, `register_cli.py`, `register_search_cli.py`, `key_cli.py`; `search_run.py`, `cli_common.py` and `cli_json.py` what they share |
 | Desktop app | `desktop/`, described below |
 | Previous desktop app, in Tk | `gui/` |
 
@@ -38,7 +38,7 @@ The window contains a web page instead of Tk widgets. The page and the program a
 | the method that does the work | `await act('mark', {…})` calls `Api.mark` in Python | `api.py` |
 | a `Frame` for each page | a class with `open()`, `jobChanged()`, `close()` | `static/js/screen.js` |
 | `tkraise()` to change page | the address, such as `#register/ID` | `static/js/main.js` |
-| a worker thread and a queue | the same, in Python | `downloads.py`, `searches.py` |
+| a worker thread and a queue | the same, in Python: jobs that wait for their turn | `queue.py`, `downloads.py`, `searches.py` |
 | `after(400, check)` | the page asks how the work goes, on one clock | `poll` in `static/js/state.js` |
 | `messagebox.askyesno` | `await ask({…})` | `static/js/widgets.js` |
 
@@ -58,11 +58,17 @@ The user presses **Right person**:
 
 | Folder or file | Contents |
 |---|---|
-| `js/screens/` | one file for each screen: `registers`, `add`, `readers`, `about` |
-| `js/register/` | the screen of one register: `results` and `review` on the left, `search` the form, `viewer` the image |
+| `js/screens/` | one file for each screen: `registers`, `surnames`, `search` in several registers, `add`, `readers`, `about` |
+| `js/register/` | the screen of one register: `results` and `review` on the left, `search` how a search goes and ended, `viewer` the image |
+| `js/grouping.js` | the list of registers as a tree: archive, collection, place |
+| `js/search_form.js` | the form of a search, used for one register and for many |
 | `js/registers.js`, `js/services.js`, `js/support.js` | what more than one screen can do with a register; the services that read the pages; the invitation to leave a tip |
 | `js/dom.js`, `text.js`, `api.js`, `widgets.js`, `state.js` | the tools shared by all |
 | `css/` | `base` colours and layout, `components` buttons and boxes, `screens` the rest |
+
+### What runs in the background
+
+`Downloads` and `Searches` are both a `Queue`: a list of tasks, done one at a time in a thread. The page asks for `jobs` a few times a second while something runs, and gets the job in progress, those that wait and those that ended since the last time. `poll` in `state.js` turns the answer into calls to `jobChanged` on the screen that is open. Nothing is lost if the page misses a moment: what was found is already saved by `library.py`.
 
 ### Adding something
 
@@ -72,4 +78,4 @@ The user presses **Right person**:
 
 ## Tests
 
-`pytest` runs everything without the network. `tests/test_desktop.py` checks the server, the actions, the translations and that every file of the page exists; how the page looks must be checked by opening the app.
+`pytest` runs everything without the network. `tests/test_desktop_queue.py` checks the queue and `tests/test_desktop.py` the server, the actions, the translations and that every file of the page exists; how the page looks must be checked by opening the app.

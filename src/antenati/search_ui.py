@@ -225,9 +225,45 @@ def render_registers(registers: list[dict[str, Any]]) -> None:
         title.append('\n' + r['folder'], style='not bold dim' if r['exists'] else 'not bold red')
         if not r['exists']:
             title.append(' ' + _('(folder not found)'), style='not bold red')
-        counts = _('{confirmed} confirmed, {similar} similar, {to_check} to check', **{k: r[k] for k in (CONFIRMED, SIMILAR, TO_CHECK)})
+        counts = _counts(r)
         table.add_row(title, str(r['pages']), Text(', '.join(r['surnames'])), Text(counts if r['surnames'] else ''))
     console.print(table)
+
+
+def render_many(registers: list[tuple[str, int]], read: int, missing: int) -> None:
+    """What a search in many registers would send, register by register."""
+    for title, pages in registers:
+        console.print(Text(f'{title}: ').append(_('{count} pages', count=pages), style='dim'))
+    if not registers:
+        console.print(Text(_('Nothing to send: these pages were already read for these surnames.')))
+    elif read:
+        console.print(Text(_('Already read, and left out: {count}', count=read), style='dim'))
+    if missing:
+        console.print(Text(_('Left out, because their folder is missing: {count}', count=missing), style='yellow'))
+
+
+def _counts(r: dict[str, Any]) -> str:
+    return _('{confirmed} confirmed, {similar} similar, {to_check} to check', **{k: r[k] for k in (CONFIRMED, SIMILAR, TO_CHECK)})
+
+
+def render_surnames(surnames: list[dict[str, Any]]) -> None:
+    if not surnames:
+        console.print(Text(_('No surname searched for yet.')))
+    for s in surnames:
+        total = {k: sum(r[k] for r in s['registers']) for k in (CONFIRMED, SIMILAR, TO_CHECK)}
+        about = _('{registers} registers: {counts}', registers=len(s['registers']), counts=_counts(total))
+        console.print(Text(s['surname'], style='bold').append(f'  {about}', style='not bold'))
+
+
+def render_surname(result: dict[str, Any]) -> None:
+    console.print(Text(result['surname'], style='bold'))
+    groups = {'found': _('Found'), 'not_seen': _('Not seen'), 'partly_read': _('Read in part, not seen'), 'never_searched': _('Never searched for')}
+    for key, title in groups.items():
+        if rows := result[key]:
+            console.print(Text(f'\n{title} ({len(rows)})', style='bold'))
+        for r in rows:
+            line = Text(f'  {r["title"]}').append(f'  {_counts(r)}' if key == 'found' else '', style='green')
+            console.print(line.append(f'\n    {r["folder"]}', style='dim'))
 
 
 def render_check(state: dict[str, Any]) -> None:

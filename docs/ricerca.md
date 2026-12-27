@@ -148,6 +148,31 @@ antenati register forget viareggio-1807
 - `relocate` indica dove si trova ora un registro spostato o rinominato: risultati e giudizi lo seguono. Per i registri scaricati con `antenati` di solito non serve, perché vengono riconosciuti appena usi la nuova cartella.
 - `forget` toglie un registro dall'elenco senza toccare le immagini. Risultati e giudizi tornano se lo aggiungi di nuovo; con `--delete-results` vengono cancellati per sempre.
 
+### Molti registri insieme
+
+`register list` riporta anche archivio, fondo, luogo, tipo e anno, con la stessa gerarchia del portale, e si può restringere:
+
+```bash
+antenati register list --archive Lucca --place Viareggio
+antenati register list --to-judge
+```
+
+`register search` cerca gli stessi cognomi in tutti i registri dell'elenco, o in quelli scelti, uno dopo l'altro. La conferma è una sola, e `--max-cost` vale per tutti insieme. Le pagine già lette sono saltate, quindi lo stesso comando riprende una ricerca interrotta.
+
+```bash
+antenati register search Rossi "De Luca" --place Viareggio --with claude --dry-run
+antenati register search Rossi "De Luca" --place Viareggio --with claude
+```
+
+`surnames` riparte invece dal cognome: in quali registri è stato trovato, in quali non è stato visto, quali sono letti solo in parte e in quali non è mai stato cercato.
+
+```bash
+antenati surnames
+antenati surnames Rossi
+```
+
+Nell'app sono la scelta **Raggruppa per** e i filtri in cima a **I miei registri**, i pulsanti **Cerca qui** e **Scegline più di uno**, e la schermata **Cognomi**. Anche i download si mettono in coda: mentre uno è in corso puoi aggiungerne altri.
+
 ## Opzioni della ricerca
 
 | Opzione | Effetto | Predefinito |

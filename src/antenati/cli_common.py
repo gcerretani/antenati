@@ -14,6 +14,9 @@ from antenati.cli import OutputFormat
 from antenati.i18n import _
 
 FormatOption = Annotated[OutputFormat, typer.Option('--format', help=_('Output format: text or machine-readable JSON'))]
+ArchiveOption = Annotated[str | None, typer.Option('--archive', help=_('Only the registers of this archive: a part of its name is enough'))]
+PlaceOption = Annotated[str | None, typer.Option('--place', help=_('Only the registers of this place: a part of its name is enough'))]
+NeverOption = Annotated[bool, typer.Option('--never-searched', help=_('Only those where no surname was searched for yet'))]
 FolderArgument = Annotated[Path, typer.Argument(exists=True, file_okay=False, help=_('Folder with the page images'))]
 
 

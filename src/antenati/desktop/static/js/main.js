@@ -2,20 +2,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Where everything starts: which screen is shown for each address, and what every screen shares.
 import { $, el, fill } from './dom.js';
-import { loadMessages, t } from './text.js';
+import { loadMessages, t, tn } from './text.js';
 import { explain } from './api.js';
 import { toast } from './widgets.js';
 import { app, onJob, poll, refreshState } from './state.js';
 import { drawMenu } from './menu.js';
+import { goTo } from './registers.js';
 import { inviteToSupport } from './support.js';
 import { RegistersScreen } from './screens/registers.js';
+import { SurnamesScreen } from './screens/surnames.js';
+import { SearchScreen } from './screens/search.js';
 import { AddScreen } from './screens/add.js';
 import { ReadersScreen } from './screens/readers.js';
 import { AboutScreen } from './screens/about.js';
 import { RegisterScreen } from './register/register.js';
 
 // The part of the address after "#" says what is on screen: "#register/ID" opens a register. The Back button works by itself.
-const SCREENS = { registers: RegistersScreen, add: AddScreen, readers: ReadersScreen, about: AboutScreen, register: RegisterScreen };
+const SCREENS = { registers: RegistersScreen, surnames: SurnamesScreen, search: SearchScreen, add: AddScreen, readers: ReadersScreen, about: AboutScreen, register: RegisterScreen };
 let screen = null;
 
 async function route() {
@@ -24,7 +27,7 @@ async function route() {
   const mine = screen = new (SCREENS[name] ?? RegistersScreen)();
   $('#dialog').close();
   drawMenu();
-  try { await mine.open(argument, finding && decodeURIComponent(finding)); } catch (error) {
+  try { await mine.open(argument && decodeURIComponent(argument), finding && decodeURIComponent(finding)); } catch (error) {
     if (mine !== screen) return;
     fill(mine.view, el('div.page', {}, el('h1', { tabindex: -1 }, t('This screen cannot be opened')), el('div.note.bad', {}, explain(error)), el('div', {}, el('a.b', { href: '#registers' }, t('My registers')))));
   }
@@ -33,15 +36,31 @@ async function route() {
   if (!first && !mine.view.contains(document.activeElement)) ($('h1', mine.view) ?? mine.view).focus({ preventScroll: true });
 }
 
-onJob(async (name, job, change) => {
-  const shown = await screen.jobChanged(name, job, change);
-  if (change !== 'ended') return;
-  if (name === 'search' && job.result) inviteToSupport(job);
+onJob(async (name, job, change, ended) => {
+  const shown = await screen.jobChanged(name, job, change, ended);
+  if (!ended) return;  // more to come
+  const searches = name === 'search' ? ended.filter(j => j.result) : [];
+  if (searches.length) inviteToSupport(searches);
   if (shown) return;  // the screen has already told it
-  const open = job.register && { label: t('Open the register'), run: () => { location.hash = `#register/${job.register}`; } };
-  const text = name === 'search' ? t('The search is finished.') : job.state === 'done' && !job.failed ? t('The register is on your computer.') : job.error ? explain(job.error) : t('The download is not complete.');
-  toast(text, open || { label: t('Add a register'), run: () => { location.hash = '#add'; } }, { lasting: true });
+  const [text, label, hash] = ended.length > 1 ? endOfMany(name, ended) : endOfOne(name, job);
+  toast(text, { label, run: () => goTo(hash) }, { lasting: true });
 });
+
+function endOfOne(name, job) {
+  const text = name === 'search' ? t('The search is finished.') : job.state === 'done' && !job.failed ? t('The register is on your computer.') : job.error ? explain(job.error) : t('The download is not complete.');
+  return job.register ? [text, t('Open the register'), `#register/${job.register}`] : [text, t('Add a register'), '#add'];
+}
+
+function endOfMany(name, jobs) {
+  const count = jobs.length;
+  if (name === 'download') {
+    const whole = jobs.filter(j => j.state === 'done' && !j.failed).length;
+    return [whole === count ? t('{count} registers are on your computer.', { count }) : t('{whole} of {count} registers are complete.', { whole, count }), t('My registers'), '#registers'];
+  }
+  const found = jobs.reduce((sum, j) => sum + j.found, 0), last = jobs.at(-1);
+  const text = [last.error ? explain(last.error) : last.result?.stopped ? t('The search has stopped.') : t('The search is finished.'), `${tn(count, '{count} register', '{count} registers')}, ${tn(found, '{count} result', '{count} results')}.`];
+  return [text.join(' '), t('See them'), `#surnames/${encodeURIComponent(last.request.surnames[0])}`];
+}
 
 addEventListener('keydown', event => {
   if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey || $('dialog[open]') || event.target.closest('input, select, summary, #menu, #toast')) return;

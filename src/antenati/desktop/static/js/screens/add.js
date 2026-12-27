@@ -4,7 +4,7 @@
 import { el, fill, icon } from '../dom.js';
 import { t, tn } from '../text.js';
 import { act, call, explain, openWebsite } from '../api.js';
-import { iconButton, progress } from '../widgets.js';
+import { iconButton, progress, toast } from '../widgets.js';
 import { Screen } from '../screen.js';
 import { app, cancel, isRunning, poll, saveSettings } from '../state.js';
 import { complete, pagesText } from '../registers.js';
@@ -17,7 +17,9 @@ export class AddScreen extends Screen {
 
   async open() {
     this.address = el('input', { type: 'url', placeholder: `${PORTAL}ark:/12657/…`, autocomplete: 'off', spellcheck: false });
-    this.found = el('div.stack', { 'aria-live': 'polite' });  // the register behind the address, then how its download goes
+    this.found = el('div.stack', { 'aria-live': 'polite' });  // the register behind the address
+    this.work = el('div.stack');  // how the downloads go: meanwhile, other registers can be added to the queue
+    this.bar = null;
     this.shown = '';  // the address it belongs to
     // It is read as soon as the address is there: no button to press.
     this.address.addEventListener('paste', () => setTimeout(() => this.look()));
@@ -31,10 +33,11 @@ export class AddScreen extends Screen {
       el('form.panel.stack', { onsubmit: e => { e.preventDefault(); this.look(); } }, el('h2', {}, t('From the Portale Antenati')),
         el('label', {}, t('Address of the register'), ' ', el('small', {}, t('Paste it here: copy it from the browser, on the page that shows the images.')), this.address),
         el('div', {}, el('button.b', { type: 'button', onclick: () => openWebsite(PORTAL) }, icon('out'), t('Open the Portale Antenati')))),
-      this.found,
+      this.found, this.work,
       el('div.panel.stack', {}, el('h2', {}, t('From this computer')), el('p.soft', {}, t('A folder of photos or scans you already have. The files stay where they are.')),
         el('div', {}, el('button.b', { type: 'button', onclick: () => this.addFolder() }, icon('folder'), t('Choose a folder'))))));
-    if (isRunning('download')) this.showProgress(); else this.address.focus();
+    if (isRunning('download')) this.showProgress();
+    this.address.focus();
   }
 
   async addFolder() {
@@ -45,7 +48,7 @@ export class AddScreen extends Screen {
   async look() {
     clearTimeout(this.typing);
     const url = this.address.value.trim();
-    if (url === this.shown || isRunning('download')) return;
+    if (url === this.shown) return;
     this.shown = url;
     if (!url) { fill(this.found); return; }
     fill(this.found, el('div.panel.loading', {}, el('span.spinner'), el('div', {}, el('b', {}, t('Reading the details of the register…')), el('p.soft', {}, t('The portal may take a few seconds. Nothing is downloaded yet.')))));
@@ -72,7 +75,7 @@ export class AddScreen extends Screen {
     const { pages } = register, number = value => el('input', { type: 'number', min: 1, max: pages, value });
     const folder = el('input', { value: app.state.settings.download_folder, readOnly: true }), first = number(1), last = number(pages), names = el('input', { type: 'checkbox' });
     const size = el('select', {}, el('option', { value: '0' }, t('Full size')), el('option', { value: '3000' }, '3000 px'), el('option', { value: '2000' }, '2000 px'));
-    const wrong = el('p.problem', { role: 'alert', hidden: true }), button = el('button.b.main', {}, icon('download'), t('Download'));
+    const wrong = el('p.problem', { role: 'alert', hidden: true }), button = el('button.b.main', {}, icon('download'), t('Download')), later = el('small.soft', { hidden: !isRunning('download') }, t('It will begin when the current download ends.'));
     const choose = async () => {
       const chosen = await act('choose_folder');
       if (chosen) { folder.value = chosen; await saveSettings({ download_folder: chosen }); }
@@ -91,16 +94,18 @@ export class AddScreen extends Screen {
       const range = check();
       if (!range) { first.focus(); return; }
       button.disabled = true;
-      if (await act('download', { url, folder: folder.value, size: Number(size.value), ...range, descriptive_names: names.checked }) === undefined) { button.disabled = false; return; }
+      if (await act('download', { url, folder: folder.value, size: Number(size.value), ...range, descriptive_names: names.checked, title: register.title }) === undefined) { button.disabled = false; return; }
+      this.address.value = ''; this.shown = ''; fill(this.found);
       await poll();
-      this.showProgress();
+      if (isRunning('download')) this.showProgress();
+      this.address.focus({ preventScroll: true });
     };
     return el('form.panel.stack', { onsubmit: start, novalidate: true }, el('div', {}, el('h2', {}, register.title), el('p.soft', {}, tn(pages, '{count} page', '{count} pages'))),
       el('dl', {}, register.metadata.filter(m => FIELDS[m.label]).map(m => [el('dt', {}, FIELDS[m.label]()), el('dd', {}, m.value)])),
       el('label', {}, t('Save in'), el('div.row', {}, el('div.grow', {}, folder), el('button.b', { type: 'button', onclick: choose }, t('Change')))),
       el('details', {}, el('summary', {}, t('Options')), el('div.stack', {}, el('div.fields', {}, el('label', {}, t('From page'), first), el('label', {}, t('To page'), last), el('label', {}, t('Image size'), size)), wrong,
         el('label.check', {}, names, t('Add the archive codes to the file names')))),
-      el('div', {}, button));
+      el('div.row', {}, button, later));
   }
 
   showProgress() {
@@ -108,23 +113,34 @@ export class AddScreen extends Screen {
     this.stop = iconButton('stop', t('Stop'), () => { this.stop.disabled = true; cancel('download'); });
     fill(this.stop, icon('stop'), t('Stop'));
     this.stop.classList.remove('icon');
-    fill(this.found, el('div.panel.stack', {}, el('h2', {}, t('Downloading')), this.bar.bar, el('p', { 'aria-live': 'off' }, this.bar.text), el('p.soft', {}, t('You can use the rest of the app in the meantime.')), el('div', {}, this.stop)));
+    this.name = el('p'); this.queue = el('div');
+    fill(this.work, el('div.panel.stack', {}, el('h2', {}, t('Downloading')), this.name, this.bar.bar, el('p', { 'aria-live': 'off' }, this.bar.text), el('p.soft', {}, t('In the meantime you can use the rest of the app, or add another register.')), this.queue, el('div', {}, this.stop)));
+    this.drawQueue(app.jobs.download);
   }
 
-  async jobChanged(name, job, change) {
+  drawQueue(job) {
+    this.name.textContent = job.title;
+    const waiting = job.waiting.map(w => w.title);
+    if (this.queued === waiting.length && this.queue.firstChild) return;
+    this.queued = waiting.length;
+    fill(this.queue, waiting.length > 0 && el('details', {}, el('summary', {}, tn(waiting.length, 'Then {count} register', 'Then {count} registers')), el('ul.simple', {}, waiting.map(w => el('li', {}, w)))));
+  }
+
+  async jobChanged(name, job, change, ended) {
     if (name !== 'download') return false;
     if (change !== 'ended') {
       if (!this.bar) this.showProgress();
-      this.bar.update(job); this.stop.disabled = job.stopping;
+      this.drawQueue(job); this.bar.update(job); this.stop.disabled = job.stopping;
       return true;
     }
-    this.bar = null;
+    if (isRunning('download')) { if (job.state === 'done' && !job.failed) return true; } else this.bar = null;
     const open = job.register && el(job.state === 'done' && !job.failed ? 'a.b.main' : 'a.b', { href: `#register/${job.register}` }, t('Open the register'));
     const again = job.register ? () => complete({ id: job.register }) : () => { this.shown = ''; this.look(); };
     const reason = job.error ? explain(job.error) : job.failed ? tn(job.failed, '{count} page could not be downloaded.', '{count} pages could not be downloaded.') : t('Download stopped.');
-    fill(this.found, job.state === 'done' && !job.failed ? el('div.note.good', {}, t('The register is on your computer.'), el('div', {}, open))
-      : el('div.note.warn', {}, reason, ' ', job.register && t('What is already here is kept.'), el('div.row', {}, el('button.b.main', { type: 'button', onclick: again }, job.register ? t('Complete the download') : t('Try again')), open)));
-    return true;
+    const told = job.state === 'done' && !job.failed ? el('div.note.good', {}, el('b', {}, job.title), ' ', t('The register is on your computer.'), el('div', {}, open))
+      : el('div.note.warn', {}, el('b', {}, job.title), ' ', reason, ' ', job.register && t('What is already here is kept.'), el('div.row', {}, el('button.b.main', { type: 'button', onclick: again }, job.register ? t('Complete the download') : t('Try again')), open));
+    if (this.bar) toast(`${job.title}: ${reason}`); else fill(this.work, told);
+    return !ended || ended.length === 1;
   }
 
   close() { clearTimeout(this.typing); this.shown = null; }

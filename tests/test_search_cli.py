@@ -13,7 +13,7 @@ import pytest
 from PIL import Image
 from typer.testing import CliRunner
 
-from antenati import cli, i18n, search_cli, search_ui
+from antenati import cli, i18n, register_search_cli, search_cli, search_ui
 from antenati.search import CONFIRMED, Finding, Page, PageResult, Report, load_pages, parse_reader, select_pages
 from antenati.search.engines import Answer, ChatService, EngineError, Question
 from antenati.search.export import report_payload
@@ -58,7 +58,8 @@ class Service:
 def service(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Service:
     fake = Service()
     monkeypatch.setattr(ChatService, 'ask', lambda _self, q, cancel: fake.ask(q, cancel))
-    monkeypatch.setattr(search_cli, 'user_data_dir', lambda: tmp_path / 'data')
+    for module in (search_cli, register_search_cli):
+        monkeypatch.setattr(module, 'user_data_dir', lambda: tmp_path / 'data')
     monkeypatch.setattr(search_cli, '_is_interactive_terminal', lambda: False)
     monkeypatch.setattr(search_ui.console, '_width', 200)
     monkeypatch.setenv('OPENROUTER_API_KEY', 'secret')
@@ -231,3 +232,26 @@ def test_quick_and_locate(folder: Path, service: Service) -> None:
     assert plans[0]['already_read'] != plans[1]['already_read']
     both = run(folder, 'Ferretti', '--yes', '--quick', '--locate', '--format', 'json')
     assert both.exit_code == 2 and json.loads(both.stdout)['error']['code'] == 'bad_options'
+
+
+def test_search_in_many_registers(folder: Path, service: Service, tmp_path: Path) -> None:
+    from antenati import library
+
+    def many(*args: str):
+        return runner.invoke(search_cli.app, ['register', 'search', *args])
+
+    for directory in (folder, tmp_path / 'gone'):
+        directory.mkdir(exist_ok=True)
+        library.remember(directory)
+    (tmp_path / 'gone').rmdir()
+    plan = json.loads(many('Ferretti', '--dry-run', '--format', 'json').stdout)['result']['plan']
+    assert [r['pages'] for r in plan['registers']] and len(plan['folders_missing']) == 1 and not service.asked
+    assert many('Ferretti', '--format', 'json').exit_code == 1  # no consent
+    out = many('Ferretti', '--yes', '--format', 'json', '--progress')
+    result = json.loads(out.stdout)['result']
+    assert [r['id'] for r in result['registers']] == [library.register_id(folder)] and result['cost_usd'] >= 0
+    assert result['complete'] and len(result['registers'][0]['findings']) == 3
+    asked = len(service.asked)
+    again = json.loads(many('Ferretti', '--yes', '--format', 'json').stdout)['result']
+    assert again['complete'] and again['registers'] == [] and len(service.asked) == asked  # nothing is read twice
+    assert many('Ferretti', '--place', 'nowhere', '--yes').exit_code == 1

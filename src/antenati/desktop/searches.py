@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from antenati import library
-from antenati.cli_json import error_code
+from antenati.desktop.queue import Queue, Task
 from antenati.errors import InputError
 from antenati.filesystem import user_data_dir
 from antenati.search import PageResult, Report, clean_surnames, keys, load_pages, locate, parse_reader, search, select_pages
@@ -20,13 +20,10 @@ from antenati.search.pages import Page
 from antenati.search.recipes import Reader
 
 
-class Searches:
-    """One search at a time. `job` is the state that the page shows, updated from another thread."""
-
+class Searches(Queue):
     def __init__(self) -> None:
-        self.job: dict[str, Any] | None = None
+        super().__init__()
         self.keys: dict[str, str] = {}  # API keys the user did not want to save: only for this session
-        self._lock = threading.Lock()
         self._cancel = threading.Event()
 
     def key(self, reader: Reader) -> str | None:
@@ -52,47 +49,76 @@ class Searches:
         new = [p for p in selected if p.path.name not in known]
         return folder, wanted, chosen, new, len(selected) - len(new)
 
-    def plan(self, register: str, surnames: list[str], reader: str, pages: str = '', quick: bool = False, highlight: bool = True) -> dict[str, Any]:
+    def _each(self, registers: list[str], surnames: list[str], reader: str, pages: str, quick: bool) -> list[tuple[str, Path, list[Page], int]]:
+        """What is to be sent of each register. If there are many, those whose folder is missing are left out."""
+        if len(registers) > 1 and pages.strip():
+            raise InputError('bad_pages', 'pages can be chosen only in one register')
+        out = []
+        for register in registers:
+            try:
+                folder, _wanted, _chosen, new, known = self._selected(register, surnames, reader, pages, quick)
+            except InputError:
+                if len(registers) == 1:
+                    raise
+                continue
+            out.append((register, folder, new, known))
+        if not out:
+            raise InputError('folder_missing', 'The folders of these registers do not exist.')
+        return out
+
+    def plan(self, registers: list[str], surnames: list[str], reader: str, pages: str = '', quick: bool = False, highlight: bool = True) -> dict[str, Any]:
         """Who would receive how many pages, and what it may cost. Nothing is sent."""
-        _folder, wanted, chosen, selected, already_read = self._selected(register, surnames, reader, pages, quick)
-        recipe = chosen.recipe
+        wanted, chosen = clean_surnames(surnames), parse_reader(reader)
+        each = self._each(registers, surnames, reader, pages, quick)
+        count, recipe = sum(len(new) for _r, _f, new, _k in each), chosen.recipe
         return {
             'surnames': wanted,
-            'pages': len(selected),
-            'already_read': already_read,
+            'registers': sum(bool(new) for _r, _f, new, _k in each),
+            'left_out': len(registers) - len(each),
+            'pages': count,
+            'already_read': sum(known for *_, known in each),
             'recipient': chosen.recipient,
             'subscription': chosen.uses_account and not chosen.billed_to,
             'billed_to': chosen.billed_to,
             'spending_limit': chosen.spending_limit,
             'pause_at': tools.quota_limit(),
-            'usd_search': None if recipe.usd_per_page is None else recipe.usd_per_page * len(selected),
+            'usd_search': None if recipe.usd_per_page is None else recipe.usd_per_page * count,
             'usd_per_flagged_page': recipe.usd_per_flagged_page(quick=quick, locate=highlight),
             'measured': recipe.measured,
             'needs_key': bool(chosen.key_variable) and not self.key(chosen),
         }
 
     def start(
-        self, register: str, surnames: list[str], reader: str, pages: str = '', max_cost: float = 0.50, quick: bool = False, highlight: bool = True
+        self, registers: list[str], surnames: list[str], reader: str, pages: str = '', max_cost: float = 0.50, quick: bool = False, highlight: bool = True
     ) -> None:
-        """Only called after the user saw the plan and agreed."""
-        folder, wanted, chosen, selected, _already_read = self._selected(register, surnames, reader, pages, quick)
-        if not selected:
+        """Only called after the user saw the plan and agreed. `max_cost` is for all the registers together."""
+        wanted, chosen = clean_surnames(surnames), parse_reader(reader)
+        each = [(register, folder, new) for register, folder, new, _known in self._each(registers, surnames, reader, pages, quick) if new]
+        if not each:
             raise InputError('all_read', 'These pages were already read for these surnames.')
-        key = self.key(chosen)
-        if chosen.key_variable and not key:
+        if chosen.key_variable and not self.key(chosen):
             raise InputError('missing_key', 'The API key is missing.')
-        engine = chosen.engine(key, cache=user_data_dir() / 'search')
-        with self._lock:
-            if self.job and self.job['state'] == 'running':
-                raise InputError('busy', 'A search is already in progress')
-            self._cancel = cancel = threading.Event()
-            job: dict[str, Any] = {
-                'state': 'running', 'register': register, 'service': chosen.service, 'done': 0, 'total': len(selected), 'found': 0,
-                'cost_usd': 0.0, 'started': time.time(), 'stopping': False, 'error': None, 'result': None,
-                'request': {'surnames': wanted, 'reader': chosen.name, 'pages': pages, 'quick': quick},
-            }  # fmt: skip
-            self.job = job
-        library.begin_search(folder, chosen.name, wanted, [p.path.name for p in selected], quick=quick)
+        request = {'surnames': wanted, 'reader': chosen.name, 'pages': pages, 'quick': quick}
+        budget = {'left': max_cost}
+        tasks = []
+        for register, folder, new in each:  # all remembered now: if the app is closed, each register tells that its search is not finished
+            library.begin_search(folder, chosen.name, wanted, [p.path.name for p in new], quick=quick)
+
+            def work(job: dict[str, Any], register: str = register) -> str:
+                return self._search(job, register, chosen, request, budget, highlight and not quick)
+
+            shown = {'service': chosen.service, 'total': len(new), 'found': 0, 'cost_usd': 0.0, 'result': None, 'request': request}
+            tasks.append(Task(library.describe(register)['title'], work, register, shown))
+        self.add(*tasks)
+
+    def _search(self, job: dict[str, Any], register: str, chosen: Reader, request: dict[str, Any], budget: dict[str, float], locating: bool) -> str:
+        wanted, quick = request['surnames'], request['quick']
+        # Chosen again now: another search in the queue may have read some of these pages.
+        folder, _wanted, _chosen, selected, _known = self._selected(register, wanted, chosen.name, request['pages'], quick)
+        job['total'] = len(selected)
+        self._cancel = cancel = threading.Event()
+        if job['stopping']:
+            cancel.set()
 
         def on_page(result: PageResult, report: Report) -> None:
             findings = [finding_payload(result, f) for f in result.findings]
@@ -100,35 +126,32 @@ class Searches:
                 library.save_search(folder, chosen.name, wanted, findings, [result.page.path.name])
             job.update(done=len(report.pages), cost_usd=report.cost, found=job['found'] + len(findings))
 
-        def run() -> None:
-            try:
-                report = search(
-                    selected, wanted, engine, chosen.recipe,
-                    quick=quick, locate=highlight and not quick, max_cost=max_cost, cancel=cancel, on_page=on_page,
-                )  # fmt: skip
-                result = report_payload(folder, chosen, report)['result']
-                library.save_search(folder, chosen.name, wanted, result['findings'], [p.page.path.name for p in report.pages if p.complete])
-                kept = ('complete', 'stopped', 'cost_usd', 'cost_known', 'never_seen', 'requests')
-                counts = {s: sum(f['status'] == s for f in result['findings']) for s in ('confirmed', 'similar', 'to_check')}
-                errors = [p['error'] for p in result['unread'] if p['error']]
-                job.update(
-                    result={
-                        **{k: result[k] for k in kept},
-                        **counts,
-                        'unread': len(result['unread']),
-                        'reason': errors[0] if errors else None,
-                        'seconds': round(time.time() - job['started']),
-                    }
-                )
-                job['state'] = 'done'
-            except Exception as e:
-                job.update(error={'code': error_code(e), 'message': str(e)}, state='failed')
-
-        threading.Thread(target=run, daemon=True, name='antenati-search').start()
+        try:
+            report = search(
+                selected, wanted, chosen.engine(self.key(chosen), cache=user_data_dir() / 'search'), chosen.recipe,
+                quick=quick, locate=locating, max_cost=budget['left'], cancel=cancel, on_page=on_page,
+            )  # fmt: skip
+        except Exception:
+            self.drop_waiting()  # the others would fail in the same way
+            raise
+        budget['left'] = max(0.0, budget['left'] - report.cost)
+        if report.stopped:
+            self.drop_waiting()
+        result = report_payload(folder, chosen, report)['result']
+        library.save_search(folder, chosen.name, wanted, result['findings'], [p.page.path.name for p in report.pages if p.complete])
+        kept = ('complete', 'stopped', 'cost_usd', 'cost_known', 'never_seen', 'requests')
+        errors = [p['error'] for p in result['unread'] if p['error']]
+        job['result'] = {
+            **{k: result[k] for k in kept},
+            **{s: sum(f['status'] == s for f in result['findings']) for s in ('confirmed', 'similar', 'to_check')},
+            'unread': len(result['unread']),
+            'reason': errors[0] if errors else None,
+            'seconds': round(time.time() - job['started']),
+        }
+        return 'done'
 
     def cancel(self) -> None:
-        if self.job:
-            self.job['stopping'] = True
+        super().cancel()
         self._cancel.set()
 
     def locate(self, register: str, id: str) -> bool:
@@ -152,7 +175,7 @@ class Searches:
 
     def state(self) -> dict[str, Any] | None:
         """The job, and until when it waits for the quota of a subscription."""
-        job = self.job
+        job = super().state()
         if job and job['state'] == 'running' and job['service'] in ('claude', 'codex'):
             wait = tools.quota_wait(job['service'])
             return {**job, 'waiting_until': time.time() + wait if wait > 0 else None}

@@ -17,6 +17,7 @@ DEFAULTS: dict[str, Any] = {
     'max_cost': 0.50,  # USD for each search
     'quick': False,
     'highlight': True,
+    'group_by': 'archive',  # the list of registers: archive, place or none
     'ask_support': True,
     'support_after': '',  # not before this day, as 2026-12-31
 }

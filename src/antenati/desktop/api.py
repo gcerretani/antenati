@@ -80,7 +80,7 @@ class Api:
         self.downloads.finish(timeout=15)
 
     def busy(self) -> bool:
-        return any(job and job['state'] == 'running' for job in (self.downloads.job, self.searches.job))
+        return self.downloads.busy or self.searches.busy
 
     # General state
 
@@ -99,9 +99,10 @@ class Api:
         return settings.update(changes)
 
     @action
-    def jobs(self) -> dict[str, Any]:
-        """What runs in the background: the page asks a few times a second."""
-        return {'download': self.downloads.job, 'search': self.searches.state()}
+    def jobs(self, since: float = 0) -> dict[str, Any]:
+        """What runs in the background: the page asks a few times a second. `ended` has the jobs started after `since` that are over."""
+        ended = {'download': self.downloads.ended_since(since), 'search': self.searches.ended_since(since)}
+        return {'download': self.downloads.state(), 'search': self.searches.state(), 'ended': ended}
 
     @action
     def open_website(self, url: str) -> None:

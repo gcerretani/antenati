@@ -10,7 +10,7 @@ import typer
 
 from antenati import cli, cli_json, cli_ui, library, search_ui
 from antenati.cli import OutputFormat
-from antenati.cli_common import FolderArgument, FormatOption, emit, fail
+from antenati.cli_common import ArchiveOption, FolderArgument, FormatOption, NeverOption, PlaceOption, emit, fail
 from antenati.errors import InputError
 from antenati.i18n import _
 from antenati.search import load_pages
@@ -19,8 +19,17 @@ app = typer.Typer(no_args_is_help=True, help=_('Manage the list of the registers
 
 
 @app.command('list', help=_('List the registers downloaded or searched on this computer'))
-def list_command(output_format: FormatOption = OutputFormat.TEXT) -> None:
-    registers = library.registers()
+def list_command(
+    archive: ArchiveOption = None,
+    place: PlaceOption = None,
+    to_judge: Annotated[bool, typer.Option('--to-judge', help=_('Only those with results still to judge'))] = False,
+    never_searched: NeverOption = False,
+    partly_read: Annotated[bool, typer.Option('--partly-read', help=_('Only those read in part'))] = False,
+    output_format: FormatOption = OutputFormat.TEXT,
+) -> None:
+    only = [name for name, wanted in (('to_judge', to_judge), ('never_searched', never_searched), ('partly_read', partly_read)) if wanted]
+    # Without conditions the damaged ones are shown too.
+    registers = library.matching(archive, place, only) if archive or place or only else library.registers()
     if output_format is OutputFormat.JSON:
         emit('register list', {'registers': registers})
     else:

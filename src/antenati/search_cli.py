@@ -4,22 +4,17 @@
 
 from __future__ import annotations
 
-import json
-import logging
-import os
-import signal
 import sys
 import threading
-from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager, suppress
+from contextlib import suppress
 from enum import Enum
 from pathlib import Path
 from typing import Annotated, Any
 
 import typer
 
-from antenati import cli_json, cli_ui, key_cli, library, register_cli, search_ui
+from antenati import cli_json, cli_ui, key_cli, library, register_cli, register_search_cli, search_ui
 from antenati.cli import OutputFormat, _configure_logging, _is_interactive_terminal
 from antenati.cli_common import FolderArgument, FormatOption, emit, fail
 from antenati.errors import InputError
@@ -29,25 +24,37 @@ from antenati.search import (
     CANCELLED,
     DEFAULT_SERVICE,
     SERVICE_NAMES,
-    PageResult,
-    Reader,
-    Report,
     clean_surnames,
     load_pages,
     parse_reader,
     search,
     select_pages,
 )
-from antenati.search import keys as api_keys
 from antenati.search.catalogue import list_models
-from antenati.search.export import SUFFIXES, base_payload, finding_payload, report_payload, save
+from antenati.search.export import SUFFIXES, base_payload, report_payload, save
 from antenati.search.pages import page_ranges
 from antenati.search.readiness import check
-
-DEFAULT_MAX_COST = 0.50  # USD
-DEFAULT_WORKERS = 4
+from antenati.search_run import (
+    DEFAULT_MAX_COST,
+    DEFAULT_WORKERS,
+    DryRunOption,
+    KeyEnvOption,
+    LocateOption,
+    MaxCostOption,
+    ProgressOption,
+    QuickOption,
+    ReaderOption,
+    WaitOption,
+    WorkersOption,
+    YesOption,
+    api_key,
+    ctrl_c,
+    json_progress,
+    remember,
+)
 
 app = typer.Typer(add_completion=False, rich_markup_mode='rich', context_settings={'help_option_names': ['-h', '--help']})
+register_search_cli.register(register_cli.app)
 app.add_typer(register_cli.app, name='register')
 app.add_typer(key_cli.app, name='key')
 
@@ -70,105 +77,22 @@ class Author(str, Enum):
     AGENT = 'agent'
 
 
-class _JsonLines(logging.Formatter):
-    def format(self, record: logging.LogRecord) -> str:
-        return json.dumps({'event': 'log', 'level': record.levelname.lower(), 'message': record.getMessage()}, ensure_ascii=False)
-
-
-@contextmanager
-def _json_progress(total: int) -> Iterator[Callable[[PageResult, Report], None]]:
-    """One JSON object for each line of stderr, warnings included, so a program can follow a long search."""
-
-    def tell(**event: Any) -> None:
-        print(json.dumps(event, ensure_ascii=False), file=sys.stderr, flush=True)
-
-    def on_page(page: PageResult, report: Report) -> None:
-        found = [{k: f[k] for k in ('id', 'status')} for f in (finding_payload(page, x) for x in page.findings)]
-        tell(event='page', page=page.page.number, done=len(report.pages), total=total, cost_usd=round(report.cost, 6), findings=found, error=page.error)
-
-    handlers = [(h, h.formatter) for h in logging.getLogger().handlers]
-    for handler, _old in handlers:
-        handler.setFormatter(_JsonLines())
-    tell(event='start', total=total)
-    try:
-        yield on_page
-    finally:
-        for handler, old in handlers:
-            handler.setFormatter(old)
-
-
-@contextmanager
-def _ctrl_c(cancel: threading.Event) -> Iterator[None]:
-    """The first Ctrl+C lets the requests already sent, and paid for, come back; the second quits at once."""
-
-    def stop(_signal: int, _frame: object) -> None:
-        if cancel.is_set():
-            cli_ui.console.show_cursor(True)
-            os._exit(130)
-        cancel.set()
-        cli_ui.error_console.print(_('Stopping: waiting for the pages already sent. Press Ctrl+C again to quit now.'), markup=False)
-
-    if threading.current_thread() is not threading.main_thread():
-        yield
-        return
-    previous = signal.signal(signal.SIGINT, stop)
-    try:
-        yield
-    finally:
-        signal.signal(signal.SIGINT, previous)
-
-
-def _api_key(reader: Reader, variable: str | None, *, may_ask: bool) -> str | None:
-    if variable:
-        if not (key := os.environ.get(variable, '').strip()):
-            raise InputError('missing_key', _('The environment variable {name} is missing or empty.', name=variable))
-        return key
-    if not reader.key_variable:
-        return None
-    if found := api_keys.find(reader.service):
-        return found[0]
-    if not may_ask:
-        raise InputError(
-            'missing_key',
-            _('The API key is missing: save it with "antenati key save", or put it in the environment variable {name}.', name=reader.key_variable),
-            'antenati check shows the services that are ready',
-        )
-    return typer.prompt(_('API key for {service} (neither shown nor saved)', service=reader.service), hide_input=True, err=True).strip()
-
-
-def _remember(folder: Path, reader: Reader, report: Report, payload: dict[str, Any]) -> None:
-    read = [p.page.path.name for p in report.pages if p.complete]
-    if not read and not payload['result']['findings']:
-        return
-    try:
-        library.save_search(folder, reader.name, report.surnames, payload['result']['findings'], read)
-    except OSError as exc:
-        logging.getLogger(__name__).warning('Cannot keep the results for "antenati results": %s', exc)
-
-
 @app.command('search', help=_('Search surnames in the pages of a downloaded register, using AI models that read handwriting'))
 def search_command(
     folder: FolderArgument,
     surnames: Annotated[list[str], typer.Argument(help=_('Surnames to search for; quote those with a space, such as "De Luca"'))],
-    reader_name: Annotated[
-        str,
-        typer.Option('--with', metavar='SERVICE[:MODEL]', help=_('Who reads the pages: openrouter, claude, codex or ollama, and optionally the model')),
-    ] = DEFAULT_SERVICE,
+    reader_name: ReaderOption = DEFAULT_SERVICE,
     pages: Annotated[str | None, typer.Option('--pages', help=_('Only these pages, counted from 1, such as 18,40-45'))] = None,
-    quick: Annotated[
-        bool, typer.Option('--quick', help=_('Only flag the pages to look at, without reading them again: cheaper, nothing is confirmed'))
-    ] = False,
-    locate: Annotated[bool, typer.Option('--locate', help=_('Also find where the surnames are written on the page, for --format json and the app'))] = False,
-    max_cost: Annotated[
-        float, typer.Option('--max-cost', min=0, help=_('Stop when this many USD have been spent; subscriptions and local models have no price'))
-    ] = DEFAULT_MAX_COST,
-    key_env: Annotated[str | None, typer.Option('--key-env', help=_('Environment variable that holds the API key'))] = None,
+    quick: QuickOption = False,
+    locate: LocateOption = False,
+    max_cost: MaxCostOption = DEFAULT_MAX_COST,
+    key_env: KeyEnvOption = None,
     output: Annotated[Path | None, typer.Option('-o', '--output', help=_('Save the results to this .json or .csv file'))] = None,
-    dry_run: Annotated[bool, typer.Option('--dry-run', help=_('Show pages, recipient and estimated cost without sending anything'))] = False,
-    yes: Annotated[bool, typer.Option('-y', '--yes', help=_('Send the pages without asking for confirmation'))] = False,
-    workers: Annotated[int, typer.Option('-n', '--workers', min=1, help=_('Maximum number of pages read at the same time'))] = DEFAULT_WORKERS,
-    wait: Annotated[bool, typer.Option('--wait/--no-wait', help=_('When a subscription is almost used up, wait for its renewal or stop'))] = True,
-    show_progress: Annotated[bool, typer.Option('--progress', help=_('With --format json, report each page on stderr as a line of JSON'))] = False,
+    dry_run: DryRunOption = False,
+    yes: YesOption = False,
+    workers: WorkersOption = DEFAULT_WORKERS,
+    wait: WaitOption = True,
+    show_progress: ProgressOption = False,
     output_format: FormatOption = OutputFormat.TEXT,
     verbose: Annotated[
         int, typer.Option('-v', '--verbose', count=True, help=_('Increase logging verbosity; repeat for DEBUG logging and full tracebacks'))
@@ -228,13 +152,13 @@ def search_command(
                 )
             if not typer.confirm(_('Continue?'), default=False):
                 raise typer.Exit(code=1)
-        engine = reader.engine(_api_key(reader, key_env, may_ask=may_ask), cache=user_data_dir() / 'search', wait=wait)
+        engine = reader.engine(api_key(reader, key_env, may_ask=may_ask), cache=user_data_dir() / 'search', wait=wait)
 
         with suppress(OSError):  # an interrupted search can be continued
             library.begin_search(folder, reader.name, wanted, [p.path.name for p in selected], quick=quick)
 
-        progress = _json_progress(len(selected)) if json_mode and show_progress else search_ui.progress(len(selected), enabled=not json_mode)
-        with _ctrl_c(cancel), progress as on_page:
+        progress = json_progress(len(selected)) if json_mode and show_progress else search_ui.progress(len(selected), enabled=not json_mode)
+        with ctrl_c(cancel), progress as on_page:
             report = search(
                 selected, wanted, engine, reader.recipe,
                 quick=quick, locate=locate, max_cost=max_cost, workers=workers, cancel=cancel, on_page=on_page,
@@ -250,7 +174,7 @@ def search_command(
             cli_json.emit(payload)
         else:
             search_ui.render_report(payload['result'], len(report.pages), quick=quick)
-        _remember(folder, reader, report, payload)
+        remember(folder, reader, report, payload)
         if output is not None:
             save(output, payload)
             if not json_mode:
@@ -305,6 +229,20 @@ def results_command(
                 search_ui.render_saved(output)
     except (OSError, ValueError) as exc:
         fail(exc, output_format)
+
+
+@app.command('surnames', help=_('Show in which registers a surname was found, not seen or never searched for; without a surname, list them all'))
+def surnames_command(
+    surname: Annotated[str | None, typer.Argument(help=_('Only this surname'))] = None,
+    output_format: FormatOption = OutputFormat.TEXT,
+) -> None:
+    result = library.surname(surname) if surname else {'surnames': library.surnames()}
+    if output_format is OutputFormat.JSON:
+        emit('surnames', result)
+    elif surname:
+        search_ui.render_surname(result)
+    else:
+        search_ui.render_surnames(result['surnames'])
 
 
 @app.command('mark', help=_('Write down whether results are the person you look for'))

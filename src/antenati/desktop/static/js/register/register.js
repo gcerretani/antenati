@@ -7,7 +7,7 @@ import { t, tn } from '../text.js';
 import { act, call } from '../api.js';
 import { announce, iconButton, skeleton, toast } from '../widgets.js';
 import { Screen } from '../screen.js';
-import { app, isRunning } from '../state.js';
+import { app, isRunning, isWaiting } from '../state.js';
 import { SERVICES } from '../services.js';
 import { openRegister } from '../registers.js';
 import { MARKS, STATUSES, details, markName, markOf, others, person, statusTitle } from './findings.js';
@@ -136,19 +136,19 @@ export class RegisterScreen extends Screen {
     this.data = data;
     this.finding = this.findings.find(f => f.id === this.finding?.id) ?? null;
     this.review?.refresh();
-    if (!this.searching) this.search.draw();  // what is still to be read may have changed
+    if (!isRunning('search', data.id)) this.search.draw();  // what is still to be read may have changed
     const first = this.shown()[0];
     if (!this.finding && !this.moved && first) this.choose(first, { byUser: false });
     else { this.drawSide(); this.drawAbout(); this.drawNames(); }
   }
 
-  async jobChanged(name, job, change) {
+  async jobChanged(name, job, change, ended) {
     if (!this.search || job.register !== this.data.id) return false;
     if (name === 'download') { if (change === 'ended') openRegister(this.data.id); return false; }
     const began = this.search.update(job);
     if (change !== 'progress') await this.refresh(); else if (began) this.drawSide();
     if (change === 'ended') announce(t('The search is finished.'));
-    return true;
+    return !ended || ended.length === 1;
   }
 
   keyPressed(event) {
@@ -248,5 +248,5 @@ export class RegisterScreen extends Screen {
     if (found) this.viewer.lookNext(); else if (found === false) toast(t('The name could not be found on the page: look for it by eye.'));
   }
 
-  get searching() { return isRunning('search', this.data.id); }
+  get searching() { return isRunning('search', this.data.id) || isWaiting('search', this.data.id); }
 }

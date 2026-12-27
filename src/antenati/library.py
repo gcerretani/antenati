@@ -14,9 +14,10 @@ import os
 import re
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Collection, Iterator
 from contextlib import contextmanager, suppress
 from datetime import datetime, timezone
+from functools import lru_cache
 from hashlib import sha256
 from pathlib import Path
 from typing import Any
@@ -33,6 +34,7 @@ MARKS = ('yes', 'no', 'later')
 AUTHORS = ('user', 'agent')
 LOCK_TIMEOUT = 10  # seconds
 LOCK_STALE = 30  # left behind by a program that was killed
+_ABOUT = ('title', 'context', 'kind', 'year', 'pages', 'total')
 _RANK = {'confirmed': 2, 'similar': 1, 'to_check': 0}
 
 
@@ -117,6 +119,20 @@ def _write(path: Path, data: dict[str, Any]) -> None:
 
 
 def _identity(folder: Path) -> dict[str, Any]:
+    """What a folder says about itself. Reading it takes time, so it is remembered until the folder changes."""
+    from antenati import provenance
+
+    def changed(path: Path) -> int:
+        with suppress(OSError):
+            return path.stat().st_mtime_ns
+        return 0
+
+    parts = (folder, folder / provenance.INDEX_FILENAME, folder / provenance.MANIFEST_FILENAME)
+    return dict(_identity_at(folder, tuple(map(changed, parts))))
+
+
+@lru_cache(maxsize=4096)
+def _identity_at(folder: Path, _changed: tuple[int, ...]) -> dict[str, Any]:
     from antenati import provenance
 
     origin: dict[str, Any] = {'source': None, 'url': None}
@@ -446,6 +462,52 @@ def registers() -> list[dict[str, Any]]:
     return sorted((r for r in rows if r), key=lambda r: r['used'], reverse=True)
 
 
+def matching(archive: str | None = None, place: str | None = None, only: Collection[str] = ()) -> list[dict[str, Any]]:
+    """The registers of an archive or a place, by any part of its name, that satisfy every condition of `ONLY` in `only`."""
+
+    def inside(text: str | None, whole: str) -> bool:
+        return text is None or slugify(text) in slugify(whole)
+
+    rows = [r for r in registers() if not r.get('damaged')]
+    rows = [r for r in rows if inside(archive, (r['context'] or [''])[0]) and inside(place, r['context'][-1] if r['context'] else r['title'])]
+    return [r for r in rows if all(ONLY[condition](r) for condition in only)]
+
+
+ONLY: dict[str, Callable[[dict[str, Any]], bool]] = {
+    'to_judge': lambda r: r['to_judge'] + r['later'] > 0,
+    'never_searched': lambda r: not r['surnames'],
+    'partly_read': lambda r: bool(r['partly_read']),
+}
+
+
+def surnames() -> list[dict[str, Any]]:
+    """Every surname searched for on this computer, with how each register answered. The same surname written in two ways is one."""
+    out: dict[str, dict[str, Any]] = {}
+    for row in registers():
+        for s in row['searched']:
+            entry = out.setdefault(slugify(s['surname']), {'surname': s['surname'], 'registers': []})
+            about = {k: row[k] for k in ('id', 'title', 'folder', 'exists', 'context', 'kind', 'year', 'pages', 'used')}
+            entry['registers'].append({**about, **{k: v for k, v in s.items() if k not in ('surname', 'key')}})
+    return [out[key] for key in sorted(out)]
+
+
+def surname(name: str) -> dict[str, Any]:
+    """Where a surname was found, not seen, read only in part or never searched for, over all the registers."""
+    key = slugify(name)
+    nothing: dict[str, Any] = {'surname': name, 'registers': []}
+    entry = next((s for s in surnames() if slugify(s['surname']) == key), nothing)
+    seen = [r for r in entry['registers'] if r['confirmed'] + r['similar'] + r['to_check']]
+    others = [r for r in entry['registers'] if r not in seen]
+    never = [r for r in registers() if not r.get('damaged') and key not in {s['key'] for s in r['searched']}]
+    return {
+        'surname': entry['surname'],
+        'found': seen,
+        'not_seen': [r for r in others if r['read'] >= r['pages']],
+        'partly_read': [r for r in others if r['read'] < r['pages']],
+        'never_searched': [{k: r[k] for k in ('id', 'title', 'folder', 'exists', 'context', 'kind', 'year', 'pages')} for r in never],
+    }
+
+
 def describe(register: str) -> dict[str, Any]:
     """One row of `registers`, even if it was taken off the list."""
     if re.fullmatch('[0-9a-f]{20}', register) and (row := _row(user_data_dir() / 'registers' / f'{register}.json', hidden=True)):
@@ -468,7 +530,11 @@ def _row(path: Path, *, hidden: bool = False) -> dict[str, Any] | None:
             'title': path.name,
             'total': 0,
             'url': None,
+            'context': [],
+            'kind': None,
+            'year': None,
             'surnames': [],
+            'searched': [],
             'partly_read': [],
             **nothing,
             'used': when,
@@ -479,15 +545,26 @@ def _row(path: Path, *, hidden: bool = False) -> dict[str, Any] | None:
     folder = Path(data['folder'])
     exists = folder.is_dir()
     known = _identity(folder) if exists else (data.get('known_as') or {})
-    about = (
-        {k: known[k] for k in ('title', 'pages', 'total')}
-        if exists
-        else _describe(folder)
-        if not known
-        else {'title': known['title'], 'pages': known['pages'], 'total': known.get('total', known['pages'])}
-    )
+    if any(k not in known for k in _ABOUT):  # written by an older version, which kept less
+        known = {**_describe(folder), **known}
+    about = {k: known[k] for k in _ABOUT}
     decided = [(f['marks'].get('user') or {}).get('mark') for f in findings]
-    read = {key: sum(key in outcome for outcome in _by_file(data).values()) for key in data['surnames']}
+    by_file = _by_file(data)
+    read = {key: sum(key in outcome for outcome in by_file.values()) for key in data['surnames']}
+    found: dict[str, list[dict[str, Any]]] = {}
+    for f in findings:
+        found.setdefault(slugify(f['surname']), []).append(f)
+    searched = [
+        {
+            'surname': written,
+            'key': key,  # the same for every spelling that counts as one
+            'read': read[key],
+            **{status: sum(f['status'] == status for f in found.get(key, [])) for status in _RANK},
+            'to_judge': sum(not f['marks'].get('user') for f in found.get(key, [])),
+            'right': sum((f['marks'].get('user') or {}).get('mark') == 'yes' for f in found.get(key, [])),
+        }
+        for key, written in data['surnames'].items()
+    ]
     return {
         'id': path.stem,
         'folder': data['folder'],
@@ -495,6 +572,7 @@ def _row(path: Path, *, hidden: bool = False) -> dict[str, Any] | None:
         **about,
         'url': known.get('url'),  # where the rest of it can be downloaded from
         'surnames': list(data['surnames'].values()),
+        'searched': searched,
         'partly_read': [data['surnames'][key] for key, count in read.items() if count < about['pages']],
         **{status: sum(f['status'] == status for f in findings) for status in _RANK},
         'unmarked': sum(not f['marks'] for f in findings),
@@ -519,9 +597,11 @@ def _describe(folder: Path) -> dict[str, Any]:
     from antenati.search.pages import load_pages, positions
 
     title, pages = folder.name, 0
+    place: dict[str, Any] = {'context': [], 'kind': None, 'year': None}
     # A folder of photos has no manifest, and a manifest may lack some fields: the name of the folder is enough.
     with suppress(Exception):
-        title = iiif.register_title(json.loads((folder / provenance.MANIFEST_FILENAME).read_text(encoding='utf-8')))
+        manifest = json.loads((folder / provenance.MANIFEST_FILENAME).read_text(encoding='utf-8'))
+        title, place = iiif.register_title(manifest), iiif.register_place(manifest)
     with suppress(OSError, ValueError):
         pages = len(load_pages(folder)) if folder.is_dir() else 0
-    return {'title': title, 'pages': pages, 'total': max(pages, len(positions(folder)))}
+    return {'title': title, **place, 'pages': pages, 'total': max(pages, len(positions(folder)))}

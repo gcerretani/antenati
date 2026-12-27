@@ -10,7 +10,7 @@ export class Screen {
   /** Draw it. `argument` is what follows the slash in the address, such as the ID of a register. */
   async open(_argument) {}
   /** Something is running in the background: see onJob in state.js. */
-  async jobChanged(_name, _job, _change) {}
+  async jobChanged(_name, _job, _change, _ended) {}
   /** A key that no field has used. True if the screen did something with it. */
   keyPressed(_event) { return false; }
   /** Another screen is about to take its place. */
