@@ -99,7 +99,7 @@ def find(tool: str) -> str:
 
 @contextmanager
 def workspace() -> Iterator[str]:
-    """An empty folder for a tool, so that it reads nothing of the user's. Children of Codex may keep it for some seconds: what is left goes away the next time."""
+    """An empty folder for a tool, so that it reads nothing else. Children of Codex may keep it for some seconds: what is left goes away later."""
     for old in Path(tempfile.gettempdir()).glob(f'{WORKSPACE}*'):
         with suppress(OSError):
             if time.time() - old.stat().st_mtime > 600:
