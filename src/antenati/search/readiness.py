@@ -34,9 +34,10 @@ def sign_in(tool: str) -> None:
         program = cli_tools.find(tool)
     except cli_tools.CliError as e:
         raise InputError('not_installed', str(e), f'Install it: {INSTALL[tool]}') from e
-    if sys.platform != 'win32':
+    if sys.platform == 'win32':
+        subprocess.Popen([program, *SIGN_IN[tool][1].split()[1:]], creationflags=subprocess.CREATE_NEW_CONSOLE)
+    else:
         raise InputError('no_terminal', f'Open a terminal and run: {SIGN_IN[tool][1]}')
-    subprocess.Popen([program, *SIGN_IN[tool][1].split()[1:]], creationflags=subprocess.CREATE_NEW_CONSOLE)
 
 
 def _signed_in(tool: str) -> bool:
