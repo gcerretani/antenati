@@ -345,6 +345,52 @@ def list_command(output_format: FormatOption = OutputFormat.TEXT) -> None:
         search_ui.render_registers(registers)
 
 
+def _render_or_emit(operation: str, register: str, output_format: OutputFormat, message: str) -> None:
+    if output_format is OutputFormat.JSON:
+        _emit(operation, {'register': next((r for r in library.registers() if r['id'] == register), {'id': register})})
+    else:
+        cli_ui.console.print(message, markup=False)
+
+
+@app.command('add', help=_('Add a folder of images to the list of registers'))
+def add_command(folder: FolderArgument, output_format: FormatOption = OutputFormat.TEXT) -> None:
+    try:
+        if not load_pages(folder):
+            raise InputError('no_images', _('There are no images in {folder}.', folder=folder))
+        library.remember(folder)
+    except (OSError, ValueError) as exc:
+        _fail(exc, output_format)
+    _render_or_emit('add', library.register_id(folder), output_format, _('Added to the list: {folder}', folder=folder.resolve()))
+
+
+@app.command('relocate', help=_('Tell where the folder of a register is now: results and marks follow it'))
+def relocate_command(
+    register: Annotated[str, typer.Argument(help=_('The old folder, or the ID shown by list --format json'))],
+    folder: FolderArgument,
+    output_format: FormatOption = OutputFormat.TEXT,
+) -> None:
+    try:
+        now = library.relocate(library.find(register), folder)
+    except (OSError, ValueError) as exc:
+        _fail(exc, output_format)
+    _render_or_emit('relocate', now, output_format, _('The register is now in {folder}', folder=folder.resolve()))
+
+
+@app.command('forget', help=_('Take a register off the list, without touching its images'))
+def forget_command(
+    register: Annotated[str, typer.Argument(help=_('The folder, or the ID shown by list --format json'))],
+    delete_results: Annotated[bool, typer.Option('--delete-results', help=_('Also delete its results and marks for good'))] = False,
+    output_format: FormatOption = OutputFormat.TEXT,
+) -> None:
+    try:
+        found = library.find(register)
+        library.forget(found, delete_results=delete_results)
+    except (OSError, ValueError) as exc:
+        _fail(exc, output_format)
+    kept = _('Off the list. Results and marks are kept: they come back if you add the folder again.')
+    _render_or_emit('forget', found, output_format, _('Off the list. Results and marks were deleted.') if delete_results else kept)
+
+
 @app.command('check', help=_('Check whether the services that read the pages are ready, without sending anything'))
 def check_command(
     services: Annotated[list[str] | None, typer.Argument(help=f'{", ".join(SERVICE_NAMES)}; {_("default: all")}')] = None,

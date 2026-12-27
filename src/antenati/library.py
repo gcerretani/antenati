@@ -101,18 +101,115 @@ def _locked(path: Path) -> Iterator[None]:
 @contextmanager
 def _edit(folder: Path) -> Iterator[dict[str, Any]]:
     path = _file(folder)
+    _follow(folder)
     with _locked(path):
         data = _read(path) or {'version': VERSION, 'folder': str(folder.resolve()), 'added': _now(), 'surnames': {}, 'readings': {}, 'marks': {}}
+        if folder.is_dir():  # what is still needed to show and recognise the register if the folder disappears
+            data['known_as'] = _identity(folder)
         yield data
-        temporary = path.with_suffix(f'.{os.getpid()}-{threading.get_ident()}')
-        temporary.write_text(json.dumps(data, ensure_ascii=False), encoding='utf-8')
-        atomic_replace(temporary, path)
+        _write(path, data)
+
+
+def _write(path: Path, data: dict[str, Any]) -> None:
+    temporary = path.with_suffix(f'.{os.getpid()}-{threading.get_ident()}')
+    temporary.write_text(json.dumps(data, ensure_ascii=False), encoding='utf-8')
+    atomic_replace(temporary, path)
+
+
+def _identity(folder: Path) -> dict[str, Any]:
+    from antenati import provenance
+
+    source = None
+    with suppress(OSError, ValueError):
+        source = (provenance.read_index(folder) or {}).get('manifest_url')
+    return {**_describe(folder), 'source': source}
+
+
+def _follow(folder: Path) -> None:
+    """If `folder` is new but holds a register whose own folder disappeared, it was moved: keep what was known of it."""
+    if _file(folder).exists() or not folder.is_dir() or not (source := _identity(folder)['source']):
+        return
+    for path, data in _all():
+        if (data.get('known_as') or {}).get('source') == source and not Path(data['folder']).is_dir():
+            with suppress(InputError):  # another program may be doing the same
+                relocate(path.stem, folder)
+            return
 
 
 def remember(folder: Path) -> None:
-    """Add a register to the list."""
-    with _edit(folder):
-        pass
+    """Add a register to the list, or put it back there."""
+    with _edit(folder) as data:
+        data.pop('hidden', None)
+
+
+def forget(register: str, *, delete_results: bool = False) -> None:
+    """Take a register off the list. The images stay where they are.
+
+    What was found is kept, and comes back if the folder is added again, unless `delete_results`."""
+    path = user_data_dir() / 'registers' / f'{register}.json'
+    folder_of(register)
+    with _locked(path):
+        if delete_results:
+            path.unlink(missing_ok=True)
+        elif data := _read(path):
+            data['hidden'] = True
+            _write(path, data)
+
+
+def relocate(register: str, folder: Path) -> str:
+    """Tell where the folder of a register is now, and return its new ID. Results and marks follow it."""
+    from antenati.search.pages import load_pages
+
+    old, new = user_data_dir() / 'registers' / f'{register}.json', _file(folder)
+    folder_of(register)
+    names = {p.path.name: p.canvas_id for p in load_pages(folder)} if folder.is_dir() else {}
+    if not names:
+        raise InputError('no_images', f'There are no images in {folder}.')
+    if old == new:
+        return register
+    with _locked(min(old, new)), _locked(max(old, new)):
+        if (data := _read(old)) is None:
+            raise InputError('unknown_register', 'this register is not in the list')
+        known, identity = data.get('known_as') or {}, _identity(folder)
+        files = {file for pages in data['readings'].values() for file in pages}
+        addresses = {(Path(f['path']).name, f['url']) for p in data['readings'].values() for o in p.values() for f in o.values() if f and f.get('url')}
+        if (
+            (known.get('source') and identity['source'] and known['source'] != identity['source'])
+            or (files and not files & names.keys())
+            or any(names.get(name) not in (None, url) for name, url in addresses)
+        ):
+            raise InputError('other_register', f'{folder} holds another register')
+        if there := _read(new):
+            data = _merged(data, there)
+        data.update(folder=str(folder.resolve()), known_as=identity)
+        data.pop('hidden', None)
+        _write(new, data)
+        old.unlink()
+    return new.stem
+
+
+def _merged(old: dict[str, Any], new: dict[str, Any]) -> dict[str, Any]:
+    """The same register was used in two places: nothing found or decided in either is lost."""
+    readings = {r: {file: dict(outcome) for file, outcome in pages.items()} for r, pages in old['readings'].items()}
+    for reader, pages in new['readings'].items():
+        for file, outcome in pages.items():
+            mine = readings.setdefault(reader, {}).setdefault(file, {})
+            for key, finding in outcome.items():
+                mine[key] = _newer(mine.get(key), finding) or mine.get(key)
+    marks = {i: dict(m) for i, m in old['marks'].items()}
+    for i, given in new['marks'].items():
+        for author, mark in given.items():
+            if author not in marks.setdefault(i, {}) or mark['at'] >= marks[i][author]['at']:
+                marks[i][author] = mark
+    searched = max(old.get('searched') or '', new.get('searched') or '')
+    return {
+        **new,
+        'added': min(old['added'], new['added']),
+        **({'searched': searched} if searched else {}),
+        'surnames': {**old['surnames'], **new['surnames']},
+        'readings': readings,
+        'marks': marks,
+    }
 
 
 def try_remember(folder: Path) -> None:
@@ -129,6 +226,7 @@ def save_search(folder: Path, reader: str, surnames: list[str], findings: list[d
     Each reader has its own outcome: what Claude missed does not cancel what OpenRouter found."""
     found = {(Path(f['path']).name, slugify(f['surname'])): {k: v for k, v in f.items() if k != 'marks'} for f in findings}
     with _edit(folder) as data:
+        data.pop('hidden', None)
         data['searched'] = _now()
         pages = data['readings'].setdefault(reader, {})
         for surname in surnames:
@@ -158,6 +256,7 @@ def save_places(folder: Path, reader: str, file: str, places: dict[str, list[lis
 
 
 def _load(folder: Path) -> dict[str, Any]:
+    _follow(folder)
     if (data := _read(_file(folder))) is None:
         raise InputError('unknown_register', f'antenati knows nothing about {folder}', 'Search it first: antenati search FOLDER SURNAME')
     return data
@@ -182,6 +281,7 @@ def _findings(data: dict[str, Any], numbers: dict[str, int] | None = None) -> li
                 best[name]['read_by'] = readers
     for name, finding in best.items():
         file = Path(finding['path']).name
+        finding['path'] = str(Path(data['folder']) / file)  # the folder may have been moved after the search
         finding['page'] = numbers.get(file, finding['page'])  # it changes if more pages are downloaded later
         finding['marks'] = data['marks'].get(name, {})
     return sorted(best.values(), key=lambda f: (-_RANK[f['status']], f['maybe_blank'], f['page'], f['surname']))
@@ -232,6 +332,7 @@ def already_read(folder: Path, reader: str, surnames: list[str], *, quick: bool 
     """Files that `reader` has already searched for all of `surnames`: their answers are normally still saved.
 
     Unless the search is `quick`, a page flagged but never read again does not count."""
+    _follow(folder)
     pages = (_read(_file(folder)) or {'readings': {}})['readings'].get(reader, {})
 
     def done(outcome: dict[str, Any], key: str) -> bool:
@@ -260,24 +361,37 @@ def mark(folder: Path, ids: list[str], value: str | None, author: str, note: str
         return [{**f, 'previous': previous[f['id']]} for f in _findings(data, _numbers(folder)) if f['id'] in ids]
 
 
+def _all() -> Iterator[tuple[Path, dict[str, Any]]]:
+    """Every file that can be read: a damaged one must not hide the others."""
+    for path in (user_data_dir() / 'registers').glob('*.json'):
+        with suppress(OSError):
+            if data := _read(path):
+                yield path, data
+
+
+def find(text: str) -> str:
+    """The ID of a register in the list, from its ID or its folder, which may no longer exist."""
+    register = text if re.fullmatch('[0-9a-f]{20}', text) else register_id(Path(text))
+    folder_of(register)
+    return register
+
+
 def registers() -> list[dict[str, Any]]:
     """The registers downloaded or searched on this computer, the latest first."""
     out = []
-    for path in (user_data_dir() / 'registers').glob('*.json'):
-        try:
-            data = _read(path)
-        except OSError:
-            continue
-        if data is None:
+    for path, data in _all():
+        if data.get('hidden'):
             continue
         findings = _findings(data)
         folder = Path(data['folder'])
+        exists = folder.is_dir()
+        known = data.get('known_as') or {}
         out.append(
             {
                 'id': path.stem,
                 'folder': data['folder'],
-                'exists': folder.is_dir(),
-                **_describe(folder),
+                'exists': exists,
+                **(_describe(folder) if exists or not known else {k: known[k] for k in ('title', 'pages')}),
                 'surnames': list(data['surnames'].values()),
                 **{status: sum(f['status'] == status for f in findings) for status in _RANK},
                 'unmarked': sum(not f['marks'] for f in findings),

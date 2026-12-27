@@ -189,3 +189,65 @@ def test_a_lighter_search_takes_nothing_away(folder: Path) -> None:
         library.save_search(folder, 'claude', ['Rossi'], [later], files)
         [kept] = library.results(folder)['findings']
         assert (kept['status'], kept['places']) == ('confirmed', box)
+
+
+def downloaded(folder: Path, source: str) -> None:
+    images = [{'filename': f'pag-{n}.jpg', 'canvas_id': f'https://{source}/{n}', 'label': ''} for n in range(1, 4)]
+    (folder / '.antenati-index.json').write_text(json.dumps({'manifest_url': f'https://{source}', 'images': images}), encoding='utf-8')
+
+
+def results_of(folder: Path) -> list[tuple]:
+    return [(f['id'], f['marks'].get('user', {}).get('mark'), Path(f['path']).parent) for f in library.results(folder)['findings']]
+
+
+def searched(folder: Path) -> None:
+    library.save_search(folder, 'claude', ['Rossi'], [finding('pag-1.jpg')], ['pag-1.jpg'])
+    library.mark(folder, ['pag-1:rossi'], 'yes', 'user')
+
+
+def test_a_forgotten_register_comes_back_with_its_results(folder: Path) -> None:
+    searched(folder)
+    assert run('forget', folder).exit_code == 0 and library.registers() == [] and (folder / 'pag-1.jpg').exists()
+    assert json.loads(run('add', folder, '--format', 'json').stdout)['result']['register']['confirmed'] == 1
+    assert results_of(folder) == [('pag-1:rossi', 'yes', folder)]
+    register = library.register_id(folder)
+    assert run('forget', register, '--delete-results', '--format', 'json').exit_code == 0
+    assert run('forget', register, '--format', 'json').exit_code == 1  # nothing is left
+    run('add', folder)
+    assert results_of(folder) == []
+
+
+def test_a_moved_download_is_recognised_by_itself(folder: Path) -> None:
+    downloaded(folder, 'viareggio')
+    searched(folder)
+    moved = folder.rename(folder.with_name('moved'))
+    [missing] = library.registers()
+    assert not missing['exists'] and (missing['title'], missing['pages']) == ('register', 3)  # what was known of it
+    assert results_of(moved) == [('pag-1:rossi', 'yes', moved)]
+    [found] = library.registers()
+    assert found['exists'] and found['folder'] == str(moved)
+
+
+def test_a_moved_folder_of_photos_is_found_by_hand(folder: Path) -> None:
+    searched(folder)
+    moved, other = folder.rename(folder.with_name('moved')), folder.with_name('other')
+    library.remember(moved)  # already added again, and judged there
+    library.save_search(moved, 'claude', ['Neri'], [finding('pag-2.jpg', 'Neri')], ['pag-2.jpg'])
+    assert len(library.registers()) == 2
+    other.mkdir()
+    (other / 'letter.jpg').touch()
+    refused = run('relocate', folder, other, '--format', 'json')
+    assert refused.exit_code == 1 and json.loads(refused.stdout)['error']['code'] == 'other_register'
+    assert run('relocate', folder, moved).exit_code == 0
+    assert results_of(moved) == [('pag-1:rossi', 'yes', moved), ('pag-2:neri', None, moved)] and len(library.registers()) == 1
+
+
+def test_another_register_is_not_taken_for_the_moved_one(folder: Path) -> None:
+    downloaded(folder, 'viareggio')
+    searched(folder)
+    other = folder.rename(folder.with_name('other'))
+    downloaded(other, 'lucca')  # same file names, another register
+    with pytest.raises(InputError, match='another register'):
+        library.relocate(library.register_id(folder), other)
+    library.remember(other)
+    assert len(library.registers()) == 2
