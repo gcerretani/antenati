@@ -100,7 +100,7 @@ def test_register_plan_and_errors(app, folder, monkeypatch):
     assert [p['number'] for p in call('register', register=register).json()['result']['page_list']] == [1, 2]
     plan = call('plan', registers=[register], surnames=['Rossi'], reader='openrouter', pages='2').json()['result']
     assert plan['pages'] == 1 and plan['needs_key'] and plan['recipient']
-    refused = call('search', registers=[register], surnames=['Rossi'], reader='openrouter')
+    refused = call('search', plan=plan['id'], max_cost=0.5)
     assert refused.status_code == 400 and refused.json()['error']['code'] == 'missing_key'
     assert call('plan', registers=['../../x'], surnames=['Rossi'], reader='openrouter').json()['error']['code'] == 'unknown_register'
     assert call('open_website', url='https://evil.example/').status_code == 400
@@ -129,7 +129,9 @@ def test_search_runs_in_the_background_and_is_saved(app, folder, monkeypatch):
     monkeypatch.setenv('OPENROUTER_API_KEY', 'x')
     _api, _server, _session, call = app
     register = library.register_id(folder)
-    assert call('search', registers=[register], surnames=['Rossi'], reader='openrouter').status_code == 200
+    plan = call('plan', registers=[register], surnames=['Rossi'], reader='openrouter').json()['result']['id']
+    assert call('search', plan=plan, max_cost=0.5).status_code == 200
+    assert call('search', plan=plan, max_cost=0.5).json()['error']['code'] == 'old_plan'  # one consent, one search
     for _ in range(100):
         if (job := call('jobs').json()['result']['search'])['state'] != 'running':
             break
@@ -197,8 +199,9 @@ def test_pages_already_read_are_not_sent_again(app, folder, monkeypatch):
     plan = call('plan', **request).json()['result']
     assert (plan['pages'], plan['already_read']) == (1, 1)
     library.save_search(folder, 'openrouter', ['Rossi'], [], ['pag-02.jpg'])
-    assert call('plan', **request).json()['result']['pages'] == 0
-    assert call('search', **request).json()['error']['code'] == 'all_read'
+    plan = call('plan', **request).json()['result']
+    assert plan['pages'] == 0
+    assert call('search', plan=plan['id'], max_cost=0.5).json()['error']['code'] == 'all_read'
     assert call('recent_surnames').json()['result'] == ['Rossi']
 
 

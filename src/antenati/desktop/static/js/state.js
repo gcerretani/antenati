@@ -40,27 +40,34 @@ export async function poll() {
   clearTimeout(clock);
   const first = !Object.keys(told).length;
   let answer;
-  try { answer = await call('jobs', { since: first ? 1e12 : Math.min(...NAMES.map(n => told[n])) }); } catch { clock = setTimeout(poll, 3000); return; }
+  try { answer = await call('jobs', first ? { download: 1e12, search: 1e12 } : told); } catch { clock = setTimeout(poll, 3000); return; }
   const { ended, ...jobs } = answer;
   app.jobs = jobs;
-  const tell = async (...what) => { for (const listener of listeners) await listener(...what); };
-  for (const name of NAMES) {
-    const now = jobs[name], running = now?.state === 'running';
-    // What ended before the page was loaded is not news.
-    if (first) told[name] = !now ? Date.now() / 1000 - 1 : running ? now.started - .0005 : now.started;
-    const over = ended[name].filter(j => j.started > told[name]);
-    for (const [i, job] of over.entries()) {
-      told[name] = job.started;
-      if (name === 'search') app.outcomes.set(job.register, job);
-      if (job.batch.at === 1) batch[name] = [];
-      batch[name].push(job);
-      await tell(name, job, 'ended', !running && i === over.length - 1 ? batch[name] : null);
-    }
-    if (running) {
-      const more = found[name]?.started === now.started && found[name].count !== now.found;
-      found[name] = { started: now.started, count: now.found };
-      await tell(name, now, more ? 'found' : 'progress', null);
-    }
-  }
+  for (const name of NAMES) await tellAbout(name, jobs[name], ended[name], first);
   if (isRunning('download') || isRunning('search')) clock = setTimeout(poll, 400);
+}
+
+// `now` is the running or last job of a queue, `ended` are those that ended after the last one told.
+async function tellAbout(name, now, ended, first) {
+  const running = now?.state === 'running';
+  // What ended before the page was loaded is not news.
+  if (first) told[name] = !now ? Date.now() / 1000 - 1 : running ? now.started - .0005 : now.started;
+  const over = ended.filter(j => j.started > told[name]);
+  for (const [i, job] of over.entries()) {
+    told[name] = job.started;
+    if (name === 'search') app.outcomes.set(job.register, job);
+    batch[name].push(job);
+    const next = over[i + 1] ?? (running ? now : null), last = !next || next.batch.at === 1;  // the next one is of another queue
+    await tell(name, job, 'ended', last ? batch[name] : null);
+    if (last) batch[name] = [];
+  }
+  if (!running) return;
+  const more = found[name]?.started === now.started && found[name].count !== now.found;
+  found[name] = { started: now.started, count: now.found };
+  await tell(name, now, more ? 'found' : 'progress', null);
+}
+
+// If one listener fails, such as when an answer does not arrive, the others and the clock go on.
+async function tell(...what) {
+  for (const listener of listeners) try { await listener(...what); } catch (error) { console.error(error); }
 }

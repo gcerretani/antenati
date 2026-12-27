@@ -44,6 +44,7 @@ from antenati.search_run import (
     ProgressOption,
     QuickOption,
     ReaderOption,
+    VerboseOption,
     WaitOption,
     WorkersOption,
     YesOption,
@@ -94,9 +95,7 @@ def search_command(
     wait: WaitOption = True,
     show_progress: ProgressOption = False,
     output_format: FormatOption = OutputFormat.TEXT,
-    verbose: Annotated[
-        int, typer.Option('-v', '--verbose', count=True, help=_('Increase logging verbosity; repeat for DEBUG logging and full tracebacks'))
-    ] = 0,
+    verbose: VerboseOption = 0,
 ) -> None:
     _configure_logging(verbose)
     json_mode = output_format is OutputFormat.JSON
@@ -158,7 +157,7 @@ def search_command(
             library.begin_search(folder, reader.name, wanted, [p.path.name for p in selected], quick=quick)
 
         progress = json_progress(len(selected)) if json_mode and show_progress else search_ui.progress(len(selected), enabled=not json_mode)
-        with ctrl_c(cancel), progress as on_page:
+        with ctrl_c(cancel, as_json=json_mode and show_progress), progress as on_page:
             report = search(
                 selected, wanted, engine, reader.recipe,
                 quick=quick, locate=locate, max_cost=max_cost, workers=workers, cancel=cancel, on_page=on_page,
@@ -180,8 +179,7 @@ def search_command(
             if not json_mode:
                 search_ui.render_saved(output)
     except (KeyboardInterrupt, typer.Abort):
-        cli_ui.render_error(_('Cancelled by user.'))
-        raise typer.Exit(code=130) from None
+        fail(InputError(CANCELLED, _('Cancelled by user.')), output_format, 130)
     except (OSError, ValueError) as exc:
         if verbose >= 2:
             raise

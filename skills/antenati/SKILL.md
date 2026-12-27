@@ -16,7 +16,7 @@ Every command takes `--format json`: one compact JSON object on stdout, never a 
 | Who would receive the pages, and the cost | `antenati search FOLDER SURNAME... --with SERVICE --dry-run --format json` |
 | Search | `antenati search FOLDER SURNAME... --with SERVICE --yes --no-wait --format json` |
 | Results of all searches | `antenati results FOLDER [SURNAME...] [--status confirmed] [--unmarked] --format json` |
-| One surname over all registers | `antenati surnames SURNAME --format json`: `found`, `not_seen`, `partly_read`, `never_searched` |
+| One surname over all registers | `antenati surnames SURNAME --format json`: `found`, `not_seen`, `partly_read` (`read` out of `total` pages; if `pages` is less than `total`, some were never downloaded), `never_searched` |
 | Search many registers | `antenati register search SURNAME... [--archive A] [--place P] [--never-searched] --with SERVICE --yes --no-wait --format json` |
 | Record a judgement | `antenati mark FOLDER yes\|no\|later ID... --by agent --note "why" --format json` |
 
@@ -34,7 +34,7 @@ Try a few pages first with `--pages 1-10`. Pages count from 1 in the whole regis
 
 A search takes from 10 to 30 seconds a page, with 4 pages at a time: run long ones in the background. `--progress` writes a JSON line on stderr for each page. Running the same command again continues, without paying twice for the answers already received.
 
-`register list` places each register as the portal does: `context` is `[archive, collection, place]`, empty for a folder of photos, then `kind` and `year`. The same town may be under more than one archive: choose with `--place`. Narrow the list with `--archive`, `--place`, `--to-judge`, `--never-searched` and `--partly-read`. `register search` sends only the pages this service has not read yet for these surnames, asks consent once and shares one `--max-cost`: show the user its `--dry-run` first.
+`register list` places each register as the portal does: `context` is `[archive, collection, place]`, empty for a folder of photos, then `kind` and `year`. The same town may be under more than one archive: choose with `--place`. Narrow the list with `--archive`, `--place`, `--to-judge`, `--never-searched` and `--partly-read`. `register search` sends only the pages this service has not read yet for these surnames, asks consent once and shares one `--max-cost`: show the user its `--dry-run` first. In its plan, `folders_missing` and `unreadable` are the registers left out. With `--never-searched` it still continues the same search where it was interrupted. If an error stops it halfway, `result.registers` has what was already read and `result.error` the reason.
 
 With many registers, `--quick` makes a cheap first pass: same pages flagged, but all `to_check` and never confirmed. Then search in full, with the same service and without `--quick`, only the registers or the `--pages` worth it: the first look is not paid for again.
 

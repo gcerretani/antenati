@@ -28,7 +28,10 @@ export function group(registers, by) {
   const portal = registers.filter(r => r.context.length), own = registers.filter(r => !r.context.length);
   const tree = by === 'place' ? places(portal, 'place')
     : split(portal, archive).map(([name, all]) => ({ key: name, name, registers: all, groups:
-      split(all, r => r.context.slice(1, -1).join(' › ')).map(([collection, some]) => ({ key: `${name}/${collection}`, name: collection, registers: some, groups: places(some, `${name}/${collection}`) })) }));
+      split(all, r => r.context.slice(1, -1).join(' › ')).flatMap(([collection, some]) => {
+        const inside = places(some, `${name}/${collection}`);
+        return collection ? { key: `${name}/${collection}`, name: collection, registers: some, groups: inside } : inside;  // some archives have no collections
+      }) }));
   if (own.length) tree.push({ key: 'own', name: t('Folders from this computer'), registers: inOrder(own), groups: null });
   return tree;
 }

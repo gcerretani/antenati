@@ -51,10 +51,14 @@ class Downloads(Queue):
             url=url, size=size, first=first, last=last, n_workers=DEFAULT_N_THREADS,
             descriptive_names=descriptive_names, existing_policy=ExistingPolicy.RESUME, dry_run=False, **{'output_dir': None, **where},
         )  # fmt: skip
-        self.add(Task(title, lambda job: self._download(params, job), register, {'failed': 0}))
+        self.add(Task(title, lambda job: self._download(params, job), register, None, {'failed': 0}))
 
     def _download(self, params: DownloadParams, job: dict[str, Any]) -> str:
+        if job['stopping']:
+            return 'cancelled'
         self._worker.start(params)
+        if job['stopping']:  # `start` forgets a request to stop that came just before it
+            self._worker.cancel()
         folder = None
         while True:
             event = self._worker.events.get()
@@ -81,3 +85,4 @@ class Downloads(Queue):
     def finish(self, timeout: float) -> None:
         """Wait until what was already downloaded is written down, so that it can be continued another time."""
         self._worker.join(timeout)
+        super().finish(1)

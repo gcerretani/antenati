@@ -24,15 +24,30 @@ export class SearchScreen extends Screen {
   }
 
   draw() {
-    const { registers } = this, count = registers.length;
-    if (!count) { goTo('#registers'); return; }
-    // The form is new when the registers change, but what was written in it is kept.
-    const form = new SearchForm({ registers: registers.map(r => r.id), draft: 'many', onstart: () => { app.selection.clear(); showQueue(); } });
-    fill(this.view, el('div.page', {}, el('h1', { tabindex: -1 }, tn(count, 'Search in {count} register', 'Search in {count} registers')),
-      el('div.panel', {}, form.node),
-      el('section.stack', {}, el('h2', {}, t('Chosen registers')), el('ul.simple', {}, registers.map(r => el('li', {}, el('span.grow', {}, r.title, ' ', el('small', {}, [r.context[0], pagesText(r)].filter(Boolean).join(' · '))),
-        iconButton('remove', t('Leave out {title}', r), () => { app.selection.delete(r.id); this.registers = registers.filter(x => x !== r); this.draw(); })))),
+    if (this.closed) return;
+    if (!this.registers.length) { goTo('#registers'); return; }
+    this.form = new SearchForm({ registers: this.registers.map(r => r.id), draft: 'many', onstart: () => { app.selection.clear(); showQueue(); } });
+    this.heading = el('h1', { tabindex: -1 });
+    this.list = el('ul.simple');
+    fill(this.view, el('div.page', {}, this.heading, el('div.panel', {}, this.form.node), el('section.stack', {}, el('h2', {}, t('Chosen registers')), this.list,
       el('div', {}, el('a.b', { href: '#registers' }, icon('back'), t('Choose other registers'))))));
-    form.names.focus({ preventScroll: true });
+    this.drawList();
+    this.form.names.focus({ preventScroll: true });
+  }
+
+  drawList() {
+    const { registers } = this;
+    this.heading.textContent = tn(registers.length, 'Search in {count} register', 'Search in {count} registers');
+    fill(this.list, registers.map(r => el('li', {}, el('span.grow', {}, r.title, ' ', el('small', {}, [r.context[0], pagesText(r)].filter(Boolean).join(' · '))), iconButton('remove', t('Leave out {title}', r), () => this.leaveOut(r)))));
+  }
+
+  leaveOut(register) {
+    const at = this.registers.indexOf(register);
+    app.selection.delete(register.id);
+    this.registers = this.registers.filter(r => r !== register);
+    if (!this.registers.length) { goTo('#registers'); return; }
+    this.drawList();
+    this.form.setRegisters(this.registers.map(r => r.id));
+    this.list.children[Math.min(at, this.registers.length - 1)].querySelector('button').focus();  // the next one, to go on from the keyboard
   }
 }

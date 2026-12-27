@@ -12,6 +12,7 @@ import { compare, plain } from '../grouping.js';
 const MANY = 12;  // from here on, the list can be filtered
 let written = '', onlyTodo = false;
 const found = s => s.confirmed + s.similar + s.to_check;
+const searched = s => [...s.found, ...s.not_seen, ...s.partly_read];
 
 export class SurnamesScreen extends Screen {
   get title() { return this.name ?? t('Surnames'); }
@@ -28,16 +29,10 @@ export class SurnamesScreen extends Screen {
   }
 
   async refresh() {
-    this.registers = (await call('registers')).filter(r => !r.damaged);
-    const all = new Map();  // by key: the same surname may have been written in two ways
-    for (const register of this.registers) for (const s of register.searched) {
-      if (!all.has(s.key)) all.set(s.key, { key: s.key, name: s.surname, seen: [] });
-      all.get(s.key).seen.push({ register, ...s });
-    }
-    this.surnames = [...all.values()].sort((a, b) => compare(a.name, b.name));
-    const one = this.wanted && this.surnames.find(s => plain(s.name) === plain(this.wanted));
-    this.name = one?.name;
-    if (one) this.drawOne(one); else this.drawAll();
+    const one = this.wanted && await call('surname', { surname: this.wanted });
+    if (one && searched(one).length) { this.name = one.surname; this.drawOne(one); return; }
+    this.surnames = (await call('surnames')).map(s => ({ name: s.surname, seen: s.registers }));
+    this.drawAll();
   }
 
   drawAll() {
@@ -56,28 +51,26 @@ export class SurnamesScreen extends Screen {
   }
 
   drawOne(surname) {
-    const byTitle = (a, b) => compare(a.register.title, b.register.title);
-    const seen = [...surname.seen].sort(byTitle), whole = x => x.read >= x.register.total, unread = x => x.read < x.register.pages && x.register.exists;
+    const inOrder = registers => [...registers].sort((a, b) => compare(a.title, b.title));
     const groups = [
-      [t('Found'), seen.filter(found), null],
-      [t('Not seen'), seen.filter(x => !found(x) && whole(x)), t('Every page was read, but the surname may have been missed.')],
-      [t('Read only in part, not seen so far'), seen.filter(x => !found(x) && !whole(x)), null],
+      [t('Found'), surname.found, null],
+      [t('Not seen'), surname.not_seen, t('Every page was read, but the surname may have been missed.')],
+      [t('Read only in part, not seen so far'), surname.partly_read, null],
     ];
-    const never = this.registers.filter(r => r.exists && !r.searched.some(s => s.key === surname.key)).sort((a, b) => compare(a.title, b.title));
-    const search = registers => { app.selection = new Set(registers.map(r => r.id)); location.hash = `#search/${encodeURIComponent(surname.name)}`; };
-    const partly = seen.filter(unread).map(x => x.register);
-    fill(this.view, el('div.page', {}, el('div', {}, el('a.b.plain', { href: '#surnames' }, icon('back'), t('All surnames'))), el('h1', { tabindex: -1 }, surname.name),
-      groups.map(([title, list, hint]) => list.length > 0 && el('section.stack', {}, el('div', {}, el('h2', {}, `${title} (${list.length})`), hint && el('p.soft', {}, hint)), el('ul.simple.links', {}, list.map(x => this.row(x))))),
+    const never = inOrder(surname.never_searched.filter(r => r.exists)), partly = searched(surname).filter(r => r.exists && r.read < r.pages);
+    const search = registers => { app.selection = new Set(registers.map(r => r.id)); location.hash = `#search/${encodeURIComponent(surname.surname)}`; };
+    fill(this.view, el('div.page', {}, el('div', {}, el('a.b.plain', { href: '#surnames' }, icon('back'), t('All surnames'))), el('h1', { tabindex: -1 }, surname.surname),
+      groups.map(([title, list, hint]) => list.length > 0 && el('section.stack', {}, el('div', {}, el('h2', {}, `${title} (${list.length})`), hint && el('p.soft', {}, hint)), el('ul.simple.links', {}, inOrder(list).map(r => this.row(r))))),
       partly.length > 0 && el('div', {}, el('button.b', { type: 'button', onclick: () => search(partly) }, icon('search'), tn(partly.length, 'Read the missing pages of {count} register', 'Read the missing pages of {count} registers'))),
       never.length > 0 && el('section.stack', {}, el('h2', {}, `${t('Never searched here')} (${never.length})`),
         el('div', {}, el('button.b.main', { type: 'button', onclick: () => search(never) }, icon('search'), tn(never.length, 'Search in {count} register', 'Search in {count} registers'))),
         el('details', {}, el('summary', {}, t('Which ones')), el('ul.simple.links', {}, never.map(r => el('li', {}, el('a', { href: `#register/${r.id}` }, el('span.grow', {}, r.title, ' ', el('small', {}, r.context[0] ?? '')), icon('open')))))))));
   }
 
-  row({ register, ...s }) {
-    const parts = [s.confirmed && t('{count} read twice', { count: s.confirmed }), s.similar && t('{count} similar', { count: s.similar }), s.to_check && t('{count} seen only once', { count: s.to_check })].filter(Boolean);
-    const read = s.read < register.total && tn(s.read, '{count} page read of {pages}.', '{count} pages read of {pages}.', { pages: register.total });
-    return el('li', {}, el('a', { href: `#register/${register.id}` }, el('span.grow', {}, el('b', {}, register.title), el('small', {}, [register.context[0], parts.join(', '), read].filter(Boolean).join(' · '))),
-      s.right > 0 && el('span.tag.yes', {}, tn(s.right, '{count} right person', '{count} right people')), s.to_judge > 0 && el('span.tag.todo', {}, t('{count} to judge', { count: s.to_judge })), icon('open')));
+  row(r) {
+    const parts = [r.confirmed && t('{count} read twice', { count: r.confirmed }), r.similar && t('{count} similar', { count: r.similar }), r.to_check && t('{count} seen only once', { count: r.to_check })].filter(Boolean);
+    const read = r.read < r.total && tn(r.read, '{count} page read of {pages}.', '{count} pages read of {pages}.', { pages: r.total });
+    return el('li', {}, el('a', { href: `#register/${r.id}` }, el('span.grow', {}, el('b', {}, r.title), el('small', {}, [r.context[0], parts.join(', '), read].filter(Boolean).join(' · '))),
+      r.right > 0 && el('span.tag.yes', {}, tn(r.right, '{count} right person', '{count} right people')), r.to_judge > 0 && el('span.tag.todo', {}, t('{count} to judge', { count: r.to_judge })), icon('open')));
   }
 }

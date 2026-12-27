@@ -216,8 +216,8 @@ def test_main_dispatches_without_touching_downloads(monkeypatch: pytest.MonkeyPa
 
 
 def test_every_message_is_translated() -> None:
-    for module in (cli, search_cli, search_ui):
-        for node in ast.walk(ast.parse(Path(module.__file__).read_text(encoding='utf-8'))):
+    for source in Path(cli.__file__).parent.rglob('*.py'):
+        for node in ast.walk(ast.parse(source.read_text(encoding='utf-8'))):
             if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == '_':
                 assert isinstance(node.args[0], ast.Constant) and node.args[0].value in i18n.CATALOGS['it']
 
@@ -255,3 +255,40 @@ def test_search_in_many_registers(folder: Path, service: Service, tmp_path: Path
     again = json.loads(many('Ferretti', '--yes', '--format', 'json').stdout)['result']
     assert again['complete'] and again['registers'] == [] and len(service.asked) == asked  # nothing is read twice
     assert many('Ferretti', '--place', 'nowhere', '--yes').exit_code == 1
+
+
+def test_many_registers_one_damaged_one_interrupted(folder: Path, service: Service, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from antenati import library
+
+    def many(*args: str) -> tuple[int, dict]:
+        out = runner.invoke(search_cli.app, ['register', 'search', 'Ferretti', '--never-searched', '--yes', '--format', 'json', *args])
+        return out.exit_code, json.loads(out.stdout)
+
+    (tmp_path / 'empty').mkdir()
+    for directory in (folder, tmp_path / 'empty'):
+        library.remember(directory)
+    whole = [p.name for p in sorted(folder.glob('*.png'))]
+    reader = search_cli.parse_reader('openrouter').name
+    library.begin_search(folder, reader, ['Ferretti'], whole)
+    library.save_search(folder, reader, ['Ferretti'], [], whole[:1])  # it was interrupted after the first page
+    code, data = many('--dry-run')
+    assert code == 0 and [r['error']['code'] for r in data['result']['plan']['unreadable']] == ['no_images'] and len(data['result']['plan']['registers']) == 1
+
+    def broken(*_args: object, **_options: object) -> None:
+        raise OSError('no network')
+
+    one = many()  # the damaged one does not stop the other, but the search is not complete
+    assert one[0] == 1 and not one[1]['result']['complete'] and len(one[1]['result']['registers']) == 1
+    for name in ('one', 'two'):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / 'pag-1.png').write_bytes((folder / whole[0]).read_bytes())
+        library.remember(tmp_path / name)
+    real, calls = register_search_cli.search, []
+
+    def second_fails(*args: object, **options: object) -> object:
+        calls.append(1)
+        return broken() if len(calls) == 2 else real(*args, **options)
+
+    monkeypatch.setattr(register_search_cli, 'search', second_fails)
+    code, data = many()  # what was found before the error is told
+    assert code == 1 and len(data['result']['registers']) == 1 and data['result']['error']['message'] == 'no network'

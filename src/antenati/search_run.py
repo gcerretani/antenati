@@ -43,6 +43,8 @@ WorkersOption = Annotated[int, typer.Option('-n', '--workers', min=1, help=_('Ma
 WaitOption = Annotated[bool, typer.Option('--wait/--no-wait', help=_('When a subscription is almost used up, wait for its renewal or stop'))]
 ProgressOption = Annotated[bool, typer.Option('--progress', help=_('With --format json, report each page on stderr as a line of JSON'))]
 
+VerboseOption = Annotated[int, typer.Option('-v', '--verbose', count=True, help=_('Increase logging verbosity; repeat for DEBUG logging and full tracebacks'))]
+
 
 class _JsonLines(logging.Formatter):
     def format(self, record: logging.LogRecord) -> str:
@@ -72,15 +74,19 @@ def json_progress(total: int, **about: Any) -> Iterator[Callable[[PageResult, Re
 
 
 @contextmanager
-def ctrl_c(cancel: threading.Event) -> Iterator[None]:
-    """The first Ctrl+C lets the requests already sent, and paid for, come back; the second quits at once."""
+def ctrl_c(cancel: threading.Event, *, as_json: bool = False) -> Iterator[None]:
+    """The first Ctrl+C lets the requests already sent, and paid for, come back; the second quits at once. `as_json` keeps stderr one object for each line."""
 
     def stop(_signal: int, _frame: object) -> None:
         if cancel.is_set():
             cli_ui.console.show_cursor(True)
             os._exit(130)
         cancel.set()
-        cli_ui.error_console.print(_('Stopping: waiting for the pages already sent. Press Ctrl+C again to quit now.'), markup=False)
+        text = _('Stopping: waiting for the pages already sent. Press Ctrl+C again to quit now.')
+        if as_json:
+            print(json.dumps({'event': 'stopping', 'message': text}, ensure_ascii=False), file=sys.stderr, flush=True)
+        else:
+            cli_ui.error_console.print(text, markup=False)
 
     if threading.current_thread() is not threading.main_thread():
         yield

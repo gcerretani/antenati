@@ -78,6 +78,7 @@ class Api:
         self.downloads.cancel()
         self.searches.cancel()
         self.downloads.finish(timeout=15)
+        self.searches.finish(timeout=15)
 
     def busy(self) -> bool:
         return self.downloads.busy or self.searches.busy
@@ -99,9 +100,9 @@ class Api:
         return settings.update(changes)
 
     @action
-    def jobs(self, since: float = 0) -> dict[str, Any]:
-        """What runs in the background: the page asks a few times a second. `ended` has the jobs started after `since` that are over."""
-        ended = {'download': self.downloads.ended_since(since), 'search': self.searches.ended_since(since)}
+    def jobs(self, download: float = 0, search: float = 0) -> dict[str, Any]:
+        """What runs in the background: the page asks a few times a second. `ended` has the jobs that are over and started after the moment given."""
+        ended = {'download': self.downloads.ended_since(download), 'search': self.searches.ended_since(search)}
         return {'download': self.downloads.state(), 'search': self.searches.state(), 'ended': ended}
 
     @action
@@ -139,12 +140,21 @@ class Api:
         return {**library.describe(register), 'page_list': pages, 'results': library.results(folder)}
 
     @action
+    def surnames(self) -> list[dict[str, Any]]:
+        return library.surnames()
+
+    @action
+    def surname(self, surname: str) -> dict[str, Any]:
+        return library.surname(surname)
+
+    @action
     def recent_surnames(self) -> list[str]:
         """Those searched for lately in any register: whoever studies a family looks for it everywhere."""
         return list(dict.fromkeys(name for r in library.registers() for name in reversed(r['surnames'])))[:12]
 
     @action
     def forget(self, register: str, delete_results: bool = False) -> None:
+        self._drop(register)
         library.forget(register, delete_results=delete_results)
 
     @action
@@ -154,7 +164,14 @@ class Api:
     @action
     def relocate(self, register: str) -> str | None:
         """The user points at where the folder is now. Answers the new ID, or nothing if they gave up."""
-        return library.relocate(register, Path(chosen)) if (chosen := self.pick_folder()) else None
+        if (chosen := self.pick_folder()) is None:
+            return None
+        self._drop(register)  # its ID is about to change
+        return library.relocate(register, Path(chosen))
+
+    def _drop(self, register: str) -> None:
+        self.downloads.drop_register(register)
+        self.searches.drop_register(register)
 
     @action
     def drop_request(self, register: str) -> None:
@@ -249,8 +266,8 @@ class Api:
         return self.searches.plan(**request)
 
     @action
-    def search(self, **request: Any) -> None:
-        self.searches.start(**request)
+    def search(self, plan: str, max_cost: float) -> None:
+        self.searches.start(plan, max_cost)
 
     @action
     def cancel_search(self) -> None:

@@ -90,6 +90,7 @@ export class RegisterScreen extends Screen {
     if (byUser) this.viewer.reveal();
     this.drawSide();
     $('[aria-current]', this.side)?.scrollIntoView({ block: 'nearest' });
+    if (byUser && !this.review && this.side.offsetTop + this.side.offsetHeight <= this.viewer.stage.offsetTop) this.viewer.stage.scrollIntoView({ block: 'nearest' });  // one column: the page is below the list
   }
 
   step(by) {

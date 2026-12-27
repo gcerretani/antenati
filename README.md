@@ -38,7 +38,7 @@ This installs both:
 
 - `antenati` — command-line interface;
 - `antenati-gui` — Tk desktop interface.
-- `antenati-desktop` — new desktop app, in preview: your registers, the surname search and the page images in one window. It needs `pip install "antenati[desktop]"`.
+- `antenati-desktop` — new desktop app, in preview: your registers, the surname search and the page images in one window. It needs `pip install "antenati[desktop]"` and, on macOS, Safari 16 or later.
 
 To upgrade an existing PyPI installation:
 

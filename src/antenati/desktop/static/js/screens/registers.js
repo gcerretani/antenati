@@ -24,6 +24,7 @@ const FILTERS = {
 };
 // Kept while the app is open: whoever comes back from a register finds the list as it was.
 let filter = 'all', wanted = '', selecting = false;
+const titleIn = r => `${archive(r)}/${r.title}`;
 const opened = new Map();  // groups that the user opened or closed
 let left = null;  // the register that was opened from here, and how far the list had been scrolled
 
@@ -35,18 +36,28 @@ export class RegistersScreen extends Screen {
 
   async open() {
     fill(this.view, skeleton());
-    await this.refresh();
+    this.registers = await call('registers');
+    this.draw();
     if (!left) return;
     this.view.scrollTop = left.scroll;
     $(`a[href="#register/${left.id}"]`, this.list)?.focus({ preventScroll: true });
     left = null;
   }
 
+  /** The data have changed. The list is drawn again; the field where the user may be writing, and the menu they may have opened, are left alone. */
   async refresh() {
-    this.registers = await call('registers');
-    for (const id of app.selection) if (!this.registers.some(r => r.id === id)) app.selection.delete(id);
-    this.draw();
+    const registers = await call('registers');
+    if (this.closed) return;
+    const menu = $('.menu[open]', this.list);
+    if (menu) { menu.addEventListener('toggle', () => this.refresh(), { once: true }); return; }
+    const before = this.shape(), scroll = this.view.scrollTop;
+    this.registers = registers;
+    if (this.shape() === before) this.drawList(); else this.draw();
+    this.view.scrollTop = scroll;
   }
+
+  // What decides which parts there are above the list.
+  shape() { const { registers } = this; return [registers.length > 0, registers.length > 1, registers.length >= MANY, registers.some(r => r.surnames.length), registers.some(r => r.exists)].join(); }
 
   async jobChanged(name, job, change) {
     if (change === 'ended') await this.refresh();
@@ -56,7 +67,6 @@ export class RegistersScreen extends Screen {
   draw() {
     const { registers } = this, any = registers.length > 0;
     this.many = registers.length >= MANY;
-    if (!registers.some(FILTERS[filter].keep)) filter = 'all';  // such as when a queue has ended
     this.list = el('div.list');
     this.bar = el('div.choice');
     fill(this.view, el('div.page', {},
@@ -84,7 +94,11 @@ export class RegistersScreen extends Screen {
   }
 
   tools() {
-    const search = el('input', { type: 'search', value: wanted, placeholder: t('Place, year or surname'), 'aria-label': t('Look for a register'), oninput: () => { wanted = search.value; this.drawList(); announce(tn(this.shown.length, '{count} register', '{count} registers')); } });
+    const search = el('input', { type: 'search', value: wanted, placeholder: t('Place, year or surname'), 'aria-label': t('Look for a register'), oninput: () => {
+      wanted = search.value;
+      clearTimeout(this.typing);
+      this.typing = setTimeout(() => { this.drawList(); announce(tn(this.shown.length, '{count} register', '{count} registers')); }, this.registers.length > 300 ? 200 : 0);  // drawing a very long list takes a while
+    } });
     const by = el('select', { onchange: async () => { await saveSettings({ group_by: by.value }); this.drawList(); } },
       Object.entries({ archive: t('Archive, as on the portal'), place: t('Place'), none: t('None, latest first') }).map(([value, text]) => el('option', { value, selected: value === app.state.settings.group_by }, text)));
     this.chips = el('div.chips', { role: 'group', 'aria-label': t('Show') });
@@ -100,6 +114,10 @@ export class RegistersScreen extends Screen {
   showAll() { filter = 'all'; wanted = ''; this.draw(); }
 
   drawList() {
+    for (const id of app.selection) if (!this.registers.some(r => r.id === id)) app.selection.delete(id);
+    if (!this.registers.some(FILTERS[filter].keep)) filter = 'all';  // such as when a queue has ended
+    this.twins = new Map();  // how many registers have the same title in the same archive
+    for (const r of this.registers) this.twins.set(titleIn(r), (this.twins.get(titleIn(r)) ?? 0) + 1);
     const words = this.many ? plain(wanted).split(/\s+/).filter(Boolean) : [], keep = this.many ? FILTERS[filter].keep : () => true;
     const matching = this.registers.filter(r => { const text = plain([r.title, r.year, ...r.context, ...r.surnames, r.folder].join(' ')); return words.every(w => text.includes(w)); });
     this.shown = matching.filter(keep);
@@ -116,7 +134,7 @@ export class RegistersScreen extends Screen {
   group(g, level) {
     if (!g.groups && g.registers.length === 1 && g.key !== 'own') return this.rows(g.registers);
     const collection = level === 3 && g.groups;  // the middle level of the archive: only a title
-    const isOpen = collection || (opened.get(g.key) ?? (this.narrowed || Boolean(g.groups) || this.shown.length <= TOO_MANY));
+    const isOpen = collection || (this.narrowed || (opened.get(g.key) ?? ( Boolean(g.groups) || this.shown.length <= TOO_MANY)));
     const inside = el('div.inside', { hidden: !isOpen });
     const put = () => fill(inside, g.groups ? this.inGroups(g.groups, level + 1) : this.rows(g.registers, { inPlace: g.key !== 'own' }));
     if (isOpen) put();
@@ -124,7 +142,8 @@ export class RegistersScreen extends Screen {
     const about = [tn(count, '{count} register', '{count} registers'), years(g.registers)].filter(Boolean).join(', ');
     const toggle = collection ? el('span.name', {}, g.name) : el('button.name', { type: 'button', 'data-key': `group-${g.key}`, 'aria-expanded': String(isOpen), onclick: () => {
       const now = inside.hidden;
-      opened.set(g.key, now); inside.hidden = !now; toggle.setAttribute('aria-expanded', String(now));
+      if (!this.narrowed) opened.set(g.key, now);  // while the list is filtered, nothing that matches is hidden
+      inside.hidden = !now; toggle.setAttribute('aria-expanded', String(now));
       if (now) put();
     } }, icon('open'), g.name);
     return el(`section.group.level-${level}`, {}, el('div.group-head', {}, selecting && this.box(g.registers, g.name), el(`h${level}`, {}, toggle), el('span.soft', {}, about), el('span.grow'),
@@ -146,7 +165,7 @@ export class RegistersScreen extends Screen {
   rows(registers, options = {}) { return el('ul.registers', {}, registers.map(r => this.row(r, options))); }
 
   row(r, { inPlace = false } = {}) {
-    const twin = this.registers.some(x => x !== r && x.title === r.title && archive(x) === archive(r)), results = r.confirmed + r.similar + r.to_check;
+    const twin = this.twins.get(titleIn(r)) > 1, results = r.confirmed + r.similar + r.to_check;
     const tags = r.damaged ? [] : [
       isRunning('search', r.id) && el('span.tag.todo', {}, t('Searching')),
       isWaiting('search', r.id) && el('span.tag', {}, t('In the queue')),

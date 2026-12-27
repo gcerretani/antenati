@@ -31,7 +31,7 @@ export async function exportResults(register) {
 
 /** Take a register off the list, after saying what happens to images, results and marks. `after` runs when it is done or undone. */
 export async function remove(register, after) {
-  if (isRunning('search', register.id) || isRunning('download')) { toast(t('Wait for the current operation to finish.')); return; }
+  if (isRunning('search', register.id) || isRunning('download', register.id)) { toast(t('Wait for the current operation to finish.')); return; }
   const forGood = el('input', { type: 'checkbox', onchange: () => { $('#dialog .danger').textContent = forGood.checked ? t('Delete for good') : t('Take off the list'); } });
   const agreed = await ask({
     title: t('Take {title} off the list?', register), yes: t('Take off the list'), danger: true,

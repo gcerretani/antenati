@@ -51,7 +51,7 @@ function endOfOne(name, job) {
   return job.register ? [text, t('Open the register'), `#register/${job.register}`] : [text, t('Add a register'), '#add'];
 }
 
-const howItEnded = job => job.error ? explain(job.error) : job.result.stopped ? t('The search has stopped.') : t('The search is finished.');
+const howItEnded = job => job.error ? explain(job.error) : job.result.stopped ? t('The search has stopped.') : job.result.unread ? t('The search is finished, but some pages could not be read.') : t('The search is finished.');
 
 function endOfMany(name, jobs) {
   const count = jobs.length;
@@ -59,7 +59,7 @@ function endOfMany(name, jobs) {
     const whole = jobs.filter(j => j.state === 'done' && !j.failed).length;
     return [whole === count ? t('{count} registers are on your computer.', { count }) : t('{whole} of {count} registers are complete.', { whole, count }), t('My registers'), '#registers'];
   }
-  const found = jobs.reduce((sum, j) => sum + j.found, 0), last = jobs.at(-1), wrong = jobs.find(j => j.error) ?? last;
+  const found = jobs.reduce((sum, j) => sum + j.found, 0), last = jobs.at(-1), wrong = jobs.find(j => j.error) ?? jobs.find(j => j.result?.unread) ?? last;
   if (last.left.length && !last.error) {
     // The one that was stopped is not finished either.
     const rest = [...last.result?.complete ? [] : [last.register], ...last.left], all = count + last.left.length;

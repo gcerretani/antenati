@@ -4,7 +4,13 @@
 import { $ } from './dom.js';
 
 export class Screen {
-  constructor() { this.view = $('#view'); }
+  /** Every screen has a new, empty view: what an old one draws late, when an answer arrives, is not seen. */
+  constructor() {
+    const old = $('#view');
+    this.view = old.cloneNode(false);
+    old.replaceWith(this.view);
+  }
+  get closed() { return !this.view.isConnected; }
   /** The name of the screen, in the title of the window. */
   get title() { return 'Antenati'; }
   /** Draw it. `argument` is what follows the slash in the address, such as the ID of a register. */

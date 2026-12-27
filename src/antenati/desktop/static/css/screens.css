@@ -131,6 +131,16 @@ dt { color: var(--soft); } dd { margin: 0; overflow-wrap: anywhere; }
 }
 @media (max-width: 1120px) { .register { grid-template-columns: 330px minmax(0, 1fr); } }
 @media (max-width: 900px) { .register { grid-template-columns: 300px minmax(0, 1fr); } .side { padding: 16px 14px 30px; } }
+/* Too small for two columns, such as with the text enlarged to 200%: one column that scrolls, where nothing has a fixed height */
+@media (max-width: 760px), (max-height: 460px) {
+  .register { display: block; height: auto; overflow: visible; }
+  .side { border-right: 0; border-bottom: 1px solid var(--line); overflow: visible; }
+  .viewer { grid-template-rows: auto auto auto; container-type: normal; }
+  .stage { height: max(240px, 72vh); }
+  .about { height: auto; flex-direction: column; align-items: stretch; gap: 8px; padding: 12px 14px; } .marks { flex-wrap: wrap; }
+  .controls { height: auto; flex-wrap: wrap; justify-content: center; padding: 6px; } .controls > .tools { flex: 0 1 auto; flex-wrap: wrap; justify-content: center; } .tools .b:not(.look) span, .strip { display: none; }
+  .sending { position: static; }
+}
 
 /* The end of a useful search */
 .cutting { position: relative; height: 150px; margin: -28px -28px 0; border-radius: 14px 14px 0 0; overflow: hidden; background: var(--stage); }

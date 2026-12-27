@@ -230,16 +230,18 @@ def render_registers(registers: list[dict[str, Any]]) -> None:
     console.print(table)
 
 
-def render_many(registers: list[tuple[str, int]], read: int, missing: int) -> None:
+def render_many(registers: list[tuple[str, int]], read: int, missing: int, unreadable: list[str]) -> None:
     """What a search in many registers would send, register by register."""
     for title, pages in registers:
         console.print(Text(f'{title}: ').append(_('{count} pages', count=pages), style='dim'))
-    if not registers:
+    if not registers and (read or not (missing or unreadable)):
         console.print(Text(_('Nothing to send: these pages were already read for these surnames.')))
     elif read:
         console.print(Text(_('Already read, and left out: {count}', count=read), style='dim'))
     if missing:
         console.print(Text(_('Left out, because their folder is missing: {count}', count=missing), style='yellow'))
+    if unreadable:
+        console.print(Text(_('Left out, because their images cannot be read: {titles}', titles='; '.join(unreadable)), style='yellow'))
 
 
 def _counts(r: dict[str, Any]) -> str:
@@ -263,7 +265,7 @@ def render_surname(result: dict[str, Any]) -> None:
             console.print(Text(f'\n{title} ({len(rows)})', style='bold'))
         for r in rows:
             line = Text(f'  {r["title"]}').append(f'  {_counts(r)}' if key == 'found' else '', style='green')
-            console.print(line.append(f'\n    {r["folder"]}', style='dim'))
+            console.print(line.append(f'\n    {r["folder"]}', style='dim'), soft_wrap=True)  # a path must stay whole
 
 
 def render_check(state: dict[str, Any]) -> None:
@@ -282,7 +284,7 @@ def render_check(state: dict[str, Any]) -> None:
 
 
 def render_saved(path: Path) -> None:
-    console.print(Text(_('Results saved to {path}', path=path)))
+    console.print(Text(_('Results saved to {path}', path=path)), soft_wrap=True)
 
 
 def render_support(report: Report) -> None:

@@ -157,7 +157,7 @@ antenati register list --archive Lucca --place Viareggio
 antenati register list --to-judge
 ```
 
-`register search` looks for the same surnames in all the registers of the list, or in those chosen, one after the other. You confirm once, and `--max-cost` is for all of them together. Pages already read are skipped, so the same command continues an interrupted search.
+`register search` looks for the same surnames in all the registers of the list, or in those chosen, one after the other. You confirm once, and `--max-cost` is for all of them together. Pages already read are skipped, so the same command continues an interrupted search. If the folder of a register is missing, or its images cannot be read, that register is skipped and listed apart.
 
 ```bash
 antenati register search Rossi "De Luca" --place Viareggio --with claude --dry-run

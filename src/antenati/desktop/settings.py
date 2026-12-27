@@ -5,6 +5,8 @@
 from __future__ import annotations
 
 import json
+import os
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -21,6 +23,9 @@ DEFAULTS: dict[str, Any] = {
     'ask_support': True,
     'support_after': '',  # not before this day, as 2026-12-31
 }
+
+
+_lock = threading.Lock()  # the page may change two settings at the same moment
 
 
 def _file() -> Path:
@@ -50,10 +55,11 @@ def update(changes: dict[str, Any]) -> dict[str, Any]:
     for key, value in changes.items():
         if key not in DEFAULTS or type(value) is not type(DEFAULTS[key]):
             raise InputError('bad_setting', f'not a setting: {key}')
-    settings = {**load(), **changes}
     path = _file()
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    temporary = path.with_suffix('.tmp')
-    temporary.write_text(json.dumps(settings, ensure_ascii=False), encoding='utf-8')
-    atomic_replace(temporary, path)
+    with _lock:
+        settings = {**load(), **changes}
+        temporary = path.with_suffix(f'.{os.getpid()}')
+        temporary.write_text(json.dumps(settings, ensure_ascii=False), encoding='utf-8')
+        atomic_replace(temporary, path)
     return settings

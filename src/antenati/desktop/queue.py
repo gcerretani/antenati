@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from antenati.cli_json import error_code
+from antenati.errors import InputError
 
 logger = logging.getLogger(__name__)
 KEPT = 500  # ended jobs that the page may still have to hear about
@@ -22,6 +23,7 @@ class Task:
     title: str
     work: Callable[[dict[str, Any]], str]  # does the job, writing in it how it goes, and answers how it ended: 'done', 'cancelled'…
     register: str | None = None
+    request: str | None = None  # the jobs asked for together, with one consent, have the same one
     job: dict[str, Any] = field(default_factory=dict)  # what the job shows from the start, besides what is common to all
 
 
@@ -73,13 +75,30 @@ class Queue:
             self._ended = [*self._ended, job][-KEPT:]
             self._next()
 
-    def drop_waiting(self) -> None:
-        """Forget the jobs that wait: the one that runs keeps their registers in `left`, so that the user can go on with them."""
+    def drop_waiting(self, request: str | None = None) -> None:
+        """Forget the jobs that wait, or only those of a request: the one that runs keeps their registers in `left`, to go on with them later."""
         with self._lock:
+            dropped = [t for t in self._waiting if request is None or t.request == request]
             if self.busy and self.job:
-                self.job['left'] += [t.register for t in self._waiting if t.register]  # it may be called more than once
-            self._batch['of'] -= len(self._waiting)
-            self._waiting.clear()
+                self.job['left'] += [t.register for t in dropped if t.register]  # it may be called more than once
+            self._forget(dropped)
+
+    def drop_register(self, register: str) -> None:
+        """A register is about to leave the list, or to change place: nothing may be done with it any more."""
+        with self._lock:
+            if self.busy and self.job and self.job['register'] == register:
+                raise InputError('busy', 'this register is being used')
+            self._forget([t for t in self._waiting if t.register == register])
+
+    def _forget(self, tasks: list[Task]) -> None:
+        self._waiting = [t for t in self._waiting if t not in tasks]
+        self._batch['of'] -= len(tasks)
+
+    def finish(self, timeout: float) -> None:
+        """Wait for the job that runs, such as after `cancel`: what is arriving was already paid for."""
+        deadline = time.monotonic() + timeout
+        while self.busy and time.monotonic() < deadline:
+            time.sleep(0.05)
 
     def cancel(self) -> None:
         """Stop the job that runs and forget those that wait."""

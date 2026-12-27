@@ -6,6 +6,30 @@ from __future__ import annotations
 
 import os
 import sys
+from typing import IO
+
+from antenati.filesystem import user_data_dir
+
+
+def _only_one() -> IO[bytes] | None:
+    """A file that stays locked while the app is open, or None if another window has it. The system frees it even after a crash."""
+    path = user_data_dir() / 'app.lock'
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    file = path.open('ab')
+    try:
+        if sys.platform == 'win32':
+            import msvcrt
+
+            file.seek(0)
+            msvcrt.locking(file.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        file.close()
+        return None
+    return file
 
 
 def main() -> None:
@@ -27,9 +51,14 @@ def main() -> None:
     from antenati.desktop.server import serve
     from antenati.i18n import get_language
 
+    words = catalog(get_language())
+    if (alone := _only_one()) is None:  # two windows would send, and pay for, the same pages twice
+        text = words['Antenati is already open in another window.']
+        webview.create_window('Antenati', html=f'<p style="font: 16px system-ui; margin: 2em">{text}</p>', width=460, height=180)
+        webview.start()
+        return
     api = Api()
     server = serve(api)
-    words = catalog(get_language())
     closing = {
         'global.quitConfirmation': words['A search or a download is in progress. Close anyway? What is already done is kept.'],
         'global.quit': words['Close'],
@@ -52,3 +81,4 @@ def main() -> None:
     webview.start()
     api.close()
     server.shutdown()
+    alone.close()

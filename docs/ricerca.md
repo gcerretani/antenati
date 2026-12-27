@@ -157,7 +157,7 @@ antenati register list --archive Lucca --place Viareggio
 antenati register list --to-judge
 ```
 
-`register search` cerca gli stessi cognomi in tutti i registri dell'elenco, o in quelli scelti, uno dopo l'altro. La conferma è una sola, e `--max-cost` vale per tutti insieme. Le pagine già lette sono saltate, quindi lo stesso comando riprende una ricerca interrotta.
+`register search` cerca gli stessi cognomi in tutti i registri dell'elenco, o in quelli scelti, uno dopo l'altro. La conferma è una sola, e `--max-cost` vale per tutti insieme. Le pagine già lette sono saltate, quindi lo stesso comando riprende una ricerca interrotta. Se la cartella di un registro manca, o le sue immagini non si possono leggere, quel registro è saltato e indicato a parte.
 
 ```bash
 antenati register search Rossi "De Luca" --place Viareggio --with claude --dry-run

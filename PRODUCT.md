@@ -27,7 +27,8 @@ Registers of handwritten Italian civil and parish records, from a handful to hun
 - Nothing is sent to a service without showing recipient, number of pages and cost, and getting consent.
 - Results: confirmed, similar readings, to check by eye; pages not read are always reported.
 - The app does not search or crawl the portal.
-- Open: where the API key is kept; Linux web engine packaging; acceptance of Anthropic's commercial terms before publishing the Claude option.
+- The API key is kept only if the user asks, in the credential store of the system.
+- Open: Linux web engine packaging; acceptance of Anthropic's commercial terms before publishing the Claude option.
 
 ## Brand Commitments
 Name: Antenati / `antenati`. Independent and unofficial: it must not look like a product of the Portale Antenati or the Ministry.

@@ -26,14 +26,15 @@ export class SearchForm {
     this.depth = select([['full', t('Full, with a second reading')], ['quick', t('Quick, to check by eye')]]);
     this.pages = el('input', { placeholder: t('All') });
     this.model = el('select');
-    this.limit = el('input', { type: 'number', min: 0, step: .1, value: settings.max_cost });
+    this.limit = el('input', { type: 'number', min: 0, step: 'any', value: settings.max_cost, oninvalid: () => { this.how.open = true; } });  // a field that is wrong must be seen
     this.highlight = el('input', { type: 'checkbox', checked: settings.highlight });
     this.limitLabel = el('label', {}, t('Spending limit (USD)'), this.limit);
+    this.pagesLabel = el('label', {}, t('Pages'), this.pages);
     this.recent = el('div.chips');
     this.plan = el('div', { 'aria-live': 'polite' });
     this.send = el('button.b.main', { disabled: true }, icon('search'), el('span', {}, t('Search')));
     this.summary = el('summary');
-    this.how = el('details.how', {}, this.summary, el('div.stack', {}, el('div.fields', {}, el('label', {}, t('Read by'), this.service), el('label', {}, t('Model'), this.model), el('label.wide', {}, t('Type of search'), this.depth), this.registers.length === 1 && el('label', {}, t('Pages'), this.pages), this.limitLabel),
+    this.how = el('details.how', {}, this.summary, el('div.stack', {}, el('div.fields', {}, el('label', {}, t('Read by'), this.service), el('label', {}, t('Model'), this.model), el('label.wide', {}, t('Type of search'), this.depth), this.pagesLabel, this.limitLabel),
       el('label.check', {}, this.highlight, t('Highlight the names on the page')), el('a', { href: '#readers' }, t('Set up who reads the pages'))));
     this.node = el('form.stack', { onsubmit: e => { e.preventDefault(); this.start(); } },
       el('label', {}, t('Surnames'), ' ', el('small', {}, t('separated by commas')), this.names), this.recent, this.how, el('div.sending', {}, this.plan, this.send));
@@ -48,6 +49,9 @@ export class SearchForm {
     this.how.addEventListener('toggle', () => { if (this.how.open) this.loadModels(); });
     call('recent_surnames').then(names => { this.known = names; this.drawRecent(); }, () => {});
   }
+
+  /** Other registers, with what is already written in the form. */
+  setRegisters(registers) { this.registers = registers; this.changed(); }
 
   /** Put a request in the fields. */
   write({ surnames, reader = app.state.settings.service, pages = '', quick = app.state.settings.quick }) {
@@ -95,8 +99,8 @@ export class SearchForm {
   typed() { return this.names.value.split(',').map(s => s.trim()).filter(Boolean); }
 
   request() {
-    const model = this.model.value;
-    return { registers: this.registers, surnames: this.typed(), reader: this.service.value + (model ? `:${model}` : ''), pages: this.pages.value, quick: this.depth.value === 'quick', highlight: this.highlight.checked };
+    const model = this.model.value, pages = this.registers.length === 1 ? this.pages.value : '';
+    return { registers: this.registers, surnames: this.typed(), reader: this.service.value + (model ? `:${model}` : ''), pages, quick: this.depth.value === 'quick', highlight: this.highlight.checked };
   }
 
   keepDraft() {
@@ -110,6 +114,8 @@ export class SearchForm {
     this.send.lastChild.textContent = t('Search');
     const quick = this.depth.value === 'quick';
     this.highlight.disabled = quick;
+    this.pagesLabel.hidden = this.registers.length > 1;
+    this.agreed = null;
     fill(this.summary, el('span.grow', {}, [SERVICES[this.service.value]().name, quick ? t('quick search') : t('full search'), this.registers.length === 1 && (this.pages.value.trim() ? `${t('pages')} ${this.pages.value.trim()}` : t('all pages'))].filter(Boolean).join(', ')), el('b', {}, t('Change')));
     this.keepDraft();
     clearTimeout(this.timer);
@@ -125,10 +131,11 @@ export class SearchForm {
     if (mine !== this.asked) return;
     const to = SERVICES[this.service.value]().to;
     if (plan.needs_key) { fill(this.plan, el('div.note.stack', {}, el('p', {}, t('OpenRouter needs an API key.'), ' ', el('a', { href: '#readers' }, t('Other ways to read the pages'))), keyForm(() => { this.changed(); this.names.focus(); }))); return; }
-    if (!plan.pages) { fill(this.plan, el('div.note', {}, t('These pages were already read for these surnames.'))); return; }
+    if (!plan.pages) { fill(this.plan, el('div.note', {}, plan.already_read ? t('These pages were already read for these surnames.') : t('There is nothing to read in these registers.'))); return; }
     const warning = el('div.note.warn', { hidden: true });
     fill(this.plan, el('div.note.stack', {}, this.planText(plan, to)), warning);
     this.send.lastChild.textContent = to ? tn(plan.pages, 'Send {count} page to {recipient}', 'Send {count} pages to {recipient}', { recipient: to }) : tn(plan.pages, 'Search in {count} page', 'Search in {count} pages');
+    this.agreed = plan.id;
     this.send.disabled = false;
     readiness(this.service.value).then(r => { if (mine === this.asked && !r.ready) { warning.hidden = false; this.send.disabled = NEEDED.includes(r.problem); fill(warning, problemText(r), ' ', el('a', { href: '#readers' }, t('Set up who reads the pages'))); } });
   }
@@ -138,6 +145,7 @@ export class SearchForm {
     const lines = [to ? tn(p.pages, '{recipient} will receive the image of {count} page.', '{recipient} will receive the images of {count} pages.', { recipient: to }) : t('The pages stay on this computer.')];
     if (p.registers > 1) lines.push(t('They come from {count} registers, read one after the other.', { count: p.registers }));
     if (p.left_out) lines.push(tn(p.left_out, '{count} register is left out, because its folder is missing.', '{count} registers are left out, because their folders are missing.'));
+    if (p.unreadable) lines.push(tn(p.unreadable, '{count} register is left out, because its images cannot be read.', '{count} registers are left out, because their images cannot be read.'));
     if (p.already_read) lines.push(tn(p.already_read, '{count} page was already read for these surnames.', '{count} pages were already read for these surnames.'));
     if (p.subscription) lines.push(t('It uses the quota of your subscription, and pauses at {limit}%.', { limit: Math.round(p.pause_at * 100) }));
     else if (p.billed_to) lines.push(t('It will be charged to your API account, because {name} is set.', { name: p.billed_to }), !p.spending_limit && t('It does not say how much it charges, so no spending limit is possible.'));
@@ -150,10 +158,10 @@ export class SearchForm {
   }
 
   async start() {
-    if (this.send.disabled) return;
+    if (this.send.disabled || !this.agreed) return;
     this.send.disabled = true;
     const max_cost = Number(this.limit.value) || 0;
-    if (await act('search', { ...this.request(), max_cost }) === undefined) { this.send.disabled = false; return; }
+    if (await act('search', { plan: this.agreed, max_cost }) === undefined) { this.changed(); return; }  // a new plan, for another try
     if (max_cost !== app.state.settings.max_cost) await saveSettings({ max_cost });
     app.drafts.delete(this.draft);
     await poll();

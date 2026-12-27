@@ -13,7 +13,8 @@ from antenati import library
 from antenati.desktop import searches
 from antenati.desktop.queue import Queue, Task
 from antenati.desktop.searches import Searches
-from antenati.search import Report
+from antenati.errors import InputError
+from antenati.search import PageResult, Report
 
 
 def wait_until_free(queue: Queue) -> None:
@@ -68,14 +69,19 @@ def test_a_failure_does_not_stop_the_others_but_the_user_does() -> None:
     assert queue.ended_since(0)[-1]['left'] == ['r2', 'r3']  # the page offers to go on with them
 
 
-def test_one_consent_and_one_spending_limit_for_many_registers(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def some_registers(tmp_path: Path, *names: str) -> list[str]:
     ids = []
-    for name in ('a', 'b', 'c'):
+    for name in names:
         folder = tmp_path / name
         folder.mkdir()
         (folder / 'pag-1.jpg').touch()
         library.remember(folder)
         ids.append(library.register_id(folder))
+    return ids
+
+
+def test_one_consent_and_one_spending_limit_for_many_registers(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    ids = some_registers(tmp_path, 'a', 'b', 'c')
     limits = []
 
     def search(_pages, surnames, _engine, _recipe, max_cost, **_options):
@@ -89,10 +95,78 @@ def test_one_consent_and_one_spending_limit_for_many_registers(tmp_path: Path, m
     queue = Searches()
     plan = queue.plan(ids, ['Rossi'], 'openrouter')
     assert plan['registers'] == 3 and plan['pages'] == 3
-    queue.start(ids, ['Rossi'], 'openrouter', max_cost=0.5)
+    queue.start(plan['id'], max_cost=0.5)
     wait_until_free(queue)
     assert limits == [0.5, 0.3]  # the third is not sent once the limit is reached
     assert library.results(tmp_path / 'c')['unfinished']  # and it says so
     (tmp_path / 'a' / 'pag-1.jpg').unlink()
+    (tmp_path / 'b' / 'pag-1.jpg').unlink()
     (tmp_path / 'a').rmdir()
-    assert queue.plan(ids, ['Neri'], 'openrouter')['left_out'] == 1
+    plan = queue.plan(ids, ['Neri'], 'openrouter')
+    assert (plan['left_out'], plan['unreadable'], plan['pages']) == (1, 1, 1)
+
+
+class Reading:
+    """In place of the real search: it waits for `go`, and reads every page for ten cents."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        self.go, self.sent = threading.Event(), []
+        monkeypatch.setattr(searches, 'search', self)
+        monkeypatch.setenv('OPENROUTER_API_KEY', 'x')
+
+    def __call__(self, pages, surnames, _engine, _recipe, max_cost, on_page, cancel, **_options):
+        self.go.wait(5)
+        report = Report(list(surnames))
+        for page in pages:
+            if report.cost >= max_cost:
+                report.stopped = 'spending_limit'
+                break
+            self.sent.append((page.path.parent.name, page.path.name, surnames[0]))
+            report.cost += 0.1
+            report.pages.append(PageResult(page, [], True))
+            on_page(report.pages[-1], report)
+        return report
+
+
+def test_only_the_pages_the_user_agreed_to_are_sent(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    ids, reading, queue = some_registers(tmp_path, 'a', 'b'), Reading(monkeypatch), Searches()
+    plan = queue.plan(ids, ['Rossi'], 'openrouter')
+    (tmp_path / 'a' / 'pag-2.jpg').touch()  # between the plan and the consent
+    queue.start(plan['id'], max_cost=1)
+    (tmp_path / 'b' / 'pag-2.jpg').touch()  # while it waits for its turn
+    reading.go.set()
+    wait_until_free(queue)
+    assert reading.sent == [('a', 'pag-1.jpg', 'Rossi'), ('b', 'pag-1.jpg', 'Rossi')]
+
+
+def test_a_search_that_cannot_be_saved_does_not_go_on_spending(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    ids, reading, queue = some_registers(tmp_path, 'a', 'b', 'c'), Reading(monkeypatch), Searches()
+
+    def full(*_args: Any) -> None:
+        raise OSError('disk full')
+
+    queue.start(queue.plan(ids, ['Rossi'], 'openrouter')['id'], max_cost=1)
+    monkeypatch.setattr(library, 'save_search', full)
+    reading.go.set()
+    wait_until_free(queue)
+    assert len(reading.sent) == 1 and queue.job['state'] == 'failed' and queue.job['left'] == ids[1:]
+
+
+def test_one_request_that_stops_leaves_the_others_alone(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    ids, reading, queue = some_registers(tmp_path, 'a', 'b'), Reading(monkeypatch), Searches()
+    queue.start(queue.plan(ids, ['Rossi'], 'openrouter')['id'], max_cost=0)
+    queue.start(queue.plan(ids, ['Neri'], 'openrouter')['id'], max_cost=1)
+    reading.go.set()
+    wait_until_free(queue)
+    assert [name for _folder, _page, name in reading.sent] == ['Neri', 'Neri']
+
+
+def test_a_register_taken_off_the_list_is_not_sent(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    ids, reading, queue = some_registers(tmp_path, 'a', 'b'), Reading(monkeypatch), Searches()
+    queue.start(queue.plan(ids, ['Rossi'], 'openrouter')['id'], max_cost=1)
+    with pytest.raises(InputError):
+        queue.drop_register(ids[0])  # it is being read now
+    queue.drop_register(ids[1])
+    reading.go.set()
+    wait_until_free(queue)
+    assert [folder for folder, *_ in reading.sent] == ['a'] and queue.job['batch'] == {'at': 1, 'of': 1}

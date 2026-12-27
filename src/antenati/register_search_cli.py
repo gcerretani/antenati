@@ -9,14 +9,16 @@ from pathlib import Path
 from typing import Annotated, Any
 
 import typer
+from slugify import slugify
 
 from antenati import cli_ui, library, search_ui
-from antenati.cli import OutputFormat, _is_interactive_terminal
+from antenati.cli import OutputFormat, _configure_logging, _is_interactive_terminal
 from antenati.cli_common import ArchiveOption, FormatOption, NeverOption, PlaceOption, emit, fail
+from antenati.cli_json import error_code
 from antenati.errors import InputError
 from antenati.filesystem import user_data_dir
 from antenati.i18n import _
-from antenati.search import CANCELLED, DEFAULT_SERVICE, clean_surnames, load_pages, parse_reader, search
+from antenati.search import CANCELLED, DEFAULT_SERVICE, Report, clean_surnames, load_pages, parse_reader, search
 from antenati.search.export import report_payload
 from antenati.search.pages import Page, page_ranges
 from antenati.search_run import (
@@ -29,6 +31,7 @@ from antenati.search_run import (
     ProgressOption,
     QuickOption,
     ReaderOption,
+    VerboseOption,
     WaitOption,
     WorkersOption,
     YesOption,
@@ -43,15 +46,32 @@ def register(app: typer.Typer) -> None:
     app.command('search', help=_('Search surnames in all the registers of the list, or in some of them, one after the other'))(search_command)
 
 
-def _to_read(rows: list[dict[str, Any]], reader: str, wanted: list[str], quick: bool) -> list[tuple[dict[str, Any], list[Page]]]:
-    """The pages that this reader has not read yet for these surnames, for each register that has some."""
-    out = []
+def _to_read(rows: list[dict[str, Any]], reader: str, wanted: list[str], quick: bool) -> tuple[list[tuple[dict[str, Any], list[Page]]], list[dict[str, Any]]]:
+    """The pages that this reader has not read yet for these surnames, for each register that has some; and the registers that cannot be read."""
+    out, unreadable = [], []
     for row in rows:
         folder = Path(row['folder'])
-        known = library.already_read(folder, reader, wanted, quick=quick)
-        if pages := [p for p in load_pages(folder) if p.path.name not in known]:
-            out.append((row, pages))
-    return out
+        try:
+            if not (pages := load_pages(folder)):
+                raise InputError('no_images', _('There are no images in {folder}.', folder=folder))
+            known = library.already_read(folder, reader, wanted, quick=quick)
+        except (OSError, ValueError) as e:  # one register must not stop all the others
+            unreadable.append({'id': row['id'], 'title': row['title'], 'directory': row['folder'], 'error': {'code': error_code(e), 'message': str(e)}})
+            continue
+        if new := [p for p in pages if p.path.name not in known]:
+            out.append((row, new))
+    return out, unreadable
+
+
+def _interrupted(row: dict[str, Any], reader: str, wanted: list[str]) -> bool:
+    """The same search was begun in this register, and did not reach the end."""
+    if not row['exists']:
+        return False
+    try:
+        request = library.results(Path(row['folder']))['unfinished']
+    except (OSError, ValueError):
+        return False
+    return bool(request and request['reader'] == reader and {slugify(s) for s in request['surnames']} == {slugify(s) for s in wanted})
 
 
 def search_command(
@@ -70,22 +90,28 @@ def search_command(
     wait: WaitOption = True,
     show_progress: ProgressOption = False,
     output_format: FormatOption = OutputFormat.TEXT,
+    verbose: VerboseOption = 0,
 ) -> None:
     """Pages already read are skipped, so the same command continues what was interrupted. ``max_cost`` is for all the registers."""
+    _configure_logging(verbose)
     json_mode = output_format is OutputFormat.JSON
     may_ask = _is_interactive_terminal() and not json_mode
     cancel = threading.Event()
     done: list[dict[str, Any]] = []
-    stopped = None
+    reports: list[Report] = []
+    stopped = error = None
     complete = True
     try:
         if quick and locate:
             raise InputError('bad_options', _('--quick and --locate cannot be used together: a quick search does not read the flagged pages again.'))
         wanted, reader = clean_surnames(surnames), parse_reader(reader_name)
-        rows = library.matching(archive, place, ['never_searched'] if never_searched else [])
+        rows = library.matching(archive, place)
+        if never_searched:
+            rows = [r for r in rows if library.ONLY['never_searched'](r) or _interrupted(r, reader.name, wanted)]
         if not rows:
             raise InputError('no_registers', _('No register matches.'), 'antenati register list')
-        todo = _to_read([r for r in rows if r['exists']], reader.name, wanted, quick)
+        todo, unreadable = _to_read([r for r in rows if r['exists']], reader.name, wanted, quick)
+        complete = not unreadable
         count = sum(len(pages) for _row, pages in todo)
         missing = [r['folder'] for r in rows if not r['exists']]
         plan = {
@@ -98,14 +124,16 @@ def search_command(
             'usd_per_flagged_page': reader.recipe.usd_per_flagged_page(quick=quick, locate=locate),
             'registers': [{'id': r['id'], 'title': r['title'], 'directory': r['folder'], 'pages': page_ranges(p.number for p in pages)} for r, pages in todo],
             'folders_missing': missing,
+            'unreadable': unreadable,
         }
         if not json_mode:
-            search_ui.render_many([(r['title'], len(pages)) for r, pages in todo], len(rows) - len(todo) - len(missing), len(missing))
+            known = len(rows) - len(todo) - len(missing) - len(unreadable)
+            search_ui.render_many([(r['title'], len(pages)) for r, pages in todo], known, len(missing), [r['title'] for r in unreadable])
             if count:
                 search_ui.render_plan(reader, wanted, count, max_cost, quick=quick, locate=locate)
         if dry_run or not count:
             if json_mode:
-                emit('register search', {'plan': plan, 'registers': [], 'complete': not count, 'stopped': None, 'cost_usd': 0.0})
+                emit('register search', {'plan': plan, 'registers': [], 'complete': complete and not count, 'stopped': None, 'cost_usd': 0.0})
             return
         if not yes:
             if not may_ask:
@@ -117,10 +145,10 @@ def search_command(
             if not typer.confirm(_('Continue?'), default=False):
                 raise typer.Exit(code=1)
         engine = reader.engine(api_key(reader, key_env, may_ask=may_ask), cache=user_data_dir() / 'search', wait=wait)
-        left, reports = max_cost, []
+        left = max_cost
         for row, pages in todo:
             library.begin_search(Path(row['folder']), reader.name, wanted, [p.path.name for p in pages], quick=quick)
-        with ctrl_c(cancel):
+        with ctrl_c(cancel, as_json=json_mode and show_progress):
             for row, pages in todo:
                 folder = Path(row['folder'])
                 if not json_mode:
@@ -145,21 +173,27 @@ def search_command(
                     stopped = report.stopped
                     break
     except (KeyboardInterrupt, typer.Abort):
-        cli_ui.render_error(_('Cancelled by user.'))
-        raise typer.Exit(code=130) from None
+        fail(InputError(CANCELLED, _('Cancelled by user.')), output_format, 130)
     except (OSError, ValueError) as exc:
-        if done and json_mode:  # what was found so far is remembered, and must be told as well
-            cli_ui.render_error(str(exc))
-        fail(exc, output_format)
+        if not (done and json_mode):
+            fail(exc, output_format)
+        error = {'code': error_code(exc), 'message': str(exc)}  # what was already paid for must be told as well
     if json_mode:
         reason = done[-1]['stopped'] if stopped else None
         emit(
             'register search',
-            {'plan': plan, 'registers': done, 'complete': complete and not stopped, 'stopped': reason, 'cost_usd': round(sum(r.cost for r in reports), 6)},
+            {
+                'plan': plan,
+                'registers': done,
+                'complete': complete and not stopped and not error,
+                'stopped': reason,
+                'cost_usd': round(sum(r.cost for r in reports), 6),
+                **({'error': error} if error else {}),
+            },
         )
     elif may_ask and not yes:
         search_ui.render_support(max(reports, key=lambda r: sum(len(p.findings) for p in r.pages)))
     if stopped == CANCELLED:
         raise typer.Exit(code=130)
-    if stopped or not complete:
+    if stopped or error or not complete:
         raise typer.Exit(code=1)

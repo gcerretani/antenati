@@ -70,11 +70,17 @@ The user presses **Right person**:
 
 `Downloads` and `Searches` are both a `Queue`: a list of tasks, done one at a time in a thread. The page asks for `jobs` a few times a second while something runs, and gets the job in progress, those that wait and those that ended since the last time. `poll` in `state.js` turns the answer into calls to `jobChanged` on the screen that is open. Nothing is lost if the page misses a moment: what was found is already saved by `library.py`.
 
+A search is sent only from a plan. `Searches.plan` answers what the user reads before agreeing, and keeps the list of the files under an `id`; `Searches.start` takes that `id`, once, and can send only those files. The searches of one plan share the spending limit, and stop together. If a page arrives in the folder later, it needs another consent.
+
+Each screen gets a new, empty part of the window from `screen.js`: an answer that arrives late is drawn where nobody sees it, not over the next screen.
+
 ### Adding something
 
 - **A text:** write `t('English text')` in JavaScript and add a line with the four languages to `messages.py`. With a number, `tn(count, 'one', 'many')`. A test fails if a translation is missing or no longer used.
 - **A command from the page:** a method with `@action` in `api.py`, then `act('name', {…})`.
 - **A screen:** a class in `js/screens/`, and its name in `SCREENS`, in `main.js`.
+
+Colours, sizes and the rules behind them are in `DESIGN.md`; what the app is for, and for whom, in `PRODUCT.md`.
 
 ## Tests
 
