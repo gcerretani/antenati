@@ -49,6 +49,8 @@ input:focus-visible, select:focus-visible { border-color: var(--blue); outline-o
 .check input { width: 18px; height: 18px; }
 details summary { cursor: pointer; font-weight: 600; color: var(--blue); padding: 4px 0; }
 details[open] summary { margin-bottom: 10px; }
+.fields + .check { margin-top: 14px; }
+.note > div { margin-top: 10px; }
 .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; }
 
 #menu { background: var(--ground); border-right: 1px solid var(--line); padding: 20px 12px; display: flex; flex-direction: column; gap: 2px; }
@@ -148,6 +150,18 @@ dt { color: var(--soft); } dd { margin: 0; overflow-wrap: anywhere; }
 #toast { position: fixed; right: 20px; top: 20px; max-width: 420px; overflow-wrap: anywhere; background: var(--ink); color: #fff; border-radius: 8px; padding: 12px 16px; opacity: 0; transform: translateY(-8px); transition: opacity .2s, transform .2s cubic-bezier(.16, 1, .3, 1); pointer-events: none; z-index: 5; }
 #toast.on { opacity: 1; transform: none; }
 dialog { border: 0; border-radius: 14px; padding: 28px; max-width: 460px; margin: auto; color: inherit; box-shadow: 0 16px 50px rgb(22 32 46 / .3); }
+dialog .stack { gap: 20px; }
+dialog h2 { font-size: 22px; line-height: 1.25; text-wrap: balance; overflow-wrap: anywhere; margin-bottom: 4px; }
+.cutting { position: relative; height: 150px; margin: -28px -28px 0; border-radius: 14px 14px 0 0; overflow: hidden; background: var(--stage); }
+.cutting div { position: absolute; transform-origin: 0 0; opacity: 0; transition: opacity .3s; }
+.cutting.ready div { opacity: 1; }
+.cutting img { display: block; width: 100%; height: 100%; }
+.cutting span { position: absolute; border-radius: 3px; background: rgb(255 224 102 / .6); mix-blend-mode: multiply; }
+.tip { margin: 0 -28px -28px; padding: 20px 28px 22px; border-radius: 0 0 14px 14px; background: #fff6dc; color: #4d3800; display: grid; gap: 14px; }
+.tip .thanks { background: #ffd75e; border-color: #d9a514; color: #3a2a00; }
+.tip .thanks:hover { background: #ffcb33; }
+.tip .plain { color: #6b4e00; }
+.tip .plain:hover { background: #fbe8b2; }
 dialog::backdrop { background: rgb(22 32 46 / .45); }
 * { scrollbar-color: #aab5c3 transparent; }
 

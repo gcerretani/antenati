@@ -33,7 +33,15 @@ from antenati.updates import UpdateChecker, automatic_check_enabled
 
 WEBSITES = ('antenati.cultura.gov.it', 'openrouter.ai', 'code.claude.com', 'developers.openai.com', 'ollama.com')
 OWN_PAGES = ('https://github.com/gcerretani/antenati', 'https://gcerretani.github.io/antenati', __support__)
-DEFAULT_SETTINGS = {'service': 'openrouter', 'download_folder': '', 'max_cost': 0.50, 'quick': False, 'highlight': True, 'ask_support': True}
+DEFAULT_SETTINGS = {
+    'service': 'openrouter',
+    'download_folder': '',
+    'max_cost': 0.50,
+    'quick': False,
+    'highlight': True,
+    'ask_support': True,
+    'support_after': '',
+}
 
 
 def _default_download_folder() -> str:
@@ -271,10 +279,18 @@ class Controller:
                 )  # fmt: skip
                 result = report_payload(folder, chosen, report)['result']
                 library.save_search(folder, chosen.name, wanted, result['findings'], [p.page.path.name for p in report.pages if p.complete])
-                kept = ('complete', 'stopped', 'cost_usd', 'cost_known', 'never_seen')
+                kept = ('complete', 'stopped', 'cost_usd', 'cost_known', 'never_seen', 'requests')
                 counts = {s: sum(f['status'] == s for f in result['findings']) for s in ('confirmed', 'similar', 'to_check')}
                 errors = [p['error'] for p in result['unread'] if p['error']]
-                job.update(result={**{k: result[k] for k in kept}, **counts, 'unread': len(result['unread']), 'reason': errors[0] if errors else None})
+                job.update(
+                    result={
+                        **{k: result[k] for k in kept},
+                        **counts,
+                        'unread': len(result['unread']),
+                        'reason': errors[0] if errors else None,
+                        'seconds': round(time.time() - job['started']),
+                    }
+                )
                 job['state'] = 'done'
             except Exception as e:
                 job.update(error=str(e), state='failed')

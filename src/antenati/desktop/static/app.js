@@ -7,7 +7,6 @@ const view = $('#view');
 let messages = {}, state, jobs = { download: null, search: null };
 let current = null;         // the register on screen: its data, the parts of the page, and what is chosen
 let place = '';
-let supportFor = null;      // the register whose latest search found something, until the user leaves its results
 
 // Text and elements. Everything that comes from pages or models goes through textContent, never through HTML.
 function t(message, values = {}) {
@@ -348,7 +347,7 @@ function newSearchPanel() {
   if (!data.exists) return null;
   const names = el('input', { placeholder: 'Rossi, De Luca', autocomplete: 'off', spellcheck: false }), reader = el('select', {}, state.services.map(s => el('option', { value: s, selected: s === state.settings.service }, SERVICE[s]().name)));
   const model = el('input', { autocomplete: 'off', spellcheck: false, placeholder: t('Recommended') }), pages = el('input', { placeholder: t('All') }), limit = el('input', { type: 'number', min: 0, step: 0.1, value: state.settings.max_cost });
-  const depth = el('select', {}, el('option', { value: 'full', selected: !state.settings.quick }, t('Full: reads the pages it finds again')), el('option', { value: 'quick', selected: state.settings.quick }, t('Quick: only marks the pages to look at')));
+  const depth = el('select', {}, el('option', { value: 'full', selected: !state.settings.quick }, t('Full, with a second reading')), el('option', { value: 'quick', selected: state.settings.quick }, t('Quick, to check by eye')));
   const highlight = el('input', { type: 'checkbox', checked: state.settings.highlight, disabled: state.settings.quick });
   const plan = el('div', { 'aria-live': 'polite' }), send = el('button.b.main', { disabled: true }, icon('search'), t('Search'));
   const request = () => ({ register: data.id, surnames: names.value.split(',').map(s => s.trim()).filter(Boolean), reader: reader.value + (model.value.trim() ? `:${model.value.trim()}` : ''), pages: pages.value, quick: depth.value === 'quick', highlight: highlight.checked });
@@ -448,15 +447,60 @@ function aboutPage() {
     el('label.check', {}, ask, t('After a useful search, remind me that I can support the project'))));
 }
 
-// Only when leaving results that were useful, once for each search, and never a condition for anything.
-function maybeAskSupport(from, to) {
-  if (!supportFor || from !== `#register/${supportFor}` || to === from) return;
-  supportFor = null;
-  if (!state.settings.ask_support) return;
-  const box = $('#dialog'), never = el('input', { type: 'checkbox' });
-  const close = async () => { box.close(); if (never.checked) state.settings = await act('set_settings', { ask_support: false }) ?? state.settings; };
-  fill(box, el('div.stack', {}, el('h2', {}, t('Did the search help you?')), el('p', {}, t('Antenati is free and made in spare time. If it saved you some, you can support it with a donation. Nothing changes in the app if you do not.')),
-    el('label.check', {}, never, t('Do not ask me again')), el('div.row', {}, el('button.b.main', { onclick: () => { act('open_website', { url: state.support }); close(); } }, icon('heart'), t('Support the project')), el('button.b', { onclick: close }, t('Not now')))));
+// The end of a useful search: the name found, cut out of its page, and an invitation to leave a tip. Never a condition for anything.
+// At most once a day, not for months after a tip, and only when the user pauses: nobody is interrupted while reading or typing.
+const day = (from = 0) => { const d = new Date(Date.now() + from * 864e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+let lastTouch = 0, celebrating;
+for (const kind of ['pointerdown', 'keydown', 'wheel']) addEventListener(kind, () => { lastTouch = Date.now(); }, { capture: true, passive: true });
+const saveQuietly = async changes => { try { state.settings = await call('set_settings', changes); } catch { /* at worst it is asked once more */ } };
+
+function celebrate(job) {
+  clearTimeout(celebrating);
+  const { ask_support, support_after } = state.settings;
+  if (!ask_support || day() < support_after || !job.result.confirmed || !job.result.requests) return;
+  const show = async () => {
+    if (jobs.search !== job && jobs.search?.started !== job.started) return;  // another search has begun
+    if (Date.now() - lastTouch < 4000 || $('dialog[open]')) { celebrating = setTimeout(show, 1000); return; }
+    let data;
+    try { data = await call('register', { register: job.register }); } catch { return; }
+    const wanted = new Set(job.request.surnames), found = data.results.findings.filter(f => f.status === 'confirmed' && wanted.has(f.surname));
+    const best = found.find(f => f.places.length) ?? found[0];
+    if (best) supportDialog(job, best);
+  };
+  celebrating = setTimeout(show, 1200);
+}
+// The name as it is written on the page, with a little of what is around it.
+function cutting(register, f) {
+  const [left, top, right, bottom] = f.places[0], box = el('div.cutting', { role: 'img', 'aria-label': t('“{name}”, as written on page {page}', { name: f.written_as, page: f.page }) }), image = el('img', { alt: '', src: `/image/${register}/${f.page}?width=2400` });
+  const mark = el('span'), sheet = el('div', {}, image, mark);
+  image.addEventListener('load', () => {
+    const { clientWidth: w, clientHeight: h } = box, scale = Math.min(1.6, w * .42 / ((right - left) * image.naturalWidth)), width = image.naturalWidth * scale, height = image.naturalHeight * scale;
+    const inside = (at, size, whole) => Math.min(0, Math.max(size - whole, size / 2 - at * whole));
+    Object.assign(sheet.style, { width: `${width}px`, height: `${height}px`, transform: `translate(${inside((left + right) / 2, w, width)}px, ${inside((top + bottom) / 2, h, height)}px)` });
+    const px = (right - left) * .16, py = (bottom - top) * .18;
+    Object.assign(mark.style, { left: `${(left - px) * 100}%`, top: `${(top - py) * 100}%`, width: `${(right - left + 2 * px) * 100}%`, height: `${(bottom - top + 2 * py) * 100}%` });
+    box.classList.add('ready');
+  });
+  image.addEventListener('error', () => box.remove());
+  box.append(sheet);
+  return box;
+}
+function supportDialog(job, f) {
+  const box = $('#dialog'), r = job.result, minutes = Math.round(r.seconds / 60);
+  const open = () => { box.close(); const hash = `#register/${job.register}`; if (location.hash === hash) { const mine = current?.data.results.findings.find(x => x.id === f.id); if (mine) { current.guided = false; current.filter = 'all'; choose(mine); } } else location.hash = hash; };
+  const tip = el('div.tip', {}, el('p', {}, t('Antenati is free: I make it in my spare time. If it saved you some work, you can leave me a tip.')),
+    el('div.row', {}, el('button.b.thanks', { onclick: async () => {
+      if (await act('open_website', { url: state.support }) === undefined) return;
+      saveQuietly({ support_after: day(120) });
+      fill(tip, el('p', { role: 'status' }, t('Thank you! The page to leave a tip is open in your browser.')));
+    } }, icon('heart'), t('Leave a tip')), el('button.b.plain', { onclick: () => { box.close(); saveQuietly({ ask_support: false }); toast(t('I will not ask again. You can change this in "About".')); } }, t('Do not ask me again'))));
+  const name = f.acts.length ? f.acts[0].people[0].name : f.written_as;
+  fill(box, el('div.stack', {}, f.places.length > 0 && cutting(job.register, f),
+    el('div', {}, el('h2', { id: 'dialog-title' }, r.confirmed === 1 ? t('{name} is on page {page}', { name, page: f.page }) : t('{name} is on page {page}, and there is more', { name, page: f.page })),
+      el('p.soft', {}, [r.confirmed > 1 && t('{confirmed} confirmed results.', r), minutes > 1 ? t('{done} pages read in {minutes} minutes.', { done: job.done - r.unread, minutes }) : t('{done} pages read.', { done: job.done - r.unread })].filter(Boolean).join(' '))),
+    el('div.row', {}, el('button.b.main', { onclick: open }, r.confirmed === 1 ? t('Look at the page') : t('Look at the results')), el('button.b.plain', { onclick: () => box.close() }, t('Close'))), tip));
+  box.setAttribute('aria-labelledby', 'dialog-title');
+  saveQuietly({ support_after: day(1) });
   box.showModal();
 }
 
@@ -480,14 +524,14 @@ async function poll() {
   if (s && news !== seen) {
     const ended = before === 'running' && s.state !== 'running';
     seen = news; before = s.state;
-    if (ended && s.result?.confirmed) supportFor = s.register;
     if (current?.data.id === s.register) await refreshResults(); else if (ended) toast(t('The search is finished.'));
+    if (ended && s.result) celebrate(s);
   }
   if (running.length) clock = setTimeout(poll, 400);
 }
 
 async function route() {
-  const hash = location.hash || '#registers', from = place;
+  const hash = location.hash || '#registers';
   place = hash;
   $('#dialog').close(); menu();
   if (!hash.startsWith('#register/')) current = null;
@@ -495,7 +539,6 @@ async function route() {
     if (hash.startsWith('#register/')) await registerPage(hash.slice(10));
     else await ({ '#add': addPage, '#readers': readersPage, '#about': aboutPage }[hash] ?? registersPage)();
   } catch (e) { fill(view, el('div.page', {}, el('div.note.bad', {}, e.message), el('div', {}, el('a.b', { href: '#registers' }, t('My registers'))))); }
-  maybeAskSupport(from, hash);
 }
 
 const text = await (await fetch('/messages')).json();

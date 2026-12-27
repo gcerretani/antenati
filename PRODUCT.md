@@ -42,4 +42,4 @@ Real public example: Viareggio, Matrimoni 1807 (`ark:/12657/an_ua19944535`). No 
 - Never present a reading as certain, nor a missing surname as absent.
 - Cost and recipient come before the action, not after.
 - Technical options stay available, out of the way.
-- Donations are invited after a useful result and never unlock anything.
+- Donations are invited at the end of a useful search, beside the name just found, at most once a day, and never unlock anything.
