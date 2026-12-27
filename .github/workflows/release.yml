@@ -217,6 +217,9 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+      # To sign, and to store with the repository, the proof of where the files were built.
+      id-token: write
+      attestations: write
     steps:
     - name: Verify built version matches the pushed tag
       run: |
@@ -251,6 +254,13 @@ jobs:
         cp artifacts/*/* release-assets/
         (cd release-assets && sha256sum -- * > SHA256SUMS)
         ls -l release-assets
+
+    # `gh attestation verify FILE --repo gcerretani/antenati` then tells that a file was built here, and from which
+    # commit. It does not replace the signatures that Windows and macOS look for.
+    - name: Attest where the release assets were built
+      uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+      with:
+        subject-path: release-assets/*
 
     - name: Extract release notes from CHANGELOG
       run: |

@@ -68,6 +68,14 @@ shasum -a 256 Antenati-….dmg                     # macOS
 sha256sum -c SHA256SUMS --ignore-missing         # Linux
 ```
 
+Dalla versione 8.0 puoi anche verificare che il file sia stato costruito da GitHub a partire dal codice di questo progetto. Serve [GitHub CLI](https://cli.github.com/), con un account GitHub:
+
+```bash
+gh attestation verify Antenati-…-setup.exe --repo gcerretani/antenati
+```
+
+Questa prova non toglie gli avvisi di Windows e macOS alla prima apertura.
+
 ## Disinstallare
 
 Su Windows usa **Impostazioni → App**: ti viene chiesto se eliminare anche elenco, risultati e giudizi. Su macOS sposta Antenati nel cestino; su Linux usa `sudo apt remove antenati`. Le immagini scaricate non vengono mai toccate; dove sono i dati è scritto in [Problemi e privacy](problems.md#privacy).
