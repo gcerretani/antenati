@@ -118,22 +118,26 @@ async function registersPage() {
 // Add a register
 function addPage() {
   const preview = el('div.stack', { 'aria-live': 'polite' }), address = el('input', { type: 'url', placeholder: 'https://antenati.cultura.gov.it/ark:/12657/…', autocomplete: 'off', spellcheck: false });
-  let shown = '';
+  let shown = '', typing;
+  // The register is read as soon as the address is there: no button to press.
   const look = async () => {
+    clearTimeout(typing);
     const url = address.value.trim();
-    if (!url || url === shown) return;
+    if (url === shown) return;
     shown = url;
-    fill(preview, el('div.skeleton'));
+    if (!url) { fill(preview); return; }
+    fill(preview, el('div.panel.loading', { role: 'status' }, el('span.spinner'), el('div', {}, el('b', {}, t('Reading the details of the register…')), el('p.soft', {}, t('The portal may take a few seconds. Nothing is downloaded yet.')))));
     try {
       const found = await call('preview', { url });
       if (url === shown) fill(preview, downloadForm(url, found));
-    } catch (e) { if (url === shown) { shown = ''; fill(preview, el('div.note.bad', {}, e.message)); } }
+    } catch (e) { if (url === shown) fill(preview, el('div.note.bad', {}, e.message, el('div', {}, el('button.b', { type: 'button', onclick: () => { shown = ''; look(); } }, t('Try again'))))); }
   };
   address.addEventListener('paste', () => setTimeout(look)); address.addEventListener('change', look);
+  address.addEventListener('input', () => { clearTimeout(typing); if (!address.value.trim() || /^https:\/\/\S+\/ark:\/\d+\/\S+/.test(address.value.trim())) typing = setTimeout(look, 900); });
   fill(view, el('div.page', {}, el('h1', {}, t('Add a register')),
     el('form.panel.stack', { onsubmit: e => { e.preventDefault(); look(); } }, el('h2', {}, t('From the Portale Antenati')),
-      el('label', {}, t('Address of the register'), ' ', el('small', {}, t('Copy it from the browser, on the page that shows the images.')), address),
-      el('div.row', {}, el('button.b.main', {}, t('Show the register')), el('button.b.plain', { type: 'button', onclick: () => act('open_website', { url: 'https://antenati.cultura.gov.it/' }) }, t('Open the Portale Antenati')))), preview,
+      el('label', {}, t('Address of the register'), ' ', el('small', {}, t('Paste it here: copy it from the browser, on the page that shows the images.')), address),
+      el('div', {}, el('button.b', { type: 'button', onclick: () => act('open_website', { url: 'https://antenati.cultura.gov.it/' }) }, icon('out'), t('Open the Portale Antenati')))), preview,
     el('div.panel.stack', {}, el('h2', {}, t('From this computer')), el('p.soft', {}, t('A folder of photos or scans you already have. The files stay where they are.')),
       el('div', {}, el('button.b', { onclick: async () => { const id = await act('add_folder'); if (id) location.hash = `#register/${id}`; } }, icon('folder'), t('Choose a folder'))))));
   address.focus();
