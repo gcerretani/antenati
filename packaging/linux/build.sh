@@ -25,7 +25,7 @@ Version: $(echo "$version" | tr '+' '~')
 Architecture: $(dpkg --print-architecture)
 Maintainer: Giovanni Cerretani <gcerretani@users.noreply.github.com>
 Installed-Size: $(du -sk "$deb/opt" | cut -f1)
-Depends: libc6, libegl1, libgl1, libnss3, libxcb-cursor0, libxkbcommon-x11-0, libasound2 | libasound2t64
+Depends: libc6, libegl1, libgl1, libnss3, libxcb-cursor0, libxcb-icccm4, libxcb-keysyms1, libxcb-shape0, libxkbcommon-x11-0, libasound2 | libasound2t64
 Recommends: gnome-keyring | kwalletmanager
 Section: education
 Priority: optional

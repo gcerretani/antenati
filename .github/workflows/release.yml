@@ -73,7 +73,8 @@ jobs:
       run: |
         pip install ".[qt]"
         sudo apt-get update
-        sudo apt-get install -y libegl1 libgl1 libnss3 libxcb-cursor0 libxkbcommon-x11-0 libasound2 xvfb
+        # PyInstaller puts in the package only the libraries that it finds here.
+        sudo apt-get install -y libegl1 libgl1 libnss3 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxkbcommon-x11-0 libasound2 xvfb
 
     - name: Check the version
       run: |
@@ -140,7 +141,22 @@ jobs:
         test "$status" -eq 124
         sudo apt-get remove -y antenati
         test ! -e /opt/antenati
-        test "$(APPIMAGE_EXTRACT_AND_RUN=1 dist/*.AppImage --version)" = "$VERSION"
+        export APPIMAGE_EXTRACT_AND_RUN=1
+        test "$(dist/*.AppImage --version)" = "$VERSION"
+        status=0; xvfb-run -a timeout 40 dist/*.AppImage || status=$?
+        test "$status" -eq 124
+
+    - name: Open it on a clean system (Linux)
+      if: matrix.system == 'linux'
+      # Here there is only what the package asks for: a library that it forgets is missing, as for its users.
+      run: |
+        docker run --rm -v "$PWD/dist:/dist:ro" -e VERSION -e QTWEBENGINE_DISABLE_SANDBOX=1 -e DEBIAN_FRONTEND=noninteractive ubuntu:24.04 bash -euc '
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends /dist/*.deb xvfb xauth > /dev/null
+          test "$(antenati --version)" = "$VERSION"
+          status=0; xvfb-run -a timeout 25 antenati-app || status=$?
+          test "$status" -eq 124
+        '
 
     - name: Generate SBOM
       run: cyclonedx-py environment -o "dist/antenati-$VERSION-${{ matrix.system }}.cdx.json"

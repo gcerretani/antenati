@@ -55,7 +55,7 @@ Scarica il file per il tuo sistema dall'[ultima versione pubblicata](https://git
 
     Installa il comando `antenati` e l'app, che si apre con `antenati-gui`.
 
-    Per tenerlo separato dagli altri programmi Python usa [pipx](https://pipx.pypa.io/) o [uv](https://docs.astral.sh/uv/): `uv tool install antenati`. Su Linux l'app richiede anche Qt: `pip install "antenati[qt]"`.
+    Per tenerlo separato dagli altri programmi Python usa [pipx](https://pipx.pypa.io/) o [uv](https://docs.astral.sh/uv/): `uv tool install antenati`. Su Linux l'app richiede anche Qt: `pip install "antenati[qt]"`. Se la finestra non si apre, su Debian e Ubuntu installa anche `sudo apt install libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0`.
 
 ## Aggiornare
 

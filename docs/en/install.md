@@ -55,7 +55,7 @@ Download the file for your system from the [latest release](https://github.com/g
 
     It installs the `antenati` command and the app, which opens with `antenati-gui`.
 
-    To keep it apart from other Python programs use [pipx](https://pipx.pypa.io/) or [uv](https://docs.astral.sh/uv/): `uv tool install antenati`. On Linux the app also needs Qt: `pip install "antenati[qt]"`.
+    To keep it apart from other Python programs use [pipx](https://pipx.pypa.io/) or [uv](https://docs.astral.sh/uv/): `uv tool install antenati`. On Linux the app also needs Qt: `pip install "antenati[qt]"`. If the window does not open, on Debian and Ubuntu also run `sudo apt install libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0`.
 
 ## Update
 
