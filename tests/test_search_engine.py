@@ -397,3 +397,16 @@ def test_one_page_can_be_located_later(folder):
     assert found == {'Rossi': [[0.2, 0.1, 0.3, 0.12]], 'Neri': []}
     with pytest.raises(ValueError, match='503'):
         ns.locate(page, [('Rossi', 'Rossi')], Models(lambda *_: EngineError('HTTP 503')), recipe)
+
+
+def test_a_spending_limit_needs_a_price(monkeypatch):
+    def limited():
+        return {s for s in ns.SERVICE_NAMES if ns.Reader(s, ns.Recipe('m')).spending_limit}
+
+    for name in ('ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'CODEX_API_KEY'):
+        monkeypatch.delenv(name, raising=False)
+    before = limited()
+    for name in ('ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'CODEX_API_KEY'):
+        monkeypatch.setenv(name, 'x')
+    assert 'openrouter' in before and before <= {'openrouter'}
+    assert limited() == {'openrouter', 'claude'}  # Codex never says what it charges

@@ -24,7 +24,7 @@ antenati does not search the portal: the user must give the URL of a register, o
 
 Look at `results` first: `pages_read` says which pages were already searched for each surname. In the dry run, `already_read` lists the pages that this service has already answered, normally not sent again; with a subscription there is no cost, only quota (see `check`).
 
-Pages leave the computer, and may cost money. Run `--dry-run` and tell the user the recipient, the number of pages and the cost, unless they already agreed. `--yes` only skips the question of the program, not this one. Keep `--max-cost` (0.50 USD by default) unless the user raises it.
+Pages leave the computer, and may cost money. Run `--dry-run` and tell the user the recipient, the number of pages and the cost, unless they already agreed. `--yes` only skips the question of the program, not this one. Keep `--max-cost` (0.50 USD by default) unless the user raises it; it does nothing with a subscription, where the quota is the limit.
 
 Try a few pages first with `--pages 1-10`. Pages count from 1, in downloads too; avoid `--first` and `--last`, which count from 0. Quote surnames with a space.
 

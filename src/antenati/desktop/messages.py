@@ -161,6 +161,7 @@ MESSAGES: tuple[tuple[str, str, str, str], ...] = (
     ('Find the name', 'Trova il nome', 'Trouver le nom', 'Buscar el nombre'),
     ('Full, with a second reading', 'Completa, con rilettura', 'Complète, avec relecture', 'Completa, con relectura'),
     ('Highlight the names on the page', 'Evidenzia i nomi sulla pagina', 'Surligner les noms sur la page', 'Resaltar los nombres en la página'),
+    ('It does not say how much it charges, so no spending limit is possible.', 'Non dice quanto addebita, quindi non si può mettere un tetto di spesa.', 'Il n’indique pas ce qu’il facture : aucun plafond de dépense n’est possible.', 'No dice cuánto cobra, así que no se puede poner un límite de gasto.'),
     ('Looking for it…', 'Lo cerco…', 'Recherche…', 'Buscándolo…'),
     ('Quick search: {to_check} results to check.', 'Ricerca veloce: {to_check} risultati da controllare.', 'Recherche rapide : {to_check} résultats à vérifier.', 'Búsqueda rápida: {to_check} resultados por comprobar.'),
     ('Quick, to check by eye', 'Veloce, da verificare a occhio', 'Rapide, à vérifier à l’œil', 'Rápida, para comprobar a ojo'),

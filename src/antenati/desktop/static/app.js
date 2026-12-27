@@ -366,10 +366,12 @@ function newSearchPanel() {
     }, 350);
   };
   for (const field of [names, model, pages]) field.addEventListener('input', refresh);
-  reader.addEventListener('change', async () => { refresh(); state.settings = await act('set_settings', { service: reader.value }) ?? state.settings; });
+  reader.addEventListener('change', async () => { refresh(); showLimit(); state.settings = await act('set_settings', { service: reader.value }) ?? state.settings; });
   const keep = async changes => { refresh(); state.settings = await act('set_settings', changes) ?? state.settings; };
   depth.addEventListener('change', () => { highlight.disabled = depth.value === 'quick'; keep({ quick: depth.value === 'quick' }); });
   highlight.addEventListener('change', () => keep({ highlight: highlight.checked }));
+  const limitLabel = el('label', {}, t('Spending limit (USD)'), limit), showLimit = () => { limitLabel.hidden = !state.limited.includes(reader.value); };  // a subscription has no price
+  showLimit();
   const form = el('form.stack', { onsubmit: async e => {
     e.preventDefault(); if (send.disabled) return; send.disabled = true;
     const max_cost = Number(limit.value) || 0;
@@ -377,11 +379,11 @@ function newSearchPanel() {
     if (max_cost !== state.settings.max_cost) state.settings = await act('set_settings', { max_cost }) ?? state.settings;
     await poll();
   } }, el('label', {}, t('Surnames'), ' ', el('small', {}, t('separated by commas')), names), el('label', {}, t('Read by'), reader), el('label', {}, t('Type of search'), depth),
-    el('details', {}, el('summary', {}, t('Options')), el('div.fields', {}, el('label', {}, t('Pages'), pages), el('label', {}, t('Spending limit (USD)'), limit), el('label', {}, t('Model'), model)), el('label.check', {}, highlight, t('Highlight the names on the page'))), plan, el('div', {}, send));
+    el('details', {}, el('summary', {}, t('Options')), el('div.fields', {}, el('label', {}, t('Pages'), pages), limitLabel, el('label', {}, t('Model'), model)), el('label.check', {}, highlight, t('Highlight the names on the page'))), plan, el('div', {}, send));
   const box = el('details.panel', {}, el('summary', {}, t('Search for surnames')), form);
   const deepen = () => {  // fills the form in: the user still sees the plan before sending
     const { surnames, reader: name, pages: range } = job.request, [service, ...rest] = name.split(':');
-    names.value = surnames.join(', '); reader.value = service; model.value = rest.join(':'); pages.value = range; depth.value = 'full'; highlight.disabled = false;
+    names.value = surnames.join(', '); reader.value = service; showLimit(); model.value = rest.join(':'); pages.value = range; depth.value = 'full'; highlight.disabled = false;
     box.open = true; refresh(); box.scrollIntoView({ block: 'nearest' });
   };
   const result = job && job.register === data.id && job.state !== 'running' ? outcome(job, deepen) : null;
@@ -392,12 +394,12 @@ function planText(p) {
   const lines = [p.recipient ? t('{recipient} will receive the images of {pages} pages.', p) : t('The pages stay on this computer.')];
   if (p.already_read) lines.push(t('{already_read} were already read for these surnames.', p));
   if (p.subscription) lines.push(t('It uses the quota of your subscription, and pauses at {limit}%.', { limit: Math.round(p.pause_at * 100) }));
-  else if (p.billed_to) lines.push(t('It will be charged to your API account, because {name} is set.', { name: p.billed_to }));
+  else if (p.billed_to) lines.push(t('It will be charged to your API account, because {name} is set.', { name: p.billed_to }), !p.spending_limit && t('It does not say how much it charges, so no spending limit is possible.'));
   else if (p.usd_search !== null && p.usd_per_flagged_page === 0) lines.push(t('About {search}.', { search: usd(p.usd_search) }));
   else if (p.usd_search !== null) lines.push(t('About {search}, plus {reading} for each page to read again.', { search: usd(p.usd_search), reading: usd(p.usd_per_flagged_page) }));
   else if (p.recipient) lines.push(t('The cost of this model is unknown.'));
   if (!p.measured) lines.push(t('This model was never measured: it may miss more names.'));
-  return el('div.note', { class: p.needs_key ? 'note warn' : 'note' }, p.needs_key ? [t('OpenRouter needs an API key.'), ' ', el('a', { href: '#readers' }, t('Add it'))] : lines.join(' '));
+  return el('div.note', { class: p.needs_key ? 'note warn' : 'note' }, p.needs_key ? [t('OpenRouter needs an API key.'), ' ', el('a', { href: '#readers' }, t('Add it'))] : lines.filter(Boolean).join(' '));
 }
 function outcome(job, deepen) {
   if (job.state === 'failed') return el('div.note.bad', {}, job.error);

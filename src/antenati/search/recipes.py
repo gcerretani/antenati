@@ -119,6 +119,11 @@ class Reader:
         """The variable that makes Claude Code or Codex charge an API account instead of the subscription."""
         return billing_variable(self.service, dict(os.environ)) if self.uses_account else None
 
+    @property
+    def spending_limit(self) -> bool:
+        """Whether a limit in USD means anything: a subscription has no price, and Codex never tells what it charges."""
+        return self.service == 'openrouter' or (self.service == 'claude' and self.billed_to is not None)
+
     def engine(self, api_key: str | None = None, cache: Path | None = None, *, wait: bool = True) -> Engine:
         """Without `wait`, the search stops instead of waiting for the quota of a subscription to be renewed."""
         service = None if self.uses_account else ChatService(SERVICES[self.service], api_key)

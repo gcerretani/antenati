@@ -136,7 +136,7 @@ If you move or rename the folder of a register, `antenati` treats it as a new on
 | `--pages 18,40-45` | only these pages, counted from 1 | all |
 | `--quick` | flag the pages without reading them again | full search |
 | `--locate` | find where the surname is written; not with `--quick` | |
-| `--max-cost USD` | spending limit | 0.50 |
+| `--max-cost USD` | spending limit; pointless with subscriptions and Ollama, and it does not work if Codex uses an API key | 0.50 |
 | `--key-env NAME` | environment variable with the key | the service's own |
 | `-o`, `--output FILE` | save to `.csv` or `.json` | screen only |
 | `--dry-run` | show pages, recipient and cost without sending | |

@@ -136,7 +136,7 @@ Se sposti o rinomini la cartella di un registro, `antenati` lo considera nuovo.
 | `--pages 18,40-45` | solo queste pagine, contate da 1 | tutte |
 | `--quick` | segnala le pagine senza rileggerle | ricerca completa |
 | `--locate` | individua dove è scritto il cognome; non si usa con `--quick` | |
-| `--max-cost USD` | tetto di spesa | 0,50 |
+| `--max-cost USD` | tetto di spesa; non serve con gli abbonamenti e con Ollama, e non funziona se Codex usa una chiave API | 0,50 |
 | `--key-env NOME` | variabile d'ambiente con la chiave | quella del servizio |
 | `-o`, `--output FILE` | salva in `.csv` o `.json` | solo a schermo |
 | `--dry-run` | mostra pagine, destinatario e costo, senza inviare | |

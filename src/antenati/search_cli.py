@@ -171,7 +171,9 @@ def search_command(
         bool, typer.Option('--quick', help=_('Only flag the pages to look at, without reading them again: cheaper, nothing is confirmed'))
     ] = False,
     locate: Annotated[bool, typer.Option('--locate', help=_('Also find where the surnames are written on the page, for --format json and the app'))] = False,
-    max_cost: Annotated[float, typer.Option('--max-cost', min=0, help=_('Stop when this many USD have been spent'))] = DEFAULT_MAX_COST,
+    max_cost: Annotated[
+        float, typer.Option('--max-cost', min=0, help=_('Stop when this many USD have been spent; subscriptions and local models have no price'))
+    ] = DEFAULT_MAX_COST,
     key_env: Annotated[str | None, typer.Option('--key-env', help=_('Environment variable that holds the API key'))] = None,
     output: Annotated[Path | None, typer.Option('-o', '--output', help=_('Save the results to this .json or .csv file'))] = None,
     dry_run: Annotated[bool, typer.Option('--dry-run', help=_('Show pages, recipient and estimated cost without sending anything'))] = False,

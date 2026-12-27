@@ -28,7 +28,7 @@ from antenati.search import cli_tools as tools
 from antenati.search.catalogue import list_models
 from antenati.search.export import finding_payload, report_payload, save
 from antenati.search.readiness import check
-from antenati.search.recipes import SERVICE_NAMES, Reader
+from antenati.search.recipes import SERVICE_NAMES, Reader, Recipe
 from antenati.updates import UpdateChecker, automatic_check_enabled
 
 WEBSITES = ('antenati.cultura.gov.it', 'openrouter.ai', 'code.claude.com', 'developers.openai.com', 'ollama.com')
@@ -82,7 +82,14 @@ class Controller:
     def state(self) -> dict[str, Any]:
         if not self._updates.events.empty() and (release := self._updates.events.get()) and release.newer:
             self._update = {'version': release.version, 'url': release.url}
-        return {'version': __version__, 'settings': self._settings(), 'update': self._update, 'services': SERVICE_NAMES, 'support': __support__}
+        return {
+            'version': __version__,
+            'settings': self._settings(),
+            'update': self._update,
+            'services': SERVICE_NAMES,
+            'limited': [s for s in SERVICE_NAMES if Reader(s, Recipe('')).spending_limit],
+            'support': __support__,
+        }
 
     def set_settings(self, **changes: Any) -> dict[str, Any]:
         if type(changes.get('max_cost')) is int:
@@ -234,6 +241,7 @@ class Controller:
             'recipient': chosen.recipient,
             'subscription': chosen.uses_account and not chosen.billed_to,
             'billed_to': chosen.billed_to,
+            'spending_limit': chosen.spending_limit,
             'pause_at': tools.quota_limit(),
             'usd_search': None if recipe.usd_per_page is None else recipe.usd_per_page * len(selected),
             'usd_per_flagged_page': recipe.usd_per_flagged_page(quick=quick, locate=highlight),

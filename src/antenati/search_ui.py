@@ -86,8 +86,10 @@ def render_plan(reader: Reader, surnames: list[str], pages: int, max_cost: float
     else:
         table.add_row(_('Sent to'), _('nobody: the pages stay on this computer'))
     table.add_row(_('Cost'), Text(_cost_text(reader, pages, quick=quick, locate=locate), style='yellow' if reader.billed_to else ''))
-    if not reader.local and (not reader.uses_account or reader.billed_to):
+    if reader.spending_limit:
         table.add_row(_('Spending limit'), _usd(max_cost))
+    elif reader.billed_to:
+        table.add_row(_('Spending limit'), Text(_('none: this service does not say how much it charges'), style='yellow'))
     if not reader.recipe.measured:
         table.add_row(_('Warning'), Text(_('this model was never measured: it may miss more names'), style='yellow'))
     console.print(Panel(table, title=Text(_('Surname search'), style='bold cyan'), border_style='cyan', padding=(0, 1)))
