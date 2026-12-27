@@ -21,8 +21,11 @@ permissions:
   contents: read
 
 jobs:
+  # A release needs the tests. A trial, started by hand from a branch, publishes nothing: its pull request already
+  # runs them, and waiting for the macOS machines a second time may take hours.
   tests:
     name: Tests
+    if: startsWith(github.ref, 'refs/tags/')
     uses: ./.github/workflows/ci.yml
 
   security:
@@ -32,6 +35,7 @@ jobs:
   installers:
     name: Installer (${{ matrix.system }})
     needs: [tests, security]
+    if: ${{ !cancelled() && needs.security.result == 'success' && (needs.tests.result == 'success' || !startsWith(github.ref, 'refs/tags/')) }}
     strategy:
       fail-fast: false
       matrix:
@@ -157,6 +161,7 @@ jobs:
   build-distribution:
     name: Build sdist + wheel
     needs: [tests, security]
+    if: ${{ !cancelled() && needs.security.result == 'success' && (needs.tests.result == 'success' || !startsWith(github.ref, 'refs/tags/')) }}
     runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.version.outputs.version }}
