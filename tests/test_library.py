@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import json
+import os
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -408,3 +409,18 @@ def test_page_ranges_as_people_write_them(folder: Path, ranges: str) -> None:
     from antenati.search.pages import load_pages, select_pages
 
     assert [p.number for p in select_pages(load_pages(folder), ranges)] == [2, 3]
+
+
+def test_folders_left_by_the_tools_are_removed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from antenati.search import cli_tools
+
+    monkeypatch.setattr(cli_tools.tempfile, 'tempdir', str(tmp_path))
+    old, full, new = (tmp_path / f'{cli_tools.WORKSPACE}{n}' for n in ('old', 'full', 'new'))
+    for folder in (old, full, new):
+        folder.mkdir()
+    (full / 'page.jpg').touch()
+    for folder in (old, full):
+        os.utime(folder, (0, 0))
+    with cli_tools.workspace() as mine:
+        assert Path(mine).is_dir()
+    assert {p.name for p in tmp_path.iterdir()} == {full.name, new.name}

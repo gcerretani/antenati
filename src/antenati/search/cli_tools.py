@@ -21,8 +21,8 @@ import subprocess
 import tempfile
 import threading
 import time
-from collections.abc import Callable
-from contextlib import suppress
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager, suppress
 from pathlib import Path
 from typing import Any
 
@@ -30,6 +30,7 @@ logger = logging.getLogger(__name__)
 
 PREFIXES = ('claude-cli/', 'codex-cli/')
 TALK_TIMEOUT = 30  # seconds
+WORKSPACE = 'antenati-cli-'
 NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 CLAUDE_ARGUMENTS = [
     '-p',
@@ -96,6 +97,17 @@ def find(tool: str) -> str:
     return path
 
 
+@contextmanager
+def workspace() -> Iterator[str]:
+    """An empty folder for a tool, so that it reads nothing of the user's. Children of Codex may keep it for some seconds: what is left goes away the next time."""
+    for old in Path(tempfile.gettempdir()).glob(f'{WORKSPACE}*'):
+        with suppress(OSError):
+            if time.time() - old.stat().st_mtime > 600:
+                old.rmdir()  # only if it is empty
+    with tempfile.TemporaryDirectory(prefix=WORKSPACE, ignore_cleanup_errors=True) as folder:
+        yield folder
+
+
 def run(cmd: list[str], stdin: str, cwd: str, timeout: int) -> subprocess.CompletedProcess:
     """Run a tool to its end. It writes in files and not in pipes: Codex leaves children that keep a pipe open for many seconds after its answer."""
     exe = find(cmd[0])
@@ -135,7 +147,7 @@ def _end(process: subprocess.Popen[str]) -> None:
 def talk(tool: str, arguments: list[str], messages: list[dict[str, Any]], wanted: Callable[[dict[str, Any]], bool]) -> dict[str, Any]:
     """Send JSON lines to a command-line tool and return the first line that satisfies `wanted`."""
     executable = find(tool)
-    with tempfile.TemporaryDirectory(prefix='antenati-cli-', ignore_cleanup_errors=True) as folder:
+    with workspace() as folder:
         process = subprocess.Popen(
             [executable, *arguments],
             stdin=subprocess.PIPE,
@@ -355,7 +367,7 @@ def call(
     """Run the tool and return an answer in the OpenAI chat format."""
     kind, name = model.split('/', 1)
     images = _images(image_urls)
-    with tempfile.TemporaryDirectory(prefix='antenati-cli-', ignore_cleanup_errors=True) as d:
+    with workspace() as d:
         if kind == 'claude-cli':
             content: list[dict] = [{'type': 'text', 'text': text + _PLAIN}]
             content += [{'type': 'image', 'source': {'type': 'base64', 'media_type': mt, 'data': data}} for mt, data in images]

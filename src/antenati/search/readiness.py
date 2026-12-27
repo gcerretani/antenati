@@ -8,7 +8,6 @@ import json
 import os
 import subprocess
 import sys
-import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
@@ -42,7 +41,7 @@ def sign_in(tool: str) -> None:
 
 def _signed_in(tool: str) -> bool:
     """The tools say it themselves; what else they print, such as the e-mail address, is ignored."""
-    with tempfile.TemporaryDirectory(prefix='antenati-cli-', ignore_cleanup_errors=True) as folder:
+    with cli_tools.workspace() as folder:
         r = cli_tools.run([tool, *SIGN_IN[tool][0]], '', folder, TIMEOUT)
     if tool == 'claude':
         try:
