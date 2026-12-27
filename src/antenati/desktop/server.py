@@ -25,7 +25,7 @@ from requests import RequestException
 
 from antenati import library
 from antenati.cli_json import error_code
-from antenati.desktop.controller import Controller
+from antenati.desktop.api import Api, UnknownActionError
 from antenati.desktop.messages import catalog
 from antenati.errors import AntenatiError
 from antenati.i18n import get_language
@@ -35,10 +35,6 @@ logger = logging.getLogger(__name__)
 
 STATIC = Path(__file__).parent / 'static'
 TYPES = {'.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml'}
-ACTIONS = {
-    'state', 'set_settings', 'open_website', 'registers', 'choose_folder', 'add_folder', 'register', 'open_folder', 'mark', 'export', 'preview',
-    'download', 'cancel_download', 'check', 'models', 'set_key', 'plan', 'search', 'cancel_search', 'locate', 'jobs',
-}  # fmt: skip
 MAX_BODY = 100_000
 WIDTHS = (120, 2400, 0)  # thumbnail, screen, original size
 POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'"
@@ -131,11 +127,11 @@ class Handler(BaseHTTPRequestHandler):
             return self._refuse()
         body = self.rfile.read(int(length))
         self._body_read = True
-        if name not in ACTIONS:
-            return self._refuse(404)
         try:
             arguments = json.loads(body or b'{}')
-            result = getattr(self.server.controller, name)(**arguments)
+            result = self.server.api.call(name, arguments)
+        except UnknownActionError:
+            return self._refuse(404)
         except (AntenatiError, RequestException, OSError, ValueError, RuntimeError, TypeError) as e:
             logger.info('%s failed', name, exc_info=True)
             return self._json(400, {'error': {'code': error_code(e), 'message': str(e)}})
@@ -148,19 +144,19 @@ class Handler(BaseHTTPRequestHandler):
 class Server(ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, controller: Controller):
+    def __init__(self, api: Api):
         super().__init__(('127.0.0.1', 0), Handler)
-        self.controller = controller
+        self.api = api
         self.secret = secrets.token_urlsafe(32)
         self.host = f'127.0.0.1:{self.server_port}'
-        self.files = {p.name for p in STATIC.iterdir() if p.suffix in TYPES}
+        self.files = {p.relative_to(STATIC).as_posix() for p in STATIC.rglob('*') if p.suffix in TYPES}
 
     @property
     def url(self) -> str:
         return f'http://{self.host}/enter?key={self.secret}'
 
 
-def serve(controller: Controller) -> Server:
-    server = Server(controller)
+def serve(api: Api) -> Server:
+    server = Server(api)
     threading.Thread(target=server.serve_forever, daemon=True, name='antenati-server').start()
     return server

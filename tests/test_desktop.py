@@ -15,8 +15,8 @@ import requests
 from PIL import Image
 
 from antenati import library
-from antenati.desktop import controller as controller_module
-from antenati.desktop.controller import Controller
+from antenati.desktop import searches, settings
+from antenati.desktop.api import Api
 from antenati.desktop.messages import MESSAGES
 from antenati.desktop.server import STATIC, serve
 
@@ -24,8 +24,8 @@ from antenati.desktop.server import STATIC, serve
 @pytest.fixture
 def app(monkeypatch):
     monkeypatch.setenv('ANTENATI_NO_UPDATE_CHECK', '1')
-    controller = Controller()
-    server = serve(controller)
+    api = Api()
+    server = serve(api)
     session = requests.Session()
     session.trust_env = False
     assert session.get(server.url).status_code == 200
@@ -33,7 +33,7 @@ def app(monkeypatch):
     def call(action, **body):
         return session.post(f'http://{server.host}/api/{action}', json=body)
 
-    yield controller, server, session, call
+    yield api, server, session, call
     server.shutdown()
     server.server_close()
 
@@ -58,7 +58,7 @@ def test_every_text_is_translated_with_the_same_values():
 
 
 def test_only_the_window_is_served(app, folder):
-    _controller, server, session, _call = app
+    _api, server, session, _call = app
     base = f'http://{server.host}'
     stranger = requests.Session()
     stranger.trust_env = False
@@ -68,12 +68,19 @@ def test_only_the_window_is_served(app, folder):
     assert session.get(base + '/', headers={'Host': 'evil.example'}).status_code == 403
     assert session.post(base + '/api/registers', data='{}', headers={'Content-Type': 'text/plain'}).status_code == 403
     assert session.post(base + '/api/close', json={}).status_code == 404
-    assert session.get(base + '/../controller.py').status_code == 404
+    assert session.get(base + '/../api.py').status_code == 404
     assert "default-src 'none'" in session.get(base + '/').headers['Content-Security-Policy']
 
 
+def test_only_actions_can_be_called(app):
+    _api, _server, _session, call = app
+    for name in ('close', 'call', '__init__', 'pick_folder', 'downloads', 'nothing'):
+        assert call(name).status_code == 404, name
+    assert call('state').status_code == 200 and call('state', nonsense=1).status_code == 400
+
+
 def test_images_come_only_from_known_registers(app, folder):
-    _controller, server, session, _call = app
+    _api, server, session, _call = app
     base, register = f'http://{server.host}/image', library.register_id(folder)
     reply = session.get(f'{base}/{register}/2?width=120')
     assert reply.status_code == 200 and reply.headers['Content-Type'] == 'image/jpeg'
@@ -83,7 +90,7 @@ def test_images_come_only_from_known_registers(app, folder):
 
 
 def test_register_plan_and_errors(app, folder, monkeypatch):
-    _controller, _server, _session, call = app
+    _api, _server, _session, call = app
     monkeypatch.delenv('OPENROUTER_API_KEY', raising=False)
     register = call('registers').json()['result'][0]['id']
     assert [p['number'] for p in call('register', register=register).json()['result']['page_list']] == [1, 2]
@@ -97,14 +104,14 @@ def test_register_plan_and_errors(app, folder, monkeypatch):
 
 
 def test_settings_are_kept_but_keys_are_not(app, tmp_path):
-    controller, _server, _session, call = app
+    api, _server, _session, call = app
     assert call('set_settings', max_cost=1).json()['result']['max_cost'] == 1.0
     assert call('set_settings', nonsense=1).status_code == 400
-    controller._keys['openrouter'] = 'secret-key'
+    api.searches.keys['openrouter'] = 'secret-key'
     call('set_settings', service='claude')
-    saved = controller._settings_file().read_text(encoding='utf-8')
+    saved = settings._file().read_text(encoding='utf-8')
     assert json.loads(saved)['service'] == 'claude' and 'secret-key' not in saved
-    assert Controller().state()['settings']['max_cost'] == 1.0
+    assert Api().state()['settings']['max_cost'] == 1.0
 
 
 def test_search_runs_in_the_background_and_is_saved(app, folder, monkeypatch):
@@ -113,9 +120,9 @@ def test_search_runs_in_the_background_and_is_saved(app, folder, monkeypatch):
     def search(pages, surnames, engine, recipe, **options):
         return Report(list(surnames))
 
-    monkeypatch.setattr(controller_module, 'search', search)
+    monkeypatch.setattr(searches, 'search', search)
     monkeypatch.setenv('OPENROUTER_API_KEY', 'x')
-    _controller, _server, _session, call = app
+    _api, _server, _session, call = app
     register = library.register_id(folder)
     assert call('search', register=register, surnames=['Rossi'], reader='openrouter').status_code == 200
     for _ in range(100):
@@ -131,8 +138,8 @@ def test_static_files_are_complete():
 
 
 def test_a_name_is_located_by_who_already_read_the_page(app, folder, monkeypatch):
-    _controller, _server, _session, call = app
-    register, page = library.register_id(folder), controller_module.load_pages(folder)[0]
+    _api, _server, _session, call = app
+    register, page = library.register_id(folder), searches.load_pages(folder)[0]
     found = {
         'id': library.finding_id(page.path.name, 'Rossi'), 'status': 'to_check', 'surname': 'Rossi', 'page': 1, 'path': str(page.path), 'label': '',
         'url': None, 'written_as': 'Rofsi', 'reread': False, 'maybe_blank': False, 'acts': [], 'near': [], 'places': [],
@@ -144,7 +151,7 @@ def test_a_name_is_located_by_who_already_read_the_page(app, folder, monkeypatch
         asked.append((page.number, names))
         return {'Rossi': [[0.1, 0.1, 0.2, 0.12]]}
 
-    monkeypatch.setattr(controller_module, 'locate', locate)
+    monkeypatch.setattr(searches, 'locate', locate)
     monkeypatch.delenv('OPENROUTER_API_KEY', raising=False)
     assert call('locate', register=register, id=found['id']).json()['error']['code'] == 'missing_key' and not asked
     monkeypatch.setenv('OPENROUTER_API_KEY', 'x')

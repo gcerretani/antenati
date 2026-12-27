@@ -19,10 +19,7 @@ from pathlib import Path
 from webbrowser import open as webopen
 
 from antenati import __contact__, __copyright__, __support__, __version__
-from antenati.downloader import DEFAULT_N_THREADS, DEFAULT_SIZE
-from antenati.formatting import format_bytes
-from antenati.gui.progress import TkProgress
-from antenati.gui.worker import (
+from antenati.download_worker import (
     Cancelled,
     Destination,
     Done,
@@ -37,6 +34,9 @@ from antenati.gui.worker import (
     RegisterPreview,
     Tick,
 )
+from antenati.downloader import DEFAULT_N_THREADS, DEFAULT_SIZE
+from antenati.formatting import format_bytes
+from antenati.gui.progress import TkProgress
 from antenati.i18n import _
 from antenati.output import ExistingPolicy
 from antenati.updates import LatestRelease, UpdateChecker, automatic_check_enabled

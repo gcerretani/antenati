@@ -1,0 +1,58 @@
+# SPDX-FileCopyrightText: 2018 Giovanni Cerretani
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""What the user chose in the desktop app, kept in the private data folder. API keys are never here."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+from antenati.errors import InputError
+from antenati.filesystem import atomic_replace, read_shared_text, user_data_dir
+
+DEFAULTS: dict[str, Any] = {
+    'service': 'openrouter',  # who reads the pages
+    'download_folder': '',
+    'max_cost': 0.50,  # USD for each search
+    'quick': False,
+    'highlight': True,
+    'ask_support': True,
+    'support_after': '',  # not before this day, as 2026-12-31
+}
+
+
+def _file() -> Path:
+    return user_data_dir() / 'settings.json'
+
+
+def _default_download_folder() -> str:
+    documents = Path.home() / 'Documents'
+    return str((documents if documents.is_dir() else Path.home()) / 'Antenati')
+
+
+def load() -> dict[str, Any]:
+    """Anything missing, damaged or of the wrong kind falls back to its default."""
+    try:
+        saved = json.loads(read_shared_text(_file()))
+    except (OSError, ValueError):
+        saved = {}
+    known = {k: v for k, v in saved.items() if k in DEFAULTS and type(v) is type(DEFAULTS[k])} if isinstance(saved, dict) else {}
+    settings = {**DEFAULTS, **known}
+    settings['download_folder'] = settings['download_folder'] or _default_download_folder()
+    return settings
+
+
+def update(changes: dict[str, Any]) -> dict[str, Any]:
+    if type(changes.get('max_cost')) is int:
+        changes['max_cost'] = float(changes['max_cost'])  # JSON does not tell 1.0 from 1
+    for key, value in changes.items():
+        if key not in DEFAULTS or type(value) is not type(DEFAULTS[key]):
+            raise InputError('bad_setting', f'not a setting: {key}')
+    settings = {**load(), **changes}
+    path = _file()
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    temporary = path.with_suffix('.tmp')
+    temporary.write_text(json.dumps(settings, ensure_ascii=False), encoding='utf-8')
+    atomic_replace(temporary, path)
+    return settings

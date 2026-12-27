@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2018 Giovanni Cerretani
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Background download worker for the Tk GUI."""
+"""Runs a download in another thread and tells how it goes through a queue, for the graphical interfaces."""
 
 from __future__ import annotations
 

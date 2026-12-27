@@ -9,8 +9,7 @@ from typing import Any
 
 import pytest
 
-from antenati.downloader import DownloadReport, ProgressBar
-from antenati.gui.worker import (
+from antenati.download_worker import (
     Cancelled,
     Destination,
     Done,
@@ -25,6 +24,7 @@ from antenati.gui.worker import (
     RegisterPreview,
     Tick,
 )
+from antenati.downloader import DownloadReport, ProgressBar
 from antenati.output import ExistingPolicy
 
 
