@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2018 Giovanni Cerretani
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""PyInstaller recipe: one folder with the desktop app and the command line, that share everything else.
+"""PyInstaller recipe for Windows and macOS: one folder with the desktop app and the command line, that share everything else.
 
 Run it from the root of the repository, where antenati is installed: pyinstaller --noconfirm packaging/antenati.spec
 A folder starts much faster than a single file, which unpacks itself every time and is often mistaken for malware.
@@ -15,7 +15,7 @@ from antenati import __version__
 
 ROOT = Path(SPECPATH).parent
 ICONS = ROOT / 'packaging' / 'icons'
-ICON = str(ICONS / {'win32': 'antenati.ico', 'darwin': 'antenati.icns'}.get(sys.platform, 'antenati.png'))
+ICON = str(ICONS / ('antenati.icns' if sys.platform == 'darwin' else 'antenati.ico'))
 # On Windows and macOS "Antenati" and "antenati" would be the same file.
 APP, COMMAND = 'AntenatiApp', 'antenati'
 
@@ -27,12 +27,6 @@ shared = {
 }
 app = Analysis([str(ROOT / 'src/antenati/desktop/__main__.py')], **shared)
 command = Analysis([str(ROOT / 'src/antenati/__main__.py')], **shared)
-
-if sys.platform.startswith('linux'):
-    # The graphics drivers of the user's system need its own version of these, which may be newer than ours.
-    of_the_system = ('libstdc++.so.', 'libgcc_s.so.', 'libgbm.so.')
-    for analysis in (app, command):
-        analysis.binaries = [b for b in analysis.binaries if not Path(b[0]).name.startswith(of_the_system)]
 
 common = {'exclude_binaries': True, 'icon': ICON, 'upx': False}
 app_exe = EXE(PYZ(app.pure), app.scripts, name=APP, console=False, **common)

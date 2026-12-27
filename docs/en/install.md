@@ -32,18 +32,13 @@ Download the file for your system from the [latest release](https://github.com/g
 
 === "Linux"
 
-    **Debian, Ubuntu, Mint:** download the `.deb` file and install it.
+    **Debian 12, Ubuntu 22.04, Mint 21 or later:** download the `.deb` file and install it.
 
     ```bash
-    sudo apt install ./antenati_*_amd64.deb
+    sudo apt install ./antenati_*_all.deb
     ```
 
-    **Other distributions:** download the AppImage, make it executable and open it. With arguments it is the `antenati` command.
-
-    ```bash
-    chmod +x Antenati-*.AppImage
-    ./Antenati-*.AppImage
-    ```
+    **Other distributions:** use `pip`, in the next tab.
 
 === "pip"
 
@@ -75,4 +70,4 @@ sha256sum -c SHA256SUMS --ignore-missing         # Linux
 
 ## Uninstall
 
-On Windows use **Settings → Apps**: you are asked whether to delete the list, the results and the judgements too. On macOS move Antenati to the bin; on Linux run `sudo apt remove antenati` or delete the AppImage. Downloaded images are never touched; where the data are is written in [Problems and privacy](problems.md#privacy).
+On Windows use **Settings → Apps**: you are asked whether to delete the list, the results and the judgements too. On macOS move Antenati to the bin; on Linux run `sudo apt remove antenati`. Downloaded images are never touched; where the data are is written in [Problems and privacy](problems.md#privacy).

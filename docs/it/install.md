@@ -32,18 +32,13 @@ Scarica il file per il tuo sistema dall'[ultima versione pubblicata](https://git
 
 === "Linux"
 
-    **Debian, Ubuntu, Mint:** scarica il file `.deb` e installalo.
+    **Debian 12, Ubuntu 22.04, Mint 21 o successivi:** scarica il file `.deb` e installalo.
 
     ```bash
-    sudo apt install ./antenati_*_amd64.deb
+    sudo apt install ./antenati_*_all.deb
     ```
 
-    **Altre distribuzioni:** scarica l'AppImage, rendila eseguibile e aprila. Con degli argomenti si comporta come il comando `antenati`.
-
-    ```bash
-    chmod +x Antenati-*.AppImage
-    ./Antenati-*.AppImage
-    ```
+    **Altre distribuzioni:** usa `pip`, nella scheda accanto.
 
 === "pip"
 
@@ -75,4 +70,4 @@ sha256sum -c SHA256SUMS --ignore-missing         # Linux
 
 ## Disinstallare
 
-Su Windows usa **Impostazioni → App**: ti viene chiesto se eliminare anche elenco, risultati e giudizi. Su macOS sposta Antenati nel cestino; su Linux usa `sudo apt remove antenati` o cancella l'AppImage. Le immagini scaricate non vengono mai toccate; dove sono i dati è scritto in [Problemi e privacy](problems.md#privacy).
+Su Windows usa **Impostazioni → App**: ti viene chiesto se eliminare anche elenco, risultati e giudizi. Su macOS sposta Antenati nel cestino; su Linux usa `sudo apt remove antenati`. Le immagini scaricate non vengono mai toccate; dove sono i dati è scritto in [Problemi e privacy](problems.md#privacy).

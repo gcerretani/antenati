@@ -22,7 +22,7 @@ Open the project's [GitHub Releases](https://github.com/gcerretani/antenati/rele
 
 - **Windows 10 and 11** — `Antenati-…-windows-x64-setup.exe`. No administrator password is needed.
 - **macOS 13 or later, Apple Silicon** — `Antenati-…-macos-arm64.dmg`: drag Antenati to Applications.
-- **Debian, Ubuntu, Mint** — `antenati_…_amd64.deb`; **other Linux distributions** — `Antenati-…-linux-x86_64.AppImage`.
+- **Debian 12, Ubuntu 22.04, Mint 21 or later** — `antenati_…_all.deb`. On other Linux distributions use `pip`, below.
 
 The files are not signed yet, so Windows and macOS ask for a confirmation the first time: see [the guide](https://gcerretani.github.io/antenati/en/install/).
 

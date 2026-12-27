@@ -1,13 +1,12 @@
 # Installers
 
-The release workflow makes one for each system, with the desktop app and the `antenati` command. They contain Python and everything else.
+The release workflow makes one for each system, with the desktop app and the `antenati` command. Those for Windows and macOS contain Python and everything else. The one for Linux contains only our code and some Python libraries: Python, the web engine (WebKitGTK) and Pillow come from the system. Other Linux distributions use `pip`.
 
 | System | File | Made by |
 |---|---|---|
 | Windows 10 and 11 | `Antenati-VERSION-windows-x64-setup.exe` | `windows/antenati.iss`, with [Inno Setup](https://jrsoftware.org/isinfo.php) |
 | macOS 13 or later, Apple Silicon | `Antenati-VERSION-macos-arm64.dmg` | `macos/build.sh` |
-| Debian, Ubuntu, Mint | `antenati_VERSION_amd64.deb` | `linux/build.sh` |
-| Other Linux distributions | `Antenati-VERSION-linux-x86_64.AppImage` | `linux/build.sh` |
+| Debian 12, Ubuntu 22.04, Mint 21 or later | `antenati_VERSION_all.deb` | `linux/build.sh` |
 
 `pip install antenati` does not depend on any of this.
 
@@ -16,8 +15,8 @@ The release workflow makes one for each system, with the desktop app and the `an
 On the system they are for, from the root of the repository:
 
 ```text
-pip install . -r requirements/release.txt                # on Linux ".[qt]"
-pyinstaller --noconfirm packaging/antenati.spec          # dist/antenati, and dist/Antenati.app on macOS
+pip install . -r requirements/release.txt
+pyinstaller --noconfirm packaging/antenati.spec          # not on Linux. dist/antenati, and dist/Antenati.app on macOS
 ```
 
 Then one of:
@@ -25,8 +24,10 @@ Then one of:
 ```text
 ISCC /DVersion=8.0 /DSource=%CD%\dist\antenati /O%CD%\dist packaging\windows\antenati.iss
 packaging/macos/build.sh 8.0
-packaging/linux/build.sh 8.0 path/to/appimagetool
+packaging/linux/build.sh 8.0
 ```
+
+`linux/try.sh` installs, opens and tests the package on a bare system, in a container.
 
 After changing `icons/antenati.svg` run `icons/build.py`.
 

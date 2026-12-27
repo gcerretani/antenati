@@ -40,10 +40,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { runs-on: windows-2022, system: windows, files: '*-setup.exe' }
-          - { runs-on: macos-15, system: macos, files: '*.dmg' }
-          # The oldest Ubuntu available: the programs need at least the C library they were built with.
-          - { runs-on: ubuntu-22.04, system: linux, files: '*.deb *.AppImage' }
+          - { runs-on: windows-2022, system: windows, python: '3.12', files: '*-setup.exe' }
+          - { runs-on: macos-15, system: macos, python: '3.12', files: '*.dmg' }
+          # The oldest Python supported: see packaging/linux/build.sh.
+          - { runs-on: ubuntu-24.04, system: linux, python: '3.10', files: '*.deb' }
     runs-on: ${{ matrix.runs-on }}
     timeout-minutes: 30
     defaults:
@@ -60,21 +60,13 @@ jobs:
     - name: Set up Python
       uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
       with:
-        python-version: '3.12'
+        python-version: ${{ matrix.python }}
 
     - name: Install package + release tooling
       run: |
         python -m pip install --upgrade pip
         pip install .
         pip install -r requirements/release.txt
-
-    - name: Install the libraries of the window (Linux)
-      if: matrix.system == 'linux'
-      run: |
-        pip install ".[qt]"
-        sudo apt-get update
-        # PyInstaller puts in the package only the libraries that it finds here.
-        sudo apt-get install -y libegl1 libgl1 libnss3 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxkbcommon-x11-0 libasound2 xvfb
 
     - name: Check the version
       run: |
@@ -86,9 +78,11 @@ jobs:
         echo "VERSION=$version" >> "$GITHUB_ENV"
 
     - name: Build the programs
+      if: matrix.system != 'linux'
       run: pyinstaller --noconfirm packaging/antenati.spec
 
     - name: Smoke test the programs
+      if: matrix.system != 'linux'
       run: |
         test "$(dist/antenati/antenati --version)" = "$VERSION"
         dist/antenati/antenati register list --format json
@@ -123,41 +117,33 @@ jobs:
         test "$(/tmp/antenati/Antenati.app/Contents/MacOS/antenati --version)" = "$VERSION"
         hdiutil detach /tmp/antenati
 
-    - name: Make the packages (Linux)
+    - name: Make the package (Linux)
       if: matrix.system == 'linux'
-      run: |
-        curl -fsSL -o /tmp/appimagetool https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
-        echo "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0  /tmp/appimagetool" | sha256sum --check
-        chmod +x /tmp/appimagetool
-        packaging/linux/build.sh "$VERSION" /tmp/appimagetool
+      run: sh packaging/linux/build.sh "$VERSION"
 
-    - name: Install, open and remove it (Linux)
+    - name: Install, open, test and remove it (Linux)
       if: matrix.system == 'linux'
       run: |
-        sudo apt-get install -y ./dist/*.deb
-        test "$(antenati --version)" = "$VERSION"
-        # The window must still be open after a while: 124 is how timeout says that it closed it.
-        status=0; xvfb-run -a timeout 25 antenati-app || status=$?
-        test "$status" -eq 124
-        sudo apt-get remove -y antenati
-        test ! -e /opt/antenati
-        export APPIMAGE_EXTRACT_AND_RUN=1
-        test "$(dist/*.AppImage --version)" = "$VERSION"
-        status=0; xvfb-run -a timeout 40 dist/*.AppImage || status=$?
-        test "$status" -eq 124
+        mkdir shots
+        for system in ubuntu:22.04 ubuntu:24.04 debian:12 debian:13; do
+          name=${system/:/-}
+          docker run --rm -v "$PWD:/src:ro" -v "$PWD/shots:/shots" "$system" sh /src/packaging/linux/try.sh "$VERSION" "$name" > "$name.log" 2>&1 &
+          jobs[$!]=$name
+        done
+        failed=0
+        for job in "${!jobs[@]}"; do
+          wait "$job" && result=passed || { result=FAILED; failed=1; }
+          echo "::group::${jobs[$job]}: $result"; tail -n 80 "${jobs[$job]}.log"; echo "::endgroup::"
+          echo "${jobs[$job]}: $result"
+        done
+        exit $failed
 
-    - name: Open it on a clean system (Linux)
-      if: matrix.system == 'linux'
-      # Here there is only what the package asks for: a library that it forgets is missing, as for its users.
-      run: |
-        docker run --rm -v "$PWD/dist:/dist:ro" -e VERSION -e QTWEBENGINE_DISABLE_SANDBOX=1 -e DEBIAN_FRONTEND=noninteractive ubuntu:24.04 bash -euc '
-          apt-get update -qq
-          apt-get install -y -qq --no-install-recommends /dist/*.deb xvfb xauth mesa-utils > /dev/null
-          test "$(antenati --version)" = "$VERSION"
-          xvfb-run -a glxinfo -B | grep "OpenGL renderer"  # if this fails, the fault is not of the app
-          status=0; LIBGL_DEBUG=verbose xvfb-run -a timeout 25 antenati-app || status=$?
-          test "$status" -eq 124
-        '
+    - name: Keep the pictures of the window (Linux)
+      if: always() && matrix.system == 'linux'
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: window-linux
+        path: shots/*.png
 
     - name: Generate SBOM
       run: cyclonedx-py environment -o "dist/antenati-$VERSION-${{ matrix.system }}.cdx.json"
