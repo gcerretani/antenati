@@ -4,6 +4,9 @@
 
 | Messaggio o sintomo | Che cosa fare |
 |---|---|
+| La finestra dell'app resta vuota (Windows) | installa [Microsoft Edge WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) e riapri l'app |
+| «Antenati è già aperto in un'altra finestra» | cerca la finestra nella barra delle applicazioni: se ne può aprire una sola |
+| Un registro ha la cartella mancante | aprilo e premi **Ritrova la cartella**: risultati e giudizi la seguono |
 | Non sai se un servizio è pronto | `antenati check` dice che cosa manca, senza inviare pagine |
 | Manca la chiave API | salvala con `antenati key save`, imposta `OPENROUTER_API_KEY`, oppure lancia il comando in un terminale interattivo |
 | Limite di spesa raggiunto | rilancia con un `--max-cost` più alto: riparte da dove era |

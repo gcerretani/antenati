@@ -4,6 +4,9 @@
 
 | Message or symptom | What to do |
 |---|---|
+| The window of the app stays empty (Windows) | install [Microsoft Edge WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) and open the app again |
+| "Antenati is already open in another window" | look for its window in the taskbar: only one can be open |
+| The folder of a register is missing | open it and press **Find the folder**: results and judgements follow it |
 | Not sure a service is ready | `antenati check` says what is missing, without sending pages |
 | The API key is missing | save it with `antenati key save`, set `OPENROUTER_API_KEY`, or run the command in an interactive terminal |
 | Spending limit reached | run it again with a higher `--max-cost`: it continues from there |
