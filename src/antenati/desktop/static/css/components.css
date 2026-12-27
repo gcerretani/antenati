@@ -14,6 +14,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .b.plain { border-color: transparent; background: none; color: var(--blue); }
 .b.plain:hover { background: var(--blue-tint); }
 .b:disabled, .b.main:disabled, .b[aria-disabled=true] { background: var(--grey-tint); border-color: var(--grey-tint); color: #5f6b7a; cursor: default; }
+.b.small { font-size: 14px; padding: 8px; }
 .b.icon { padding: 8px; width: 40px; }
 .b[aria-pressed=true].yes { background: var(--green); border-color: var(--green); color: #fff; }
 .b[aria-pressed=true].no { background: var(--red); border-color: var(--red); color: #fff; }
@@ -53,7 +54,7 @@ details[open] > summary { margin-bottom: 10px; }
 .tag.no { background: var(--red-tint); color: var(--red-ink); }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chips:empty { display: none; }
-.chips button, .chips.still span { display: inline-flex; align-items: center; gap: 4px; min-height: 30px; padding: 3px 12px; border: 1px solid #aab4c1; border-radius: 16px; background: var(--white); font-size: 14px; }
+.chips button, .chips.still span { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 5px 14px; border: 1px solid #aab4c1; border-radius: 18px; background: var(--white); font-size: 14px; }
 .chips button:hover { background: var(--blue-tint); }
 .chips button[aria-pressed=true] { background: var(--blue); border-color: var(--blue); color: #fff; }
 .chips svg.i { width: 14px; height: 14px; margin-left: -4px; }
@@ -86,11 +87,11 @@ progress::-moz-progress-bar { background: var(--blue); }
 #menu a[aria-current] { background: var(--blue-chosen); color: var(--blue-dark); font-weight: 650; }
 #menu .end { margin-top: auto; padding-top: 12px; display: grid; gap: 2px; }
 .work { margin: 12px 0 0; padding: 12px; border-radius: 8px; background: var(--white); border: 1px solid var(--line); font-size: 14px; display: grid; gap: 7px; }
-.work a { font-weight: 650; } .work .turn { color: var(--soft); }
+.work a { font-weight: 650; } .work .turn { color: var(--soft); } .work .what { overflow-wrap: anywhere; } .work li { padding: 3px 0; color: var(--soft); } .work ul { max-height: 160px; overflow: auto; }
 @media (max-width: 1120px) {
   #menu { padding: 14px 6px; } #menu .name { font-size: 17px; padding: 0 0 12px; text-align: center; }
-  #menu > a, #menu .end a { flex-direction: column; gap: 4px; padding: 9px 4px; font-size: 12.5px; line-height: 1.2; text-align: center; }
-  .work { padding: 8px 6px; font-size: 12.5px; text-align: center; } .work .b { padding: 4px; min-height: 34px; gap: 4px; }
+  #menu > a, #menu .end a { flex-direction: column; gap: 4px; padding: 9px 4px; font-size: 13px; line-height: 1.2; text-align: center; }
+  .work { padding: 8px 6px; font-size: 13px; text-align: center; } .work .b { padding: 4px; min-height: 34px; gap: 4px; }
 }
 
 /* Messages in the corner, and questions in the middle */

@@ -58,7 +58,7 @@ export class AddScreen extends Screen {
     } catch (error) {
       if (url !== this.shown) return;
       const wrong = ['url_trust', 'validation', 'manifest'].includes(error.code);  // asking again would not help
-      fill(this.found, el('div.note.bad', {}, explain(error), el('div', {}, wrong ? el('button.b', { type: 'button', onclick: () => openWebsite(PORTAL) }, icon('out'), t('Open the Portale Antenati'))
+      fill(this.found, el('div.note.bad', {}, explain(error), el('div', {}, wrong ? t('It looks like this: {address}', { address: `${PORTAL}ark:/12657/an_ua19944535/w9DWR8x` })
         : el('button.b', { type: 'button', onclick: () => { this.shown = ''; this.look(); } }, t('Try again')))));
     }
   }

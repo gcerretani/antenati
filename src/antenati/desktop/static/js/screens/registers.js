@@ -7,7 +7,7 @@ import { call, openWebsite } from '../api.js';
 import { announce, skeleton } from '../widgets.js';
 import { Screen } from '../screen.js';
 import { app, isRunning, isWaiting, saveSettings } from '../state.js';
-import { complete, findFolder, pagesText, registerMenu } from '../registers.js';
+import { complete, findFolder, goTo, pagesText, registerMenu } from '../registers.js';
 import { archive, group, kindAndYear, plain, years } from '../grouping.js';
 import { SERVICES, readiness, readinessText } from '../services.js';
 
@@ -16,6 +16,7 @@ const TOO_MANY = 24; // from here on, the places are closed until they are opene
 
 const FILTERS = {
   all: { name: () => t('All of them'), keep: () => true },
+  queue: { name: () => t('Being searched'), keep: r => isRunning('search', r.id) || isWaiting('search', r.id) },
   to_judge: { name: () => t('To judge'), keep: r => r.to_judge + r.later > 0 },
   never: { name: () => t('Never searched'), keep: r => !r.damaged && !r.surnames.length },
   partly: { name: () => t('Read in part'), keep: r => r.partly_read.length > 0 },
@@ -24,6 +25,10 @@ const FILTERS = {
 // Kept while the app is open: whoever comes back from a register finds the list as it was.
 let filter = 'all', wanted = '', selecting = false;
 const opened = new Map();  // groups that the user opened or closed
+let left = null;  // the register that was opened from here, and how far the list had been scrolled
+
+/** The list, showing only the registers that are being searched. */
+export function showQueue() { filter = 'queue'; wanted = ''; goTo('#registers'); }
 
 export class RegistersScreen extends Screen {
   get title() { return t('My registers'); }
@@ -31,6 +36,10 @@ export class RegistersScreen extends Screen {
   async open() {
     fill(this.view, skeleton());
     await this.refresh();
+    if (!left) return;
+    this.view.scrollTop = left.scroll;
+    $(`a[href="#register/${left.id}"]`, this.list)?.focus({ preventScroll: true });
+    left = null;
   }
 
   async refresh() {
@@ -47,13 +56,13 @@ export class RegistersScreen extends Screen {
   draw() {
     const { registers } = this, any = registers.length > 0;
     this.many = registers.length >= MANY;
-    if (!registers.some(FILTERS[filter].keep)) filter = 'all';
+    if (!registers.some(FILTERS[filter].keep)) filter = 'all';  // such as when a queue has ended
     this.list = el('div.list');
-    this.bar = el('div.chosen');
+    this.bar = el('div.choice');
     fill(this.view, el('div.page', {},
       el('div.head', {}, el('h1.grow', { tabindex: -1 }, t('My registers')),
         registers.length > 1 && el('button.b', { type: 'button', 'aria-pressed': String(selecting), onclick: () => { selecting = !selecting; if (!selecting) app.selection.clear(); this.draw(); } }, selecting ? t('Stop choosing') : t('Choose several')),
-        any && el('a.b.main', { href: '#add' }, icon('add'), t('Add a register'))),
+        any && !selecting && el('a.b.main', { href: '#add' }, icon('add'), t('Add a register'))),
       !registers.some(r => r.surnames.length) && this.steps(),
       this.many && this.tools(),
       this.list, this.bar));
@@ -78,18 +87,27 @@ export class RegistersScreen extends Screen {
     const search = el('input', { type: 'search', value: wanted, placeholder: t('Place, year or surname'), 'aria-label': t('Look for a register'), oninput: () => { wanted = search.value; this.drawList(); announce(tn(this.shown.length, '{count} register', '{count} registers')); } });
     const by = el('select', { onchange: async () => { await saveSettings({ group_by: by.value }); this.drawList(); } },
       Object.entries({ archive: t('Archive, as on the portal'), place: t('Place'), none: t('None, latest first') }).map(([value, text]) => el('option', { value, selected: value === app.state.settings.group_by }, text)));
-    const chips = Object.entries(FILTERS).map(([key, f]) => [key, f, this.registers.filter(f.keep).length]).filter(([key, , count]) => key === 'all' || count);
-    return el('div.stack', {}, el('div.row.fields-end', {}, el('div.grow', {}, search), el('label.beside', {}, t('Group by'), by)),
-      chips.length > 1 && el('div.chips', { role: 'group', 'aria-label': t('Show') }, chips.map(([key, f, count]) => el('button', { type: 'button', 'data-key': `filter-${key}`, 'aria-pressed': String(filter === key), onclick: () => { filter = key; this.draw(); } }, `${f.name()} (${count})`))));
+    this.chips = el('div.chips', { role: 'group', 'aria-label': t('Show') });
+    return el('div.stack', {}, el('div.row.fields-end', {}, el('div.grow', {}, search), el('label.beside', {}, t('Group by'), by)), this.chips);
   }
+
+  // How many registers each filter would show, among those that match what was written.
+  drawFilters(matching) {
+    const chips = Object.entries(FILTERS).map(([key, f]) => [key, f, matching.filter(f.keep).length]).filter(([key, , count]) => key === 'all' || key === filter || count);
+    fill(this.chips, chips.length > 1 && chips.map(([key, f, count]) => el('button', { type: 'button', 'data-key': `filter-${key}`, 'aria-pressed': String(filter === key), onclick: () => { filter = key; this.drawList(); } }, `${f.name()} (${count})`)));
+  }
+
+  showAll() { filter = 'all'; wanted = ''; this.draw(); }
 
   drawList() {
     const words = this.many ? plain(wanted).split(/\s+/).filter(Boolean) : [], keep = this.many ? FILTERS[filter].keep : () => true;
-    this.shown = this.registers.filter(r => { const text = plain([r.title, r.year, ...r.context, ...r.surnames, r.folder].join(' ')); return keep(r) && words.every(w => text.includes(w)); });
+    const matching = this.registers.filter(r => { const text = plain([r.title, r.year, ...r.context, ...r.surnames, r.folder].join(' ')); return words.every(w => text.includes(w)); });
+    this.shown = matching.filter(keep);
+    if (this.many) this.drawFilters(matching);
     this.narrowed = words.length > 0 || filter !== 'all';
     const by = this.many ? app.state.settings.group_by : 'none';
     fill(this.list, !this.registers.length ? el('p.soft', {}, t('Your registers will be listed here.'), ' ', el('button.b.plain', { type: 'button', onclick: () => openWebsite('https://antenati.cultura.gov.it/') }, t('Open the Portale Antenati')))
-      : !this.shown.length ? el('p.soft', {}, t('No register matches.'))
+      : !this.shown.length ? el('div.row', {}, el('p.soft', {}, t('No register matches.')), el('button.b.plain', { type: 'button', onclick: () => this.showAll() }, t('Show them all')))
         : by === 'none' ? this.rows(this.shown) : group(this.shown, by).map(g => this.group(g, 2)));
     this.drawChosen();
   }
@@ -102,7 +120,7 @@ export class RegistersScreen extends Screen {
     const inside = el('div.inside', { hidden: !isOpen });
     const put = () => fill(inside, g.groups ? this.inGroups(g.groups, level + 1) : this.rows(g.registers, { inPlace: g.key !== 'own' }));
     if (isOpen) put();
-    const todo = g.registers.reduce((sum, r) => sum + r.to_judge + r.later, 0), count = g.registers.length;
+    const todo = g.registers.reduce((sum, r) => sum + r.to_judge, 0), later = g.registers.reduce((sum, r) => sum + r.later, 0), count = g.registers.length;
     const about = [tn(count, '{count} register', '{count} registers'), years(g.registers)].filter(Boolean).join(', ');
     const toggle = collection ? el('span.name', {}, g.name) : el('button.name', { type: 'button', 'data-key': `group-${g.key}`, 'aria-expanded': String(isOpen), onclick: () => {
       const now = inside.hidden;
@@ -111,6 +129,7 @@ export class RegistersScreen extends Screen {
     } }, icon('open'), g.name);
     return el(`section.group.level-${level}`, {}, el('div.group-head', {}, selecting && this.box(g.registers, g.name), el(`h${level}`, {}, toggle), el('span.soft', {}, about), el('span.grow'),
       todo > 0 && !collection && el('span.tag.todo', {}, t('{count} to judge', { count: todo })),
+      !todo && later > 0 && !collection && el('span.tag.later', {}, t('{count} not sure', { count: later })),
       !collection && !selecting && g.registers.some(r => r.exists) && el('button.b.plain', { type: 'button', 'data-key': `search-${g.key}`, 'aria-label': `${t('Search here')}: ${g.name}`, onclick: () => { app.selection = new Set(g.registers.filter(r => r.exists).map(r => r.id)); location.hash = '#search'; } }, icon('search'), t('Search here'))), inside);
   }
 
@@ -137,7 +156,7 @@ export class RegistersScreen extends Screen {
       results > 0 && !r.to_judge && !r.later && el('span.tag', {}, t('All judged')),
     ];
     const byPlace = this.many && app.state.settings.group_by !== 'archive' && archive(r);  // the title does not say it
-    const about = r.damaged ? t('The data of this register cannot be read: {folder}', r) : r.exists ? [byPlace, pagesText(r), !inPlace && day(r.used)].filter(Boolean).join(' · ') : t('Folder not found: {folder}', r);
+    const about = r.damaged ? t('The data of this register cannot be read: {folder}', r) : r.exists ? [byPlace, pagesText(r), !inPlace && t('used on {day}', { day: day(r.used) })].filter(Boolean).join(' · ') : t('Folder not found: {folder}', r);
     const title = r.damaged ? t('Unreadable register') : inPlace ? kindAndYear(r) : r.title;
     const main = [
       r.exists && r.pages ? el('img', { src: `/image/${r.id}/first?width=120`, alt: '', loading: 'lazy' }) : el('span.none'),
@@ -146,7 +165,7 @@ export class RegistersScreen extends Screen {
         !r.damaged && el('small', {}, r.surnames.length ? r.surnames.join(', ') : t('No surname searched yet'), r.partly_read.length > 0 && r.exists && ` (${t('read only in part')})`)),
       el('div.counts', {}, tags),
     ];
-    return el('li', { class: selecting ? 'choosing' : '' }, selecting && this.box([r], r.title), r.damaged ? el('div.main', {}, main) : el('a.main', { href: `#register/${r.id}` }, main),
+    return el('li', { class: selecting ? 'choosing' : '' }, selecting && this.box([r], r.title), r.damaged ? el('div.main', {}, main) : el('a.main', { href: `#register/${r.id}`, onclick: () => { left = { id: r.id, scroll: this.view.scrollTop }; } }, main),
       !r.exists && !r.damaged && el('div.row', {}, el('button.b', { type: 'button', onclick: () => findFolder(r) }, icon('folder'), t('Find the folder')), r.url && el('button.b', { type: 'button', onclick: () => complete(r) }, icon('download'), t('Download it again'))),
       registerMenu(r, { after: () => this.refresh(), hasResults: results > 0 }));
   }
@@ -168,7 +187,9 @@ export class RegistersScreen extends Screen {
     const count = app.selection.size;
     this.bar.hidden = !selecting;
     if (!selecting) return;
-    fill(this.bar, el('span.grow', { role: 'status' }, count ? tn(count, '{count} register chosen', '{count} registers chosen') : t('Tick the registers, or a whole group.')),
+    const hidden = count - this.shown.filter(r => app.selection.has(r.id)).length;
+    fill(this.bar, el('span.grow', { role: 'status' }, count ? tn(count, '{count} register chosen', '{count} registers chosen') : t('Tick the registers, or a whole group.'), hidden > 0 && `. ${t('Not visible with these filters: {count}.', { count: hidden })}`),
+      hidden > 0 && el('button.b.plain', { type: 'button', onclick: () => this.showAll() }, t('Show them all')),
       count > 0 && el('button.b.plain', { type: 'button', onclick: () => { app.selection.clear(); this.drawList(); } }, t('Clear')),
       el('button.b.main', { type: 'button', disabled: !count, onclick: () => { selecting = false; location.hash = '#search'; } }, icon('search'), t('Search for surnames')));
   }

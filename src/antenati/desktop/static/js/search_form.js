@@ -9,6 +9,8 @@ import { SERVICES, keyForm, problemText, readiness } from './services.js';
 
 const PARTICLES = /^(d[aei]?|del|dell[aeo]?|degli|dei|dal|dall[ao]|l[aeio]|san|santa|van|von)$/i;
 
+const NEEDED = ['install', 'sign_in', 'no_key', 'bad_key', 'no_model', 'no_credit'];  // without these a search cannot begin
+
 export class SearchForm {
   /** `registers` are IDs, `draft` is where what the user writes is kept (see app.drafts), and `onstart` runs once the search has begun. */
   constructor({ registers, draft, onstart }) {
@@ -128,7 +130,7 @@ export class SearchForm {
     fill(this.plan, el('div.note.stack', {}, this.planText(plan, to)), warning);
     this.send.lastChild.textContent = to ? tn(plan.pages, 'Send {count} page to {recipient}', 'Send {count} pages to {recipient}', { recipient: to }) : tn(plan.pages, 'Search in {count} page', 'Search in {count} pages');
     this.send.disabled = false;
-    readiness(this.service.value).then(r => { if (mine === this.asked && !r.ready) { warning.hidden = false; fill(warning, problemText(r), ' ', el('a', { href: '#readers' }, t('Set up who reads the pages'))); } });
+    readiness(this.service.value).then(r => { if (mine === this.asked && !r.ready) { warning.hidden = false; this.send.disabled = NEEDED.includes(r.problem); fill(warning, problemText(r), ' ', el('a', { href: '#readers' }, t('Set up who reads the pages'))); } });
   }
 
   planText(p, to) {

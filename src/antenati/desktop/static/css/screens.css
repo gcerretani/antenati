@@ -35,7 +35,7 @@
 .inside .registers b { font-size: 16px; }
 .pick { display: grid; place-items: center; width: 40px; height: 40px; flex: none; cursor: pointer; } .pick input { width: 20px; height: 20px; }
 .registers .choosing { grid-template-columns: 40px minmax(0, 1fr) auto; } .registers .choosing > .row { grid-column: 2; } .registers .choosing > .menu { grid-column: 3; }
-.chosen { position: sticky; bottom: 0; z-index: 3; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 14px 0; background: var(--white); border-top: 1px solid var(--line); }
+.choice { position: sticky; bottom: 0; z-index: 3; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 14px 0; background: var(--white); border-top: 1px solid var(--line); }
 @media (max-width: 760px) { .beside { flex: 1 1 100%; } .beside > select { flex: 1; } .group-head { flex-wrap: wrap; } .group-head > h2, .group-head > h3, .group-head > h4 { flex-basis: 100%; } .group-head > .pick + * { flex-basis: calc(100% - 60px); } .fields-end { flex-wrap: wrap !important; } .registers .main { grid-template-columns: 42px minmax(0, 1fr); } .counts { grid-column: 2; justify-content: start; } }
 
 /* Plain lists: the surnames, the chosen registers, those in a queue */
@@ -75,6 +75,8 @@ dt { color: var(--soft); } dd { margin: 0; overflow-wrap: anywhere; }
 .results b { display: block; font-weight: 600; overflow-wrap: anywhere; }
 .results small { font-size: 14px; color: var(--soft); display: block; }
 .results button[aria-current] small { color: #3a475a; }
+.record { display: block; } .record + .record { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); } .records b { font-size: 17px; } .records small { display: block; font-size: 15px; color: var(--soft); }
+.keys { color: var(--soft); font-size: 14px; } .keys dl { display: grid; grid-template-columns: 1fr; gap: 6px; } .keys dl > div { display: flex; gap: 10px; align-items: center; } .keys dt { min-width: 84px; display: flex; gap: 4px; }
 .results .others { margin-top: 4px; } .results .tag { margin: 4px 6px 0 0; }
 .i-confirmed { color: var(--green); } .i-similar { color: var(--amber); } .results .i-to_check { color: #5f6b7a; }
 .done-no b { text-decoration: line-through; text-decoration-thickness: 1px; }
@@ -122,10 +124,10 @@ dt { color: var(--soft); } dd { margin: 0; overflow-wrap: anywhere; }
 .strip .judged::after { background: #fff; border-color: #5f6b7a; }
 
 @container (max-width: 860px) { .about { height: 116px; flex-direction: column; align-items: stretch; justify-content: center; gap: 8px; } .who { flex: none; } }
-@container (max-width: 760px) { .tools .b span { display: none; } }
+@container (max-width: 760px) { .tools .b:not(.look) span { display: none; } }
 @container (max-width: 520px) {
   .about { height: 156px; } .marks { flex-wrap: wrap; } .marks .b { padding: 6px 10px; min-height: 36px; }
-  .strip { display: none; } .controls { justify-content: space-between; gap: 0; padding: 0 4px; } .controls .b.icon { width: 36px; padding: 6px; }
+  .tools .look span { display: none; } .strip { display: none; } .controls { justify-content: space-between; gap: 0; padding: 0 4px; } .controls .b.icon { width: 36px; padding: 6px; }
 }
 @media (max-width: 1120px) { .register { grid-template-columns: 330px minmax(0, 1fr); } }
 @media (max-width: 900px) { .register { grid-template-columns: 300px minmax(0, 1fr); } .side { padding: 16px 14px 30px; } }

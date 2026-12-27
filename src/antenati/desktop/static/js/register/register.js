@@ -10,7 +10,7 @@ import { Screen } from '../screen.js';
 import { app, isRunning, isWaiting } from '../state.js';
 import { SERVICES } from '../services.js';
 import { openRegister } from '../registers.js';
-import { MARKS, STATUSES, details, markName, markOf, others, person, statusTitle } from './findings.js';
+import { MARKS, STATUSES, details, markName, markOf, person, statusTitle } from './findings.js';
 import { drawResults } from './results.js';
 import { Review } from './review.js';
 import { SearchPanel } from './search.js';
@@ -28,7 +28,7 @@ export class RegisterScreen extends Screen {
     this.finding = null;       // the result chosen in the list, or asked about in the review
     this.page = null;          // the number of the page on screen
     this.review = null;        // the review one at a time, when it is open
-    this.filter = { surname: null, todo: false, sort: 'status' };
+    this.filter = { surname: null, todo: false, fresh: false, sort: 'status' };  // fresh: only what the last search found
     this.highlight = true;     // whether the names are highlighted
     this.moved = false;        // the user chose what to look at: new results must not change it
     this.known = new Set(this.findings.map(f => f.id));  // to tell the new ones
@@ -47,7 +47,7 @@ export class RegisterScreen extends Screen {
     this.place = el('span.place');
     this.previous = iconButton('back', t('Previous page'), () => this.turn(-1));
     this.next = iconButton('next', t('Next page'), () => this.turn(1));
-    this.look = el('button.b', { type: 'button', onclick: () => (this.toFind() ? this.findName() : this.viewer.lookNext()) }, icon('target'), el('span'));
+    this.look = el('button.b.look', { type: 'button', onclick: () => (this.toFind() ? this.findName() : this.viewer.lookNext()) }, icon('target'), el('span'));
     this.toggle = el('button.b', { type: 'button', onclick: () => { this.highlight = !this.highlight; this.drawNames(); }, title: t('Highlight the names on the page'), 'aria-label': t('Highlight the names on the page') }, icon('marker'), el('span', {}, t('Highlight')));
     const stage = el('div.stage', { tabindex: 0, 'aria-label': t('Image of the page. When it is enlarged, the arrows move it.') });
     this.viewer = new Viewer(stage, { onchoose: f => { if (f !== this.finding) this.choose(f); } });
@@ -71,8 +71,8 @@ export class RegisterScreen extends Screen {
 
   /** The results in the order of the list, after its filters. */
   shown() {
-    const { surname, todo, sort } = this.filter;
-    const list = this.findings.filter(f => (!surname || f.surname === surname) && (!todo || markOf(f) !== 'yes' && markOf(f) !== 'no'));
+    const { surname, todo, fresh, sort } = this.filter;
+    const list = this.findings.filter(f => (!surname || f.surname === surname) && (!fresh || !this.known.has(f.id)) && (!todo || markOf(f) !== 'yes' && markOf(f) !== 'no'));
     return sort === 'page' ? list.sort((a, b) => a.page - b.page) : STATUSES.flatMap(s => list.filter(f => f.status === s));
   }
 
@@ -87,6 +87,7 @@ export class RegisterScreen extends Screen {
     this.finding = finding;
     this.moved ||= byUser;
     this.showPage(finding?.page ?? this.page ?? this.pages[0]?.number);
+    if (byUser) this.viewer.reveal();
     this.drawSide();
     $('[aria-current]', this.side)?.scrollIntoView({ block: 'nearest' });
   }
@@ -113,11 +114,12 @@ export class RegisterScreen extends Screen {
     if (before === undefined) return;
     this.drawSide(); this.drawAbout();
     const undo = async () => { await this.mark(finding, before); this.drawSide(); this.drawAbout(); };
-    toast(wanted ? `${person(finding)}: ${markName(wanted).toLowerCase()}.` : t('Judgement removed.'), { label: t('Undo'), run: undo });
+    toast(wanted ? `${person(finding)}: ${markName(wanted, finding).toLowerCase()}.` : t('Judgement removed.'), { label: t('Undo'), run: undo });
   }
 
   markButtons(onmark, { keys = false } = {}) {
-    return MARKS.map((m, i) => el(`button.b.${m}`, { type: 'button', 'data-key': `mark-${m}`, title: `${markName(m)} (${i + 1})`, 'aria-pressed': String(markOf(this.finding) === m), onclick: () => onmark(m) }, markName(m), keys && el('kbd', { 'aria-hidden': 'true' }, String(i + 1))));
+    const name = m => markName(m, this.finding);
+    return MARKS.map((m, i) => el(`button.b.${m}`, { type: 'button', 'data-key': `mark-${m}`, title: `${name(m)} (${i + 1})`, 'aria-pressed': String(markOf(this.finding) === m), onclick: () => onmark(m) }, name(m), keys && el('kbd', { 'aria-hidden': 'true' }, String(i + 1))));
   }
 
   startReview(findings) {
@@ -148,7 +150,7 @@ export class RegisterScreen extends Screen {
     const began = this.search.update(job);
     if (change !== 'progress') await this.refresh(); else if (began) this.drawSide();
     if (change === 'ended') announce(t('The search is finished.'));
-    return !ended || ended.length === 1;
+    return !ended || (ended.length === 1 && !job.left.length);
   }
 
   keyPressed(event) {
@@ -213,7 +215,7 @@ export class RegisterScreen extends Screen {
         el('div.marks', {}, here.slice(0, 3).map(x => el('button.b', { type: 'button', onclick: () => this.choose(x) }, el('span.cutoff', {}, person(x))))));
       return;
     }
-    const more = [details(f), others(f)].filter(Boolean).join('. ');
+    const more = f.acts.length === 1 && f.acts[0].others.length ? `${details(f)}. ${t('With')} ${f.acts[0].others.join(', ')}` : details(f);
     fill(about, el('div.who', {}, el('h2', { title: person(f) }, person(f)), el('p.soft', { title: more }, more)),
       el('div.marks', {}, this.markButtons(m => this.toggleMark(m)), f.url?.startsWith('https://') && iconButton('out', t('See it on the portal'), () => act('open_website', { url: f.url }))));
   }

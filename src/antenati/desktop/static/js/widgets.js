@@ -32,7 +32,7 @@ export function ask({ title, body, yes, danger = false }) {
     let agreed = false;
     fill(box, el('form.stack', { method: 'dialog', onsubmit: () => { agreed = true; } },
       el('h2', { id: 'dialog-title' }, title), body,
-      el('div.row.end', {}, el('button.b', { type: 'button', onclick: () => box.close() }, t('Cancel')), el(danger ? 'button.b.danger' : 'button.b.main', {}, yes))));
+      el('div.row.end', {}, el('button.b', { type: 'button', autofocus: danger, onclick: () => box.close() }, t('Cancel')), el(danger ? 'button.b.danger' : 'button.b.main', {}, yes))));
     box.setAttribute('aria-labelledby', 'dialog-title');
     box.addEventListener('close', () => answer(agreed), { once: true });
     box.showModal();
@@ -45,7 +45,7 @@ export function menuButton(label, items) {
     onkeydown: e => { if (e.key === 'Escape' && menu.open) { e.stopPropagation(); menu.open = false; $('summary', menu).focus(); } },
     onfocusout: e => { if (!menu.contains(e.relatedTarget)) menu.open = false; },
   }, el('summary.b.icon', { title: label, 'aria-label': label }, icon('more')),
-    el('div', {}, items.filter(Boolean).map(i => el('button', { type: 'button', disabled: Boolean(i.disabled), onclick: () => { menu.open = false; i.run(); } }, icon(i.icon), i.text))));
+    el('div', {}, items.filter(Boolean).map(i => el('button', { type: 'button', disabled: Boolean(i.disabled), onclick: () => { menu.open = false; $('summary', menu).focus(); i.run(); } }, icon(i.icon), i.text))));
   return menu;
 }
 

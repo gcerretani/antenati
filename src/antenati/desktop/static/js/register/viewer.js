@@ -98,6 +98,12 @@ export class Viewer {
     const mine = this.places.filter(p => p.current);
     if (mine.length) this.look(mine[this.next++ % mine.length]);
   }
+  /** The user chose another result on a page that is enlarged: its name must not stay out of sight. */
+  reveal() {
+    const mine = this.places.filter(p => p.current), { clientWidth: w, clientHeight: h } = this.stage;
+    const inSight = ({ box: [left, top, right, bottom] }) => this.x + left * this.width * this.scale > 0 && this.x + right * this.width * this.scale < w && this.y + top * this.height * this.scale > 0 && this.y + bottom * this.height * this.scale < h;
+    if (!this.whole && mine.length && !mine.some(inSight)) this.lookNext();
+  }
   look({ box: [left, top, right, bottom] }) {
     const { clientWidth: w, clientHeight: h } = this.stage;
     const scale = Math.min(2, (w * .24) / ((right - left) * this.width));

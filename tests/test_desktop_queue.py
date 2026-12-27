@@ -59,11 +59,13 @@ def test_a_failure_does_not_stop_the_others_but_the_user_does() -> None:
         go.wait(5)
         return 'cancelled' if job['stopping'] else 'done'
 
-    queue.add(Task('stopped', patient), Task('never', patient))
+    queue.add(Task('stopped', patient, 'r1'), Task('never', patient, 'r2'), Task('nor this', patient, 'r3'))
     queue.cancel()
+    queue.drop_waiting()  # as a search does when it finds that it was stopped
     go.set()
     wait_until_free(queue)
     assert [j['title'] for j in queue.ended_since(0)] == ['broken', 'good', 'stopped']
+    assert queue.ended_since(0)[-1]['left'] == ['r2', 'r3']  # the page offers to go on with them
 
 
 def test_one_consent_and_one_spending_limit_for_many_registers(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

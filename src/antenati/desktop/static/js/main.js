@@ -33,7 +33,7 @@ async function route() {
   }
   if (mine !== screen) return;  // the user went elsewhere in the meantime
   document.title = mine.title === 'Antenati' ? 'Antenati' : `${mine.title} · Antenati`;
-  if (!first && !mine.view.contains(document.activeElement)) ($('h1', mine.view) ?? mine.view).focus({ preventScroll: true });
+  if (!first && (mine.view === document.activeElement || !mine.view.contains(document.activeElement))) ($('h1', mine.view) ?? mine.view).focus({ preventScroll: true });
 }
 
 onJob(async (name, job, change, ended) => {
@@ -42,8 +42,8 @@ onJob(async (name, job, change, ended) => {
   const searches = name === 'search' ? ended.filter(j => j.result) : [];
   if (searches.length) inviteToSupport(searches);
   if (shown) return;  // the screen has already told it
-  const [text, label, hash] = ended.length > 1 ? endOfMany(name, ended) : endOfOne(name, job);
-  toast(text, { label, run: () => goTo(hash) }, { lasting: true });
+  const [text, label, hash] = ended.length > 1 || job.left.length ? endOfMany(name, ended) : endOfOne(name, job);
+  toast(text, { label, run: () => (typeof hash === 'function' ? hash() : goTo(hash)) }, { lasting: true });
 });
 
 function endOfOne(name, job) {
@@ -60,6 +60,12 @@ function endOfMany(name, jobs) {
     return [whole === count ? t('{count} registers are on your computer.', { count }) : t('{whole} of {count} registers are complete.', { whole, count }), t('My registers'), '#registers'];
   }
   const found = jobs.reduce((sum, j) => sum + j.found, 0), last = jobs.at(-1), wrong = jobs.find(j => j.error) ?? last;
+  if (last.left.length && !last.error) {
+    // The one that was stopped is not finished either.
+    const rest = [...last.result?.complete ? [] : [last.register], ...last.left], all = count + last.left.length;
+    const goOn = () => { app.selection = new Set(rest); app.drafts.set('many', { ...last.request }); goTo('#search'); };
+    return [t('Stopped after {done} of {all} registers. What was found is kept.', { done: all - rest.length, all }), t('Go on with the others'), goOn];
+  }
   const text = [wrong.error && `${wrong.title}:`, howItEnded(wrong), `${tn(count, '{count} register', '{count} registers')}, ${tn(found, '{count} result', '{count} results')}.`].filter(Boolean);
   return [text.join(' '), t('See them'), `#surnames/${encodeURIComponent(last.request.surnames[0])}`];
 }

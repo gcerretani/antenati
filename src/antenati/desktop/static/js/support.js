@@ -61,7 +61,7 @@ function showDialog(jobs, job, f) {
       saveQuietly({ support_after: day(120) });
       fill(tip, el('p', { role: 'status' }, t('Thank you! The page to leave a tip is open in your browser.')));
     } }, icon('heart'), t('Leave a tip')),
-    el('button.b.plain', { type: 'button', onclick: () => { box.close(); saveQuietly({ ask_support: false }); toast(t('I will not ask again. You can change this in "About".')); } }, t('Do not ask me again'))));
+    el('button.b.plain.small', { type: 'button', onclick: () => { box.close(); saveQuietly({ ask_support: false }); toast(t('I will not ask again. You can change this in "About".')); } }, t('Do not ask me again'))));
   fill(box, el('div.stack', {}, f.places.length > 0 && cutting(job.register, f),
     el('div', {}, el('h2', { id: 'dialog-title' }, t('We read {name} on page {page}', { name, page: f.page })),
       el('p.soft', {}, [confirmed > 1 && t('And there is more: {count} names read twice in all.', { count: confirmed }), minutes > 1 ? t('{done} pages read in {minutes} minutes.', { done: read, minutes }) : tn(read, '{count} page read.', '{count} pages read.')].filter(Boolean).join(' '))),

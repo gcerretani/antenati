@@ -4,7 +4,7 @@
 import { el, fill, icon } from '../dom.js';
 import { t, tn } from '../text.js';
 import { exportResults } from '../registers.js';
-import { agentNote, details, markName, markOf, others, person } from './findings.js';
+import { agentNote, many, markName, markOf, person, records } from './findings.js';
 
 export class Review {
   /** `findings` are asked about in this order; the list does not change while the user answers. */
@@ -44,13 +44,13 @@ export class Review {
   draw(side) {
     const { screen, finding: f } = this, last = this.answers.at(-1), lastFinding = last && screen.findings.find(x => x.id === last.id);
     const top = [el('div', {}, el('button.b.plain', { type: 'button', onclick: () => screen.endReview() }, icon('back'), t('Back to the list'))), el('p.soft', {}, screen.data.title)];
-    const undo = last && el('div.undo', {}, el('span', {}, `${person(lastFinding)}: ${markName(markOf(lastFinding)).toLowerCase()}`), el('button.b.plain', { type: 'button', onclick: () => this.undo() }, t('Undo')));
+    const undo = last && el('div.undo', {}, el('span', {}, `${person(lastFinding)}: ${markName(markOf(lastFinding), lastFinding).toLowerCase()}`), el('button.b.plain', { type: 'button', onclick: () => this.undo() }, t('Undo')));
     if (!f) { fill(side, top, this.summary(), undo); return; }
     const evidence = { confirmed: t('Surname read twice.'), similar: t('Similar surname: compare it with the image.'), to_check: t('Seen only once: it may be a mistake.') }[f.status];
     fill(side, top, el('div.ask', {},
       el('p.soft', {}, t('{at} of {all}, page {page}', { at: this.at + 1, all: this.ids.length, page: f.page })),
-      el('h1', { tabindex: -1, 'data-landing': true, 'data-key': 'question' }, f.acts.length ? t('{person}: is this who you are looking for?', { person: person(f) }) : t('Do you read {surname} on this page?', f)),
-      el('p', {}, details(f)), others(f) && el('p', {}, others(f)), agentNote(f),
+      el('h1', { tabindex: -1, 'data-landing': true, 'data-key': 'question' }, !f.acts.length ? t('Do you read {surname} on this page?', f) : many(f) ? t('Is anyone here who you are looking for?') : t('{person}: is this who you are looking for?', { person: person(f) })),
+      el('div.records', {}, records(f, { others: true })), agentNote(f),
       el('p', { class: f.status === 'confirmed' ? 'note good' : 'note warn' }, evidence),
       screen.toFind() && el('p.where', {}, t('Where it is written on the page is not known.'), ' ', el('button.b', { type: 'button', disabled: Boolean(screen.finding_name), title: screen.findHint(), onclick: () => screen.findName() }, icon('target'), screen.finding_name ? t('Looking for it…') : t('Find the name'))),
       screen.markButtons(m => this.answer(m), { keys: true }),
@@ -60,8 +60,8 @@ export class Review {
 
   summary() {
     const { screen } = this, all = screen.findings, right = all.filter(f => markOf(f) === 'yes'), open = all.filter(f => !['yes', 'no'].includes(markOf(f)));
-    return el('div.ask', {}, el('h1', { tabindex: -1, 'data-landing': true, 'data-key': 'question' }, right.length ? tn(right.length, 'You found {count} person', 'You found {count} people') : t('Review finished')),
-      right.length > 0 && el('ul.found', {}, right.map(f => el('li', {}, el('b', {}, person(f)), el('small', {}, `${details(f)}, ${t('page {page}', f)}`)))),
+    return el('div.ask', {}, el('h1', { tabindex: -1, 'data-landing': true, 'data-key': 'question' }, right.length ? tn(right.length, '{count} good result', '{count} good results') : t('Review finished')),
+      right.length > 0 && el('ul.found', {}, right.map(f => el('li', {}, records(f), el('small', {}, t('page {page}', f))))),
       open.length > 0 && el('p.note.warn', {}, tn(open.length, '{count} result is still open.', '{count} results are still open.'), el('span.row', {}, el('button.b', { type: 'button', onclick: () => screen.startReview(open) }, t('Look at them again')))),
       el('button.b.main', { type: 'button', onclick: () => exportResults(screen.data) }, icon('sheet'), t('Save the results in a file')),
       el('button.b', { type: 'button', onclick: () => screen.endReview() }, t('Back to the list')));

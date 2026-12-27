@@ -56,7 +56,7 @@ class Queue:
         started = max(time.time(), self.job['started'] + 0.001 if self.job else 0)  # it also tells one job from another
         self.job = {
             'state': 'running', 'started': started, 'title': task.title, 'register': task.register,
-            'done': 0, 'total': 0, 'stopping': False, 'error': None, **task.job,
+            'done': 0, 'total': 0, 'stopping': False, 'error': None, 'left': [], **task.job,
         }  # fmt: skip
         threading.Thread(target=self._run, args=(task, self.job), daemon=True, name='antenati-job').start()
 
@@ -74,7 +74,10 @@ class Queue:
             self._next()
 
     def drop_waiting(self) -> None:
+        """Forget the jobs that wait: the one that runs keeps their registers in `left`, so that the user can go on with them."""
         with self._lock:
+            if self.busy and self.job:
+                self.job['left'] += [t.register for t in self._waiting if t.register]  # it may be called more than once
             self._batch['of'] -= len(self._waiting)
             self._waiting.clear()
 

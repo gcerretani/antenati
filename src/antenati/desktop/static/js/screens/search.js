@@ -9,6 +9,7 @@ import { Screen } from '../screen.js';
 import { app } from '../state.js';
 import { goTo, pagesText } from '../registers.js';
 import { compare } from '../grouping.js';
+import { showQueue } from './registers.js';
 import { SearchForm } from '../search_form.js';
 
 export class SearchScreen extends Screen {
@@ -26,7 +27,7 @@ export class SearchScreen extends Screen {
     const { registers } = this, count = registers.length;
     if (!count) { goTo('#registers'); return; }
     // The form is new when the registers change, but what was written in it is kept.
-    const form = new SearchForm({ registers: registers.map(r => r.id), draft: 'many', onstart: () => { app.selection.clear(); goTo('#registers'); } });
+    const form = new SearchForm({ registers: registers.map(r => r.id), draft: 'many', onstart: () => { app.selection.clear(); showQueue(); } });
     fill(this.view, el('div.page', {}, el('h1', { tabindex: -1 }, tn(count, 'Search in {count} register', 'Search in {count} registers')),
       el('div.panel', {}, form.node),
       el('section.stack', {}, el('h2', {}, t('Chosen registers')), el('ul.simple', {}, registers.map(r => el('li', {}, el('span.grow', {}, r.title, ' ', el('small', {}, [r.context[0], pagesText(r)].filter(Boolean).join(' · '))),

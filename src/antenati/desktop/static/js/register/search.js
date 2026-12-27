@@ -75,11 +75,13 @@ export class SearchPanel {
     if (error) return el('div.note.bad', { role: 'status' }, explain(error));
     const total = r.confirmed + r.similar + r.to_check, read = done - r.unread, spent = r.cost_usd > 0 && t('Spent: {cost}.', { cost: usd(r.cost_usd) });
     const parts = [r.confirmed && t('{count} read twice', { count: r.confirmed }), r.similar && t('{count} similar', { count: r.similar }), r.to_check && t('{count} seen only once', { count: r.to_check })].filter(Boolean).join(', ');
-    const found = total ? `${tn(total, '{count} result', '{count} results')}: ${parts}.` : read > 0 && tn(read, '{names} not seen in the page read. It may have been missed.', '{names} not seen in the {count} pages read. It may have been missed.', { names: request.surnames.join(', ') });
+    const found = total ? `${tn(total, '{count} result', '{count} results')} (${parts}).` : read > 0 && tn(read, '{names} not seen in the page read. It may have been missed.', '{names} not seen in the {count} pages read. It may have been missed.', { names: request.surnames.join(', ') });
     const stop = r.stopped && ({ cancelled: t('Search stopped.'), spending_limit: t('Spending limit reached.'), quota: t('The quota is almost used up: a search would wait for its renewal.') }[r.stopped.code] ?? explain({ code: r.stopped.code, message: r.stopped.message }));
+    const fresh = this.screen.findings.filter(f => !this.screen.known.has(f.id)).length;
     const why = r.complete ? null : stop ?? t('Some pages could not be read: {details}', { details: r.reason ?? '' });
-    return el('div', { class: r.complete ? (total ? 'note good' : 'note') : 'note warn', role: 'status' }, el('p', {}, [why, found, spent].filter(Boolean).join(' ')),
+    return el('div', { class: r.complete ? (r.confirmed ? 'note good' : 'note') : 'note warn', role: 'status' }, el('p', {}, [why, found, spent].filter(Boolean).join(' ')),
       r.complete && request.quick && r.to_check > 0 && el('div', {}, el('button.b', { type: 'button', onclick: () => this.prefill({ ...request, quick: false }) }, t('Read these pages again'))),
+      fresh > 0 && fresh < this.screen.findings.length && !this.screen.filter.fresh && el('div', {}, el('button.b', { type: 'button', onclick: () => { Object.assign(this.screen.filter, { fresh: true, surname: null, todo: false }); this.draw(); this.screen.choose(this.screen.shown()[0]); } }, tn(fresh, 'Look at the new one', 'Look at the {count} new ones'))),
       r.complete && !total && el('div', {}, el('button.b', { type: 'button', onclick: () => { this.prefill({ ...request, surnames: [] }); } }, t('Try another spelling'))));
   }
 

@@ -61,7 +61,7 @@ export function keyForm(done) {
     done();
   } }, t('Use the key'));
   key.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); send.click(); } });
-  return el('div.stack.key', {}, el('div.row.fields-end', {}, el('label.grow', {}, t('API key'), key), send),
+  return el('div.stack.key', {}, el('p.hint', {}, t('An API key is a password that OpenRouter gives you, after you register and add some credit: it lets this app use your account.')), el('div.row.fields-end', {}, el('label.grow', {}, t('API key'), key), send),
     el('label.check', {}, remember, el('span', {}, t('Remember it on this computer'), ' ', el('small', {}, t('in the safe place where the system keeps passwords')))), problem);
 }
 

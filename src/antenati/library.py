@@ -486,7 +486,7 @@ def surnames() -> list[dict[str, Any]]:
     for row in registers():
         for s in row['searched']:
             entry = out.setdefault(slugify(s['surname']), {'surname': s['surname'], 'registers': []})
-            about = {k: row[k] for k in ('id', 'title', 'folder', 'exists', 'context', 'kind', 'year', 'pages', 'used')}
+            about = {k: row[k] for k in ('id', 'title', 'folder', 'exists', 'context', 'kind', 'year', 'pages', 'total', 'used')}
             entry['registers'].append({**about, **{k: v for k, v in s.items() if k not in ('surname', 'key')}})
     return [out[key] for key in sorted(out)]
 
@@ -502,9 +502,9 @@ def surname(name: str) -> dict[str, Any]:
     return {
         'surname': entry['surname'],
         'found': seen,
-        'not_seen': [r for r in others if r['read'] >= r['pages']],
-        'partly_read': [r for r in others if r['read'] < r['pages']],
-        'never_searched': [{k: r[k] for k in ('id', 'title', 'folder', 'exists', 'context', 'kind', 'year', 'pages')} for r in never],
+        'not_seen': [r for r in others if r['read'] >= r['total']],
+        'partly_read': [r for r in others if r['read'] < r['total']],
+        'never_searched': [{k: r[k] for k in ('id', 'title', 'folder', 'exists', 'context', 'kind', 'year', 'pages', 'total')} for r in never],
     }
 
 
