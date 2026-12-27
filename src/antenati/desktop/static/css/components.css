@@ -126,7 +126,7 @@ dialog::backdrop { background: var(--veil); }
 /* Windows with high contrast colours have no backgrounds: what is chosen needs a border */
 @media (forced-colors: active) {
   [aria-current]:not(a), [aria-pressed=true], #menu a[aria-current] { outline: 3px solid Highlight; outline-offset: -3px; }
-  .match, .cutting span { forced-color-adjust: none; }  /* otherwise a dark box covers the name */
+  .match { forced-color-adjust: none; }  /* otherwise a dark box covers the name */
   .match { outline: 2px solid Highlight; } .match.current { outline-width: 5px; }
   .tag, .note, .chips button, #toast.on { border: 1px solid; }
   progress { border: 1px solid; }

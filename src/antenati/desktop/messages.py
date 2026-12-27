@@ -507,7 +507,6 @@ MESSAGES: tuple[tuple[str, str, str, str], ...] = (
     ('“{name}” has something that is not a letter. Write only surnames, separated by commas.', '«{name}» contiene qualcosa che non è una lettera. Scrivi solo cognomi, separati da virgole.', '« {name} » contient autre chose que des lettres. Écrivez seulement des noms de famille, séparés par des virgules.', '«{name}» contiene algo que no es una letra. Escribe solo apellidos, separados por comas.'),
     ('“{name}” is too long to be a surname. Separate the surnames with commas.', '«{name}» è troppo lungo per essere un cognome. Separa i cognomi con le virgole.', '« {name} » est trop long pour être un nom. Séparez les noms par des virgules.', '«{name}» es demasiado largo para ser un apellido. Separa los apellidos con comas.'),
     ('“{name}” is too short: a surname needs at least three letters.', '«{name}» è troppo corto: un cognome ha almeno tre lettere.', '« {name} » est trop court : un nom a au moins trois lettres.', '«{name}» es demasiado corto: un apellido tiene al menos tres letras.'),
-    ('“{name}”, as written on page {page}', '“{name}”, come è scritto a pagina {page}', '« {name} », tel qu’il est écrit à la page {page}', '“{name}”, tal como está escrito en la página {page}'),
 )
 # fmt: on
 

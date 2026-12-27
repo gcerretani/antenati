@@ -164,14 +164,9 @@ form:has(> .how[open]) > .sending { position: static; }  /* it would cover the o
 }
 
 /* The end of a useful search */
-.cutting { position: relative; height: 150px; margin: -28px -28px 0; border-radius: 14px 14px 0 0; overflow: hidden; background: var(--stage); }
-.cutting div { position: absolute; transform-origin: 0 0; opacity: 0; transition: opacity .3s; }
-.cutting.ready div { opacity: 1; }
-.cutting img { display: block; width: 100%; height: 100%; }
-.cutting span { position: absolute; border-radius: 4px; background: var(--marker); mix-blend-mode: multiply; }
 .tip { margin: 0 -28px -28px; padding: 20px 28px 22px; border-radius: 0 0 14px 14px; background: var(--tip); color: var(--tip-ink); display: grid; gap: 14px; }
 .tip .thanks { background: var(--tip-fill); border-color: var(--tip-edge); color: var(--tip-on-fill); }
 .tip .thanks:hover { background: var(--tip-fill-hover); }
 .tip .plain { color: var(--tip-soft); }
 .tip .plain:hover { background: var(--tip-hover); }
-@media (max-height: 560px) { .cutting { height: 90px; } dialog .stack { gap: 14px; } }
+@media (max-height: 560px) { dialog .stack { gap: 14px; } }

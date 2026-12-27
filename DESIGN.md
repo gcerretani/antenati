@@ -207,3 +207,4 @@ One question at a time beside the image, with three answers, their keys 1, 2 and
 - **Don't** call a surname absent, or a register read, when some of its pages were not.
 - **Don't** put more than one main button on a screen: when a form is open, it is its own.
 - **Don't** ask for a tip more than once a day, or before something was found.
+- **Don't** show an image of a register beside the invitation: the portal excludes any use of them for profit.
