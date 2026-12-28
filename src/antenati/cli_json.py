@@ -131,7 +131,16 @@ def run_app(app: Callable[..., Any], args: list[str]) -> None:
 
 
 def emit(payload: dict[str, Any]) -> None:
-    """Indented for people; without useless spaces for programs, since agents pay for every character."""
+    """Indented for people; without useless spaces for programs, since agents pay for every character.
+
+    Redirected output is escaped to ASCII: the bytes then do not depend on the stream's code page (cp1252 on Windows).
+    """
     pretty = sys.stdout.isatty()
-    json.dump(payload, sys.stdout, ensure_ascii=False, indent=2 if pretty else None, separators=None if pretty else (',', ':'))
+    json.dump(
+        payload,
+        sys.stdout,
+        ensure_ascii=not pretty,
+        indent=2 if pretty else None,
+        separators=None if pretty else (',', ':'),
+    )
     sys.stdout.write('\n')

@@ -48,7 +48,7 @@ VerboseOption = Annotated[int, typer.Option('-v', '--verbose', count=True, help=
 
 class _JsonLines(logging.Formatter):
     def format(self, record: logging.LogRecord) -> str:
-        return json.dumps({'event': 'log', 'level': record.levelname.lower(), 'message': record.getMessage()}, ensure_ascii=False)
+        return json.dumps({'event': 'log', 'level': record.levelname.lower(), 'message': record.getMessage()})
 
 
 @contextmanager
@@ -56,7 +56,7 @@ def json_progress(total: int, **about: Any) -> Iterator[Callable[[PageResult, Re
     """One JSON object for each line of stderr, warnings included, so a program can follow a long search."""
 
     def tell(**event: Any) -> None:
-        print(json.dumps(event, ensure_ascii=False), file=sys.stderr, flush=True)
+        print(json.dumps(event), file=sys.stderr, flush=True)
 
     def on_page(page: PageResult, report: Report) -> None:
         found = [{k: f[k] for k in ('id', 'status')} for f in (finding_payload(page, x) for x in page.findings)]
@@ -84,7 +84,7 @@ def ctrl_c(cancel: threading.Event, *, as_json: bool = False) -> Iterator[None]:
         cancel.set()
         text = _('Stopping: waiting for the pages already sent. Press Ctrl+C again to quit now.')
         if as_json:
-            print(json.dumps({'event': 'stopping', 'message': text}, ensure_ascii=False), file=sys.stderr, flush=True)
+            print(json.dumps({'event': 'stopping', 'message': text}), file=sys.stderr, flush=True)
         else:
             cli_ui.error_console.print(text, markup=False)
 

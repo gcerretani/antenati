@@ -8,6 +8,7 @@ opt-in integration canaries.
 
 from __future__ import annotations
 
+import io
 import json
 import sys
 from pathlib import Path
@@ -202,6 +203,31 @@ def test_cli_json_download_emits_only_machine_readable_result(
         'remaining': 0,
         'bytes_written': len(TINY_JPEG) * 3,
     }
+
+
+def test_cli_json_stdout_is_utf8_when_redirected(
+    mocked_http,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+    manifest_dict: dict,
+) -> None:
+    # A manifest whose metadata has an accented letter, as in Italian records.
+    manifest_dict['metadata'].append({'label': 'Soggetto', 'value': 'società'})
+    mocked_http.replace(responses.GET, MANIFEST_URL, body=json.dumps(manifest_dict), status=200, content_type='application/json; charset=utf-8')
+    output = tmp_path / 'archive'
+
+    # Simulate `> out.json` on Windows: a non-terminal stream whose code page is cp1252, not UTF-8.
+    raw = io.BytesIO()
+    redirected = io.TextIOWrapper(raw, encoding='cp1252', write_through=True)
+    monkeypatch.setattr(sys, 'stdout', redirected)
+
+    code, _stdout, stderr = _invoke_cli(monkeypatch, capsys, MANIFEST_URL, '--output', str(output), '--dry-run', '--format', 'json')
+    redirected.flush()
+
+    assert code == 0, stderr
+    payload = json.loads(raw.getvalue().decode('utf-8'))
+    assert {'label': 'Soggetto', 'value': 'società'} in payload['register']['metadata']
 
 
 def test_cli_json_dry_run_emits_structured_plan_without_writes(
