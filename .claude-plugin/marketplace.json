@@ -1,0 +1,8 @@
+{
+  "name": "antenati",
+  "owner": { "name": "Giovanni Cerretani" },
+  "metadata": { "description": "Skills for genealogical research with antenati" },
+  "plugins": [
+    { "name": "antenati", "source": "./", "description": "Download Italian registers, find surnames in their handwritten pages, and carry out documented genealogical research." }
+  ]
+}

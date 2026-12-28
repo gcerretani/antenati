@@ -1,0 +1,56 @@
+// SPDX-FileCopyrightText: 2018 Giovanni Cerretani
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The end of a useful search: the name found, with its page, and an invitation to leave a tip. Never a condition for anything.
+// The image of the page is never shown here: the portal excludes any use of its images for profit.
+// At most once a day, not for months after a tip, and only when the user pauses: nobody is interrupted while reading or typing.
+import { $, el, fill, icon } from './dom.js';
+import { t, tn } from './text.js';
+import { act, call } from './api.js';
+import { toast } from './widgets.js';
+import { app } from './state.js';
+import { openRegister } from './registers.js';
+
+const DAY = 864e5;
+const PAUSE = 1200;  // milliseconds without touching anything: enough not to catch a click or a key meant for something else
+const day = (from = 0) => new Date(Date.now() + from * DAY).toLocaleDateString('sv');  // as 2026-12-31
+let lastTouch = 0, waiting;
+for (const kind of ['pointerdown', 'keydown', 'wheel']) addEventListener(kind, () => { lastTouch = Date.now(); }, { capture: true, passive: true });
+const saveQuietly = async changes => { try { app.state.settings = await call('set_settings', changes); } catch { /* at worst it is asked once more */ } };
+
+/** `jobs` are the searches that have just ended, one for each register. */
+export function inviteToSupport(jobs) {
+  clearTimeout(waiting);
+  const job = jobs.reduce((a, b) => b.result.confirmed > a.result.confirmed ? b : a);  // the register where most was found
+  const { ask_support, support_after } = app.state.settings;
+  if (jobs.some(j => j.result.stopped) || jobs.at(-1).left.length) return;  // it is not finished: what matters is to continue
+  if (!ask_support || day() < support_after || !job.result.confirmed || !jobs.some(j => j.result.requests)) return;
+  const show = async () => {
+    if (app.jobs.search?.started !== jobs.at(-1).started) return;  // another search has begun
+    if (Date.now() - lastTouch < PAUSE || $('dialog[open], .menu[open]')) { waiting = setTimeout(show, 200); return; }
+    let register;
+    try { register = await call('register', { register: job.register }); } catch { return; }
+    const wanted = new Set(job.request.surnames), found = register.results.findings.filter(f => f.status === 'confirmed' && wanted.has(f.surname));
+    if (found.length) showDialog(jobs, job, found[0]);
+  };
+  show();
+}
+
+function showDialog(jobs, job, f) {
+  const box = $('#dialog'), sum = of => jobs.reduce((total, j) => total + of(j), 0);
+  const confirmed = sum(j => j.result.confirmed), minutes = Math.round(sum(j => j.result.seconds) / 60), read = sum(j => j.done - j.result.unread);
+  const name = f.acts[0]?.people[0]?.name ?? f.written_as;
+  const tip = el('div.tip', {}, el('p', {}, t('Antenati is free: I make it in my spare time. If it saved you some work, you can leave me a tip.')),
+    el('div.row', {}, el('button.b.thanks', { type: 'button', onclick: async () => {
+      if (await act('open_website', { url: app.state.support }) === undefined) return;
+      saveQuietly({ support_after: day(120) });
+      fill(tip, el('p', { role: 'status' }, t('Thank you! The page to leave a tip is open in your browser.')));
+    } }, icon('heart'), t('Leave a tip')),
+    el('button.b.plain.small', { type: 'button', onclick: () => { box.close(); saveQuietly({ ask_support: false }); toast(t('I will not ask again. You can change this in "About".')); } }, t('Do not ask me again'))));
+  fill(box, el('div.stack', {},
+    el('div', {}, el('h2', { id: 'dialog-title' }, t('We read {name} on page {page}', { name, page: f.page })),
+      el('p.soft', {}, [confirmed > 1 && t('And there is more: {count} names read twice in all.', { count: confirmed }), minutes > 1 ? t('{done} pages read in {minutes} minutes.', { done: read, minutes }) : tn(read, '{count} page read.', '{count} pages read.')].filter(Boolean).join(' '))),
+    el('div.row', {}, el('button.b.main', { type: 'button', onclick: () => { box.close(); openRegister(job.register, f.id); } }, t('Look if it is right')), el('button.b.plain', { type: 'button', onclick: () => box.close() }, t('Close'))), tip));
+  box.setAttribute('aria-labelledby', 'dialog-title');
+  saveQuietly({ support_after: day(1) });
+  box.showModal();
+}

@@ -5,6 +5,50 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [8.0] - 2026-12-28
+
+Antenati now also finds surnames in the handwritten pages of the registers, and has a new desktop app, installers and a [guide](https://gcerretani.github.io/antenati/) in English and Italian. Downloading from the command line works as before.
+
+### If you already use antenati
+- **Breaking:** `antenati-gui` opens the new desktop app, which replaces the Tk one. With `pip` on Linux it needs Qt: `pip install "antenati[qt]"`. `python -m antenati.gui` is gone
+- **Breaking:** installers replace the `antenati_gui_*.zip` files. The old program can simply be deleted
+- **Breaking:** with `--format json`, errors are reported as JSON on stdout too, and the output is indented only in a terminal
+- Registers downloaded with earlier versions can be searched. `antenati register add FOLDER`, or the desktop app, puts them in the new list
+- `keyring`, `pillow` and `pywebview` are new runtime dependencies
+
+### Added
+
+#### Surname search
+- `antenati search FOLDER SURNAME...` looks for surnames in the pages of a register, or in a folder of one's own photos, with AI models that read handwriting. Flagged pages are read again by a model that does not know the surnames, and results are divided into confirmed, similar readings and to check
+- The user chooses who reads the pages, with `--with SERVICE[:MODEL]`: OpenRouter, their own Claude Code or Codex, or Ollama on the same computer. Nothing is sent without confirmation or `--yes`; `--dry-run` shows pages, recipient and estimated cost
+- `--max-cost` limits spending where there is a price. With a Claude or Codex subscription, a search pauses before the included quota runs out
+- `--quick` only flags the pages to look at; searching again in full reuses its answers. `--locate` also tells where on the page the surname is, approximately
+- An interrupted search can be continued, and results tell which pages were not read yet for each surname
+- `antenati register search SURNAME...` looks for the same surnames in many registers, with one consent and one spending limit
+
+#### Registers and results
+- `antenati register list|add|complete|relocate|forget` manages the registers on this computer, in the same hierarchy as the portal: archive, collection and place. A moved download is recognised by itself
+- `antenati results FOLDER` shows what was found, and `antenati mark FOLDER yes|no|later ID...` records the judgement of the user or of an AI agent, kept apart; `--person` tells namesakes on the same page apart
+- `antenati surnames [SURNAME]` tells in which registers a surname was found, not seen or never searched for
+- `--pages 20-40` downloads a range of pages counted from 1. Pages keep the number they have in the whole register, also after a partial download
+
+#### Desktop app
+- The registers on this computer, downloads and searches in a queue, and each result beside the image of its page, to judge from a list or one at a time, with the surname highlighted
+- Dark theme, choice of language, single-key commands that can be turned off, and a guide inside the app
+- After a useful search it may invite to leave a tip: at most once a day, never again if the user prefers, and nothing depends on it
+
+#### Installing and automating
+- Installers for Windows, macOS 13 or later on Apple silicon, and Debian 12, Ubuntu 22.04 or later, with the desktop app and the `antenati` command
+- The desktop app and the command line tell when a newer release is available. Nothing is downloaded or installed by itself; `ANTENATI_NO_UPDATE_CHECK=1` turns the check off, and the command line skips it outside an interactive terminal and with `--format json`
+- `antenati check` tells which services are ready, and `antenati models SERVICE` lists the models of a service
+- Two skills for AI agents, `antenati` for the commands and `genealogy-research` for the method, installable as a Claude Code plugin
+
+### Security
+- API keys are kept only if the user asks, in the credential store of the operating system (`antenati key save|delete`), never in a file of antenati
+- The pages of the desktop app are served only to its own window
+- Release files carry a signed attestation of where they were built, to check with `gh attestation verify`
+- Updated dev/build tooling (`mypy`, `ruff`, `cyclonedx-bom`) (#104, #105)
+
 ## [7.2] - 2026-12-23
 
 ### Changed

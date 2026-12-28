@@ -1,7 +1,7 @@
 name: Release
 #
 # Publication order and failure policy:
-#   tests + security -> build-distribution + pyinstaller -> draft-github-release
+#   tests + security -> build-distribution + installers -> draft-github-release
 #     -> publish-pypi -> publish-github-release -> release-summary
 #
 # The GitHub release is created as a draft *before* PyPI publication and only
@@ -21,125 +21,150 @@ permissions:
   contents: read
 
 jobs:
+  # A release needs the tests. A trial, started by hand from a branch, publishes nothing: its pull request already
+  # runs them, and waiting for the macOS machines a second time may take hours.
   tests:
     name: Tests
+    if: startsWith(github.ref, 'refs/tags/')
     uses: ./.github/workflows/ci.yml
 
   security:
     name: Security
     uses: ./.github/workflows/security.yml
 
-  pyinstaller:
-    name: PyInstaller (${{ matrix.label }})
+  installers:
+    name: Installer (${{ matrix.system }})
     needs: [tests, security]
+    if: ${{ !cancelled() && needs.security.result == 'success' && (needs.tests.result == 'success' || !startsWith(github.ref, 'refs/tags/')) }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - runs-on: windows-2022
-            label: windows
-            exe: antenati_gui.exe
-            zip_name: antenati_gui_windows.exe.zip
-            sbom_name: antenati_gui_windows.cdx.json
-          - runs-on: macos-15
-            label: macos-15
-            exe: antenati_gui
-            zip_name: antenati_gui_macos-15.zip
-            sbom_name: antenati_gui_macos-15.cdx.json
-          - runs-on: ubuntu-22.04
-            label: ubuntu-22.04
-            exe: antenati_gui
-            zip_name: antenati_gui_ubuntu-22.04.zip
-            sbom_name: antenati_gui_ubuntu-22.04.cdx.json
+          - { runs-on: windows-2022, system: windows, python: '3.12', files: '*-setup.exe' }
+          - { runs-on: macos-15, system: macos, python: '3.12', files: '*.dmg' }
+          # The oldest Python supported: see packaging/linux/build.sh.
+          - { runs-on: ubuntu-24.04, system: linux, python: '3.10', files: '*.deb' }
     runs-on: ${{ matrix.runs-on }}
-    timeout-minutes: 20
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
     steps:
     - name: Checkout code
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         persist-credentials: false
         # hatch-vcs derives the package version from the repository tags.
-        # A shallow checkout can therefore produce the wrong version metadata.
         fetch-depth: 0
 
     - name: Set up Python
       uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
       with:
-        python-version: '3.12'
+        python-version: ${{ matrix.python }}
 
     - name: Install package + release tooling
       run: |
         python -m pip install --upgrade pip
-        pip install .
+        pip install . -c requirements/installers.txt
         pip install -r requirements/release.txt
 
-    - name: Build standalone GUI binary
-      # python-slugify resolves its transliteration backend at runtime via
-      # importlib.import_module(), which PyInstaller's static analysis can't
-      # see, so the text-unidecode fallback it depends on must be listed
-      # explicitly (see #90).
-      run: pyinstaller --windowed --onefile --name antenati_gui --hidden-import text_unidecode src/antenati/gui/__main__.py
-
-    - name: Generate SBOM
-      run: cyclonedx-py environment -o ${{ matrix.sbom_name }}
-
-    - name: Package the executable (preserves Unix permission bits in the zip)
-      run: python -c "import zipfile; zf = zipfile.ZipFile('${{ matrix.zip_name }}', 'w', zipfile.ZIP_DEFLATED); zf.write('dist/${{ matrix.exe }}', arcname='${{ matrix.exe }}'); zf.close()"
-
-    - name: Extract archive and smoke test the executable (Linux/macOS)
-      if: runner.os != 'Windows'
+    - name: Check the version
       run: |
-        rm -rf smoke-test
-        unzip ${{ matrix.zip_name }} -d smoke-test
-        test -x smoke-test/${{ matrix.exe }}
-        version=$(smoke-test/${{ matrix.exe }} --version)
-        test -n "$version"
-        echo "Reported version: $version"
-        if [ "${{ startsWith(github.ref, 'refs/tags/v') }}" = "true" ]; then
-          tag_version="${GITHUB_REF_NAME#v}"
-          if [ "$version" != "$tag_version" ]; then
-            echo "::error::Packaged executable reports version $version but the tag is $GITHUB_REF_NAME"
-            exit 1
-          fi
+        version=$(antenati --version)
+        if [[ "$GITHUB_REF" == refs/tags/v* && "$version" != "${GITHUB_REF_NAME#v}" ]]; then
+          echo "::error::antenati reports version $version but the tag is $GITHUB_REF_NAME"
+          exit 1
         fi
+        echo "VERSION=$version" >> "$GITHUB_ENV"
 
-    - name: Extract archive and smoke test the executable (Windows)
-      if: runner.os == 'Windows'
+    - name: Build the programs
+      if: matrix.system != 'linux'
+      run: pyinstaller --noconfirm packaging/antenati.spec
+
+    - name: Smoke test the programs
+      if: matrix.system != 'linux'
+      run: |
+        test "$(dist/antenati/antenati --version)" = "$VERSION"
+        dist/antenati/antenati register list --format json
+
+    - name: Make the installer (Windows)
+      if: matrix.system == 'windows'
       shell: pwsh
       run: |
-        Remove-Item -Recurse -Force smoke-test -ErrorAction SilentlyContinue
-        Expand-Archive -Path ${{ matrix.zip_name }} -DestinationPath smoke-test
-        $proc = Start-Process -FilePath "smoke-test\${{ matrix.exe }}" -ArgumentList '--version' -Wait -PassThru -NoNewWindow -RedirectStandardOutput smoke-test-out.txt
-        if ($proc.ExitCode -ne 0) {
-          throw "antenati_gui.exe --version exited with code $($proc.ExitCode)"
-        }
-        $version = (Get-Content smoke-test-out.txt -Raw).Trim()
-        if ([string]::IsNullOrEmpty($version)) {
-          throw "antenati_gui.exe --version produced no output"
-        }
-        Write-Host "Reported version: $version"
-        if ("${{ github.ref }}".StartsWith('refs/tags/v')) {
-          $tagVersion = "${{ github.ref_name }}".TrimStart('v')
-          if ($version -ne $tagVersion) {
-            throw "Packaged executable reports version $version but the tag is ${{ github.ref_name }}"
-          }
-        }
+        $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+        if (-not (Test-Path $iscc)) { choco install innosetup --yes --no-progress; if ($LASTEXITCODE) { exit 1 } }
+        & $iscc /Q "/DVersion=$env:VERSION" "/DSource=$PWD\dist\antenati" "/O$PWD\dist" packaging\windows\antenati.iss
+        if ($LASTEXITCODE) { exit 1 }
 
-    - name: Upload packaged executable
+    - name: Install, try and remove it (Windows)
+      if: matrix.system == 'windows'
+      shell: pwsh
+      run: |
+        $setup = Get-Item dist\*-setup.exe
+        $done = Start-Process $setup '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
+        if ($done.ExitCode) { throw "The installer ended with $($done.ExitCode)" }
+        $folder = "$env:LOCALAPPDATA\Programs\Antenati"
+        if ((& "$folder\antenati.exe" --version) -ne $env:VERSION) { throw 'The installed command does not work' }
+        Start-Process "$folder\unins000.exe" '/VERYSILENT /SUPPRESSMSGBOXES' -Wait
+        Start-Sleep 3
+        if (Test-Path "$folder\antenati.exe") { throw 'The program was not removed' }
+
+    - name: Make the disk image (macOS)
+      if: matrix.system == 'macos'
+      run: |
+        packaging/macos/build.sh "$VERSION"
+        hdiutil attach -nobrowse -mountpoint /tmp/antenati dist/*.dmg
+        test "$(/tmp/antenati/Antenati.app/Contents/MacOS/antenati --version)" = "$VERSION"
+        hdiutil detach /tmp/antenati
+
+    - name: Make the package (Linux)
+      if: matrix.system == 'linux'
+      run: sh packaging/linux/build.sh "$VERSION"
+
+    - name: Install, open, test and remove it (Linux)
+      if: matrix.system == 'linux'
+      run: |
+        mkdir shots
+        for system in ubuntu:22.04 ubuntu:24.04 debian:12 debian:13; do
+          name=${system/:/-}
+          docker run --rm -v "$PWD:/src:ro" -v "$PWD/shots:/shots" "$system" sh /src/packaging/linux/try.sh "$VERSION" "$name" > "$name.log" 2>&1 &
+          jobs[$!]=$name
+        done
+        failed=0
+        for job in "${!jobs[@]}"; do
+          wait "$job" && result=passed || { result=FAILED; failed=1; }
+          echo "::group::${jobs[$job]}: $result"; tail -n 80 "${jobs[$job]}.log"; echo "::endgroup::"
+          echo "${jobs[$job]}: $result"
+        done
+        exit $failed
+
+    - name: Keep the pictures of the window (Linux)
+      if: always() && matrix.system == 'linux'
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
-        name: ${{ matrix.zip_name }}
-        path: ${{ matrix.zip_name }}
+        name: window-linux
+        path: shots/*.png
 
-    - name: Upload SBOM
+    - name: Generate SBOM
+      run: cyclonedx-py environment -o "dist/antenati-$VERSION-${{ matrix.system }}.cdx.json"
+
+    - name: Collect the files
+      run: |
+        mkdir upload
+        cd dist
+        cp ${{ matrix.files }} *.cdx.json ../upload/
+
+    - name: Upload
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
-        name: ${{ matrix.sbom_name }}
-        path: ${{ matrix.sbom_name }}
+        name: installer-${{ matrix.system }}
+        path: upload/*
+        if-no-files-found: error
 
   build-distribution:
     name: Build sdist + wheel
     needs: [tests, security]
+    if: ${{ !cancelled() && needs.security.result == 'success' && (needs.tests.result == 'success' || !startsWith(github.ref, 'refs/tags/')) }}
     runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -187,11 +212,14 @@ jobs:
 
   draft-github-release:
     name: Draft GitHub release
-    needs: [pyinstaller, build-distribution]
+    needs: [installers, build-distribution]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+      # To sign, and to store with the repository, the proof of where the files were built.
+      id-token: write
+      attestations: write
     steps:
     - name: Verify built version matches the pushed tag
       run: |
@@ -213,19 +241,26 @@ jobs:
         name: dist
         path: dist
 
-    - name: Download GUI artifacts
+    - name: Download installers
       uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       with:
         path: artifacts
-        pattern: antenati_gui_*
+        pattern: installer-*
 
     - name: Assemble and checksum release assets
       run: |
         mkdir -p release-assets
         cp dist/*.whl dist/*.tar.gz release-assets/
-        cp artifacts/*/*.zip artifacts/*/*.cdx.json release-assets/
+        cp artifacts/*/* release-assets/
         (cd release-assets && sha256sum -- * > SHA256SUMS)
         ls -l release-assets
+
+    # `gh attestation verify FILE --repo gcerretani/antenati` then tells that a file was built here, and from which
+    # commit. It does not replace the signatures that Windows and macOS look for.
+    - name: Attest where the release assets were built
+      uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+      with:
+        subject-path: release-assets/*
 
     - name: Extract release notes from CHANGELOG
       run: |
@@ -307,7 +342,7 @@ jobs:
   release-summary:
     name: Release summary
     if: always() && startsWith(github.ref, 'refs/tags/v')
-    needs: [build-distribution, pyinstaller, draft-github-release, publish-pypi, publish-github-release]
+    needs: [build-distribution, installers, draft-github-release, publish-pypi, publish-github-release]
     runs-on: ubuntu-24.04
     steps:
     - name: Report publication status
@@ -316,7 +351,7 @@ jobs:
           echo "| Stage | Result |"
           echo "|---|---|"
           echo "| Build sdist/wheel | ${{ needs.build-distribution.result }} |"
-          echo "| Build PyInstaller executables | ${{ needs.pyinstaller.result }} |"
+          echo "| Build installers | ${{ needs.installers.result }} |"
           echo "| Draft GitHub release | ${{ needs.draft-github-release.result }} |"
           echo "| Publish to PyPI | ${{ needs.publish-pypi.result }} |"
           echo "| Publish GitHub release | ${{ needs.publish-github-release.result }} |"

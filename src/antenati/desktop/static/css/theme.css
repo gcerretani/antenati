@@ -1,0 +1,38 @@
+/* Every colour of the app, for the light and the dark theme. The other files only use these names:
+   tests/test_desktop_theme.py checks that, and that every text can be read on its background. */
+:root {
+  /* Text, lines and grounds */
+  --ink: #16202e; --soft: #475264; --line: #dde2e9; --edge: #7b8796; --button-edge: #aab4c1;
+  --paper: #fff; --ground: #f5f7fa; --grey-tint: #e9edf2; --stage: #e9edf2; --track: #d5dce5;
+  --disabled: #5f6b7a; --menu-ink: #333f50; --selection: #c9dcfb; --scrollbar: #8f9bab;
+  /* A meaning has a colour for text and icons, one for a full button, and a pale ground with its own text */
+  --blue: #1a5fd0; --blue-fill: #1a5fd0; --blue-fill-hover: #144ca8; --blue-tint: #e8f0fd; --blue-chosen: #dbe8fd; --blue-ink: #12468f;
+  --green: #15794a; --green-fill: #15794a; --green-tint: #e4f4eb; --green-ink: #0e5533;
+  --amber: #8a5300; --amber-fill: #8a5300; --amber-tint: #fdf0d8; --amber-ink: #5f3a00; --amber-dot: #a86400;
+--red-fill: #b3261e; --red-fill-hover: #931d16; --red-tint: #fce9e7; --red-ink: #7e1a14;
+  --on-fill: #fff;
+  /* Above the page */
+  --shadow: rgb(22 32 46 / .18); --shadow-deep: rgb(22 32 46 / .3); --veil: rgb(22 32 46 / .45);
+  --toast: #16202e; --toast-ink: #fff; --toast-link: #a9caff; --toast-hover: rgb(255 255 255 / .12);
+  /* The highlighter on the images, which are the same in both themes */
+  --marker: rgb(255 224 102 / .5); --marker-now: rgb(255 208 0 / .75); --marker-hover: rgb(255 190 0 / .85); --marker-edge: #b36b00; --marker-tool: #fff1b8;
+  /* The invitation to support the project */
+  --tip: #fff6dc; --tip-ink: #4d3800; --tip-soft: #6b4e00; --tip-hover: #fbe8b2; --tip-fill: #ffd75e; --tip-fill-hover: #ffcb33; --tip-edge: #b98400; --tip-on-fill: #3a2a00; --heart: #d42a5b;
+  color-scheme: light;
+}
+/* js/theme.js writes here the theme to show: the one chosen in "About", or that of the system */
+:root[data-shown=dark] {
+  --ink: #e8edf4; --soft: #b1bccb; --line: #2d3848; --edge: #8593a6; --button-edge: #4c5a6e;
+  --paper: #111820; --ground: #18212c; --grey-tint: #263140; --stage: #0b1016; --track: #344154;
+  --disabled: #94a0b0; --menu-ink: #d0d8e3; --selection: #2b4d82; --scrollbar: #5d6b7f;
+  --blue: #93bcff; --blue-fill: #2a66d4; --blue-fill-hover: #1f55b8; --blue-tint: #1a2a42; --blue-chosen: #213a60; --blue-ink: #d3e3ff;
+  --green: #72d3a3; --green-fill: #15794a; --green-tint: #14321f; --green-ink: #ade8ca;
+  --amber: #f0bb62; --amber-fill: #8a5300; --amber-tint: #3a2b10; --amber-ink: #f7d99e; --amber-dot: #c98216;
+--red-fill: #b3261e; --red-fill-hover: #931d16; --red-tint: #451c1c; --red-ink: #ffc6c0;
+  --on-fill: #fff;
+  --shadow: rgb(0 0 0 / .5); --shadow-deep: rgb(0 0 0 / .6); --veil: rgb(0 0 0 / .6);
+  --toast: #e8edf4; --toast-ink: #16202e; --toast-link: #144ca8; --toast-hover: rgb(22 32 46 / .1);
+  --marker-tool: #4a3a0c;
+  --tip: #33280d; --tip-ink: #fbe6b0; --tip-soft: #f0d48a; --tip-hover: #453715; --tip-fill: #ffd75e; --tip-fill-hover: #ffcb33; --tip-edge: #ffd75e; --tip-on-fill: #3a2a00; --heart: #ff7d9c;
+  color-scheme: dark;
+}
