@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- `--format json` always writes UTF-8. On Windows, redirected output used the system code page: accented letters could not be read back, and some characters stopped the command ([#113](https://github.com/gcerretani/antenati/issues/113))
+
 ## [8.0] - 2026-12-28
 
 Antenati now also finds surnames in the handwritten pages of the registers, and has a new desktop app, installers and a [guide](https://gcerretani.github.io/antenati/) in English and Italian. Downloading from the command line works as before.

@@ -153,6 +153,8 @@ antenati https://antenati.cultura.gov.it/ark:/12657/an_ua19944535/w9DWR8x --exis
 
 `--dry-run --format json` returns the planned filenames, canvas IDs and IIIF source URLs instead of downloading anything.
 
+The JSON is always UTF-8. In Windows PowerShell, run `[Console]::OutputEncoding = [Text.Encoding]::UTF8` before piping it to another command such as `ConvertFrom-Json`.
+
 ## Search surnames
 
 `antenati search` looks for surnames in the pages you downloaded, using AI models that read old handwriting:

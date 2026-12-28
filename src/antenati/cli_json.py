@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import io
 import json
 import sys
 from collections.abc import Callable
@@ -115,11 +116,19 @@ def emit_error(code: str, message: str, hint: str | None = None) -> None:
     emit({'schema_version': SCHEMA_VERSION, 'error': {'code': code, 'message': message, 'hint': hint}})
 
 
+def _use_utf8() -> None:
+    """JSON is UTF-8 everywhere, while redirected streams on Windows use the system code page."""
+    for stream in (sys.stdout, sys.stderr):
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(encoding='utf-8', errors='backslashreplace')
+
+
 def run_app(app: Callable[..., Any], args: list[str]) -> None:
     """Run a command; with --format json even a wrong command line is reported as JSON."""
     if not any(a == '--format=json' or args[i : i + 2] == ['--format', 'json'] for i, a in enumerate(args)):
         app(prog_name='antenati', args=args)
         return
+    _use_utf8()
     try:
         code = app(prog_name='antenati', args=args, standalone_mode=False)
     except Exception as exc:
