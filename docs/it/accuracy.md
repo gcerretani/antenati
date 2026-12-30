@@ -97,7 +97,7 @@ Cinque registri di nati fra il 1850 e il 1902, 791 pagine, un solo cognome, 11 p
 
 ### Tempi e costi
 
-Una pagina ha richiesto in media 12 secondi con `claude` e 27 con `openrouter`, che ne legge più d'una insieme. La prova con `openrouter` sulle 80 pagine è costata 0,89 USD ai prezzi di dicembre 2026, perché quasi tutte erano da rileggere. Per una ricerca normale vedi [costi e limiti](services.md#costi-e-limiti).
+Una pagina ha richiesto in media 12 secondi con `claude` e 27 con `openrouter`, che ne legge più d'una insieme. La prova con `openrouter` sulle 80 pagine è costata 0,89 USD ai prezzi di dicembre 2026, perché quasi tutte erano da rileggere. Dal 1° gennaio 2027 il modello che rilegge costa il doppio: la stessa prova costerebbe circa 1,70 USD. Per una ricerca normale vedi [costi e limiti](services.md#costi-e-limiti).
 
 ## Errori tipici
 

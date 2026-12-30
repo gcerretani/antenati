@@ -73,7 +73,7 @@ No local model has been measured for this use yet: try it first on a few pages y
 
 ## Costs and limits
 
-**With OpenRouter** you pay in two steps: about 1.40 USD per 1000 pages for the first look, plus about 0.01 USD for each flagged page, which is read again. `--locate` adds about 0.002 USD for each flagged page; with `--quick` you pay only for the first look. These are estimates: model prices change. The search stops when it reaches `--max-cost`, 0.50 USD unless you change it. Requests already sent may exceed it slightly.
+**With OpenRouter** you pay in two steps: about 1.40 USD per 1000 pages for the first look, plus about 0.02 USD for each flagged page, which is read again. `--locate` adds about 0.004 USD for each flagged page; with `--quick` you pay only for the first look. These are estimates, which allow for the doubling of the price of Gemini 3.8 Flash announced by Google for 1 January 2027: model prices change. The search stops when it reaches `--max-cost`, 0.50 USD unless you change it. Requests already sent may exceed it slightly.
 
 **With Claude and Codex** there is no price per page. The search pauses when 85% of the quota of a time window is used, and resumes by itself when the window is renewed. `ANTENATI_QUOTA_MAX=0.5` lowers the threshold to 50%. If you configured an API key for those programs, usage is charged there: the command tells you before starting.
 

@@ -235,7 +235,7 @@ def test_quick_and_locate(folder: Path, service: Service) -> None:
     assert data['options']['quick'] and {f['status'] for f in data['result']['findings']} == {'to_check'}
     assert 'without --quick' in run(folder, 'Ferretti', '--yes', '--quick').output
     plans = [json.loads(run(folder, 'Ferretti', '--dry-run', '--format', 'json', *o).stdout)['plan'] for o in ((), ('--quick',), ('--locate',))]
-    assert [p['usd_per_flagged_page'] for p in plans] == [0.010, 0.0, 0.012]
+    assert [p['usd_per_flagged_page'] for p in plans] == [0.020, 0.0, 0.024]
     assert plans[0]['already_read'] != plans[1]['already_read']
     both = run(folder, 'Ferretti', '--yes', '--quick', '--locate', '--format', 'json')
     assert both.exit_code == 2 and json.loads(both.stdout)['error']['code'] == 'bad_options'

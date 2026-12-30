@@ -69,8 +69,8 @@ RECIPES = {
         locate='google/gemini-3.8-flash',
         decoys=True,
         usd_per_page=0.0014,
-        usd_per_reading=0.010,
-        usd_per_place=0.002,
+        usd_per_reading=0.020,  # price of Gemini 3.8 Flash from 1 January 2027, twice the previous one
+        usd_per_place=0.004,
         measured=True,
     ),
     'claude': Recipe(search='claude-cli/sonnet', locate='claude-cli/sonnet', read_bands=1, measured=True),

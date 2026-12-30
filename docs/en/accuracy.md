@@ -97,7 +97,7 @@ Five birth registers between 1850 and 1902, 791 pages, a single surname, 11 page
 
 ### Time and cost
 
-A page took 12 seconds on average with `claude` and 27 with `openrouter`, which reads more than one at a time. The test with `openrouter` on the 80 pages cost 0.89 USD at the prices of December 2026, because almost every page had to be read again. For an ordinary search see [costs and limits](services.md#costs-and-limits).
+A page took 12 seconds on average with `claude` and 27 with `openrouter`, which reads more than one at a time. The test with `openrouter` on the 80 pages cost 0.89 USD at the prices of December 2026, because almost every page had to be read again. From 1 January 2027 the model that reads them again costs twice as much: the same test would cost about 1.70 USD. For an ordinary search see [costs and limits](services.md#costs-and-limits).
 
 ## Typical errors
 

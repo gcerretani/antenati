@@ -73,7 +73,7 @@ Nessun modello locale è stato ancora misurato per questo uso: provalo prima su 
 
 ## Costi e limiti
 
-**Con OpenRouter** si paga in due momenti: circa 1,40 USD ogni 1000 pagine per la prima lettura, più circa 0,01 USD per ogni pagina segnalata e quindi riletta. Con `--locate` si aggiungono circa 0,002 USD per pagina segnalata; con `--quick` si paga solo la prima lettura. Sono stime: i prezzi dei modelli cambiano. La ricerca si ferma quando raggiunge `--max-cost`, cioè 0,50 USD se non lo cambi. Le richieste già partite possono farlo superare di poco.
+**Con OpenRouter** si paga in due momenti: circa 1,40 USD ogni 1000 pagine per la prima lettura, più circa 0,02 USD per ogni pagina segnalata e quindi riletta. Con `--locate` si aggiungono circa 0,004 USD per pagina segnalata; con `--quick` si paga solo la prima lettura. Sono stime, che tengono conto del raddoppio del prezzo di Gemini 3.8 Flash annunciato da Google per il 1° gennaio 2027: i prezzi dei modelli cambiano. La ricerca si ferma quando raggiunge `--max-cost`, cioè 0,50 USD se non lo cambi. Le richieste già partite possono farlo superare di poco.
 
 **Con Claude e Codex** non c'è un prezzo a pagina. La ricerca va in pausa quando hai usato l'85% della quota di una finestra di tempo e riprende da sola al rinnovo. Con `ANTENATI_QUOTA_MAX=0.5` la soglia scende al 50%. Se hai impostato una chiave API per quei programmi, l'uso viene addebitato lì: il comando te lo segnala prima di partire.
 
