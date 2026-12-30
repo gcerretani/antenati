@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [8.1] - 2026-12-29
+## [8.1] - 2026-12-30
 
 ### Fixed
 - `--format json` always writes UTF-8. On Windows, redirected output used the system code page: accented letters could not be read back, and some characters stopped the command ([#113](https://github.com/gcerretani/antenati/issues/113))
