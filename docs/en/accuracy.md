@@ -16,6 +16,8 @@ Test on 80 pages from 80 Italian registers of 1808-1905, with 141 surnames cited
 - **not every surname is found:** 70% to 79% are confirmed, and 83% to 88% are flagged in some way. These figures are on the low side, because about 17 of the 141 do not seem to be written on that page;
 - **a surname that was not found may still be there.**
 
+On an easier public sample, 57 photos of a marriage register of 1892-1929, [84% to 93%](#on-a-public-sample) are confirmed.
+
 ## The problem
 
 Most civil registers are images without an index of names. Transcribing them in full with AI is not enough: surnames are what models get wrong most, because they tend to replace a rare spelling with a more common one. Asking "is Rossi on this page?" finds more, but has the opposite flaw: the model tends to say yes.
@@ -79,25 +81,40 @@ Cases that cannot be made out count as errors. Confirmations of cited surnames a
 
 Five birth registers between 1850 and 1902, 791 pages, a single surname, 11 pages with births of that family. `claude` confirmed them all; an earlier version of the `openrouter` combination, without decoys and without the second reader, 9 of 11. Neither confirmed a wrong birth.
 
+### On a public sample
+
+57 photos of the marriage register 1892-1929 of the parish of Cerasomma (Lucca), published with an index of the spouses by [ItalianParishRecords.org](https://www.italianparishrecords.org/search-by-region/toscana/lucca/cerasomma). They are phone photos of double pages, in a legible hand. On each one the search was for the spouses in the index, 295 in all, and for 12 common Italian surnames that are not in the index, 684 in all. The test was run on 30 December 2026.
+
+| Service | Confirmed | Similar | To check | Never flagged | Confirmed, 95% interval | Absent surnames confirmed |
+|---|---|---|---|---|---|---|
+| `claude` | 273 (93%) | 10 | 2 | 10 | 89-95% | 0 of 684 |
+| `openrouter` | 249 (84%) | 20 | 22 | 4 | 80-88% | 1 of 684 |
+
+- The index has some typos, which count here as surnames not found: these figures are on the low side too.
+- The wrong confirmation is a given name taken for a surname: `Bruno`, in a register that writes the surname first.
+- Precision on the other surnames cannot be computed, because the index does not list witnesses and parents.
+- The same sample had already been used to compare models, so the result may be slightly optimistic.
+
 ### Time and cost
 
-A page took 12 seconds on average with `claude` and 27 with `openrouter`, which reads more than one at a time. The test with `openrouter` cost 0.89 USD, because almost every page had to be read again. For an ordinary search see [costs and limits](services.md#costs-and-limits).
+A page took 12 seconds on average with `claude` and 27 with `openrouter`, which reads more than one at a time. The test with `openrouter` on the 80 pages cost 0.89 USD at the prices of December 2026, because almost every page had to be read again. For an ordinary search see [costs and limits](services.md#costs-and-limits).
 
 ## Typical errors
 
 - **Faded ink, crowded tables and rotated pages** are the most common cause of missed names.
 - **Close surnames:** one letter of difference may be a variant, a misreading or another family. This is why they are kept apart.
+- **Given names that are also surnames,** such as `Bruno`: they may be confirmed by mistake.
 - **Long s read as t:** `Bassi` may become `Basti`.
 - **Ink showing through** from the other side of the sheet, above all on covers.
 
 ## Limits of the test
 
-- A single sample, with mostly Tuscan registers and one family tree. Results may differ in other regions, and in parish registers in Latin.
+- The registers are mostly Tuscan, and those of the main test come from one family tree. Results may differ in other regions, and in parish registers in Latin.
 - 141 surnames are few: the 95% intervals of the three services partly overlap.
 - The check by eye was made by one person, the author of the program, who could see what the models had read.
 - The test measures whether the surname is written on the page, not whether given name, role and date are transcribed correctly.
 - Models change, even under the same name. These figures hold for those listed.
-- The sample comes from a private family tree and is not published: for now the measurement cannot be repeated by others.
+- The main sample comes from a private family tree and is not published. Others can repeat only the test on the public sample, which does not include `codex`.
 
 ## Impact on the portal
 
