@@ -13,6 +13,8 @@
 - **Choose who reads the pages**: OpenRouter, your own Claude or Codex subscription, or a model on your computer with Ollama.
 - **Use it your way**: desktop app, command line with JSON output, or [skills for AI agents](https://gcerretani.github.io/antenati/en/agents/) such as Claude Code and Codex.
 
+In a test on 80 registers from 1808-1905, 98-100% of the confirmed surnames were really on the page, and 70-79% of the surnames cited in a family tree were confirmed: see [method, results and limits](https://gcerretani.github.io/antenati/en/accuracy/).
+
 It works on the registers you choose, or on your own photos of documents: it never searches the portal, crawls an archive, or mirrors search results.
 
 **Guide:** [English](https://gcerretani.github.io/antenati/en/) · [Italiano](https://gcerretani.github.io/antenati/it/)
