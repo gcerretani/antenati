@@ -104,6 +104,13 @@ def test_json_is_clean_and_reports_unread_pages(folder: Path, service: Service, 
     assert 'not_read,,,4,pag-4.png' in (tmp_path / 'r.csv').read_text(encoding='utf-8-sig')
 
 
+def test_credit_comes_only_with_a_useful_result(folder: Path, service: Service) -> None:
+    found = json.loads(run(folder, 'Ferretti', '--yes', '--format', 'json').stdout)
+    assert found['credit']['tool'].startswith('antenati ') and found['credit']['support'] == 'https://ko-fi.com/gcerretani'
+    for args in (['--pages', '3-4', '--yes'], ['--dry-run']):  # flagged only at first glance; nothing sent
+        assert 'credit' not in json.loads(run(folder, 'Ferretti', *args, '--format', 'json').stdout)
+
+
 def test_failed_rereading_is_not_a_complete_search(folder: Path, service: Service) -> None:
     ask = service.ask
     failing = lambda q, c: ask(q, c) if q.name == 'search_compact' else (_ for _ in ()).throw(EngineError('HTTP 503'))  # noqa: E731
@@ -228,7 +235,7 @@ def test_quick_and_locate(folder: Path, service: Service) -> None:
     assert data['options']['quick'] and {f['status'] for f in data['result']['findings']} == {'to_check'}
     assert 'without --quick' in run(folder, 'Ferretti', '--yes', '--quick').output
     plans = [json.loads(run(folder, 'Ferretti', '--dry-run', '--format', 'json', *o).stdout)['plan'] for o in ((), ('--quick',), ('--locate',))]
-    assert [p['usd_per_flagged_page'] for p in plans] == [0.010, 0.0, 0.012]
+    assert [p['usd_per_flagged_page'] for p in plans] == [0.020, 0.0, 0.024]
     assert plans[0]['already_read'] != plans[1]['already_read']
     both = run(folder, 'Ferretti', '--yes', '--quick', '--locate', '--format', 'json')
     assert both.exit_code == 2 and json.loads(both.stdout)['error']['code'] == 'bad_options'
@@ -248,6 +255,7 @@ def test_search_in_many_registers(folder: Path, service: Service, tmp_path: Path
     assert [r['pages'] for r in plan['registers']] and len(plan['folders_missing']) == 1 and not service.asked
     assert many('Ferretti', '--format', 'json').exit_code == 1  # no consent
     out = many('Ferretti', '--yes', '--format', 'json', '--progress')
+    assert json.loads(out.stdout)['credit']['tool'].startswith('antenati ')
     result = json.loads(out.stdout)['result']
     assert [r['id'] for r in result['registers']] == [library.register_id(folder)] and result['cost_usd'] >= 0
     assert result['complete'] and len(result['registers'][0]['findings']) == 3

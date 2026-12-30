@@ -1,3 +1,7 @@
+---
+description: "Primi passi con l’app Antenati: aggiungere un registro del Portale Antenati, cercare i cognomi e controllare ogni risultato sull’immagine."
+---
+
 # Primi passi con l'app
 
 Nelle figure i registri sono inventati.

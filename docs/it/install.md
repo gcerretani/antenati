@@ -1,3 +1,7 @@
+---
+description: "Installare Antenati su Windows, macOS o Linux, o con pip, per scaricare i registri del Portale Antenati e cercarvi i cognomi."
+---
+
 # Installare Antenati
 
 Scarica il file per il tuo sistema dall'[ultima versione pubblicata](https://github.com/gcerretani/antenati/releases/latest). Contiene l'app e il comando `antenati`: non serve Python.

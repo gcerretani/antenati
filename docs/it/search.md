@@ -1,3 +1,7 @@
+---
+description: "Come cercare un cognome nei registri di stato civile scritti a mano con Antenati, e che cosa significano i risultati confermati, simili e da controllare."
+---
+
 # Cercare cognomi
 
 `antenati` cerca uno o più cognomi nelle pagine di un registro che hai già scaricato e ti dice **quali pagine guardare**: la lettura definitiva resta tua. Nell'app parti da **Cerca cognomi**; qui trovi i comandi equivalenti.

@@ -11,6 +11,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from antenati.cli_json import CREDIT
 from antenati.library import finding_id
 
 from .pages import Page
@@ -81,6 +82,8 @@ def report_payload(folder: Path, reader: Reader, report: Report, *, locate: bool
         'never_seen': report.not_found(),
         'unread': [{**_page(p.page), 'error': p.error} for p in report.unread],
     }
+    if report.useful:
+        payload['credit'] = CREDIT
     return payload
 
 

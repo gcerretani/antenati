@@ -97,6 +97,11 @@ class Report:
         found = [(p, f) for p in self.pages for f in p.findings if f.status == status]
         return sorted(found, key=lambda x: (x[0].blank, -sum(f.status == status for f in x[0].findings), x[0].page.number))
 
+    @property
+    def useful(self) -> bool:
+        """Something was read twice, not only flagged at first glance."""
+        return any(f.status in (CONFIRMED, SIMILAR) for p in self.pages for f in p.findings)
+
     def not_found(self) -> list[str]:
         """Surnames never flagged. Meaningful only for the pages read: see `unread`."""
         seen = {f.surname for p in self.pages for f in p.findings}

@@ -1,3 +1,7 @@
+---
+description: "Legal notes of Antenati, an independent program, and what the Portale Antenati allows you to do with its images."
+---
+
 # Legal notes
 
 ## An independent project
