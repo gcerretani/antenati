@@ -4,14 +4,14 @@ build-backend = "hatchling.build"
 
 [project]
 name = "antenati"
-description = "Download image galleries from the Portale Antenati, the Italian state genealogy archive"
+description = "Download registers from the Italian Portale Antenati and find surnames in their handwritten pages with AI"
 readme = "README.md"
 license = "GPL-3.0-or-later"
 requires-python = ">=3.10"
 authors = [
     { name = "Giovanni Cerretani" },
 ]
-keywords = ["antenati", "genealogy", "iiif", "downloader", "portale-antenati"]
+keywords = ["antenati", "portale-antenati", "genealogy", "italian-genealogy", "civil-records", "handwriting-recognition", "surname-search", "ai-agents", "iiif", "downloader"]
 classifiers = [
     "Development Status :: 5 - Production/Stable",
     "Environment :: Console",

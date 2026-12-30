@@ -1,3 +1,7 @@
+---
+description: "Which AI models can read handwritten Italian registers with Antenati: OpenRouter, a Claude or Codex subscription, or Ollama on your computer. Costs and setup."
+---
+
 # Who reads the pages
 
 The search uses artificial intelligence models that can read old handwriting. You decide who runs them: in the app on the screen **Who reads the pages**, in the terminal with `--with`.

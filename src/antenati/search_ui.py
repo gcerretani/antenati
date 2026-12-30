@@ -289,7 +289,7 @@ def render_saved(path: Path) -> None:
 
 def render_support(report: Report) -> None:
     """Only after finding something, and never a condition for anything."""
-    if not report.findings(CONFIRMED) and not report.findings(SIMILAR):
+    if not report.useful:
         return
     line = Text(f'{symbol("♥", "<3")} ', style='red')
     line.append(f'{_("Was it useful? Support the project")}: ', style='dim')

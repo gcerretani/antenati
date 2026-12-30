@@ -1,3 +1,7 @@
+---
+description: "Install Antenati on Windows, macOS or Linux, or with pip, to download and search registers of the Portale Antenati."
+---
+
 # Install Antenati
 
 Download the file for your system from the [latest release](https://github.com/gcerretani/antenati/releases/latest). It has the app and the `antenati` command: Python is not needed.

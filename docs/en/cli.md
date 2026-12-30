@@ -1,3 +1,7 @@
+---
+description: "Command line reference of Antenati: download registers of the Portale Antenati, search surnames, export JSON and CSV."
+---
+
 # Command line
 
 The `antenati` command does the same things as the app. It is meant for the terminal, for scripts and for [AI agents](agents.md).

@@ -1,3 +1,7 @@
+---
+description: "Quali modelli di intelligenza artificiale leggono i registri manoscritti con Antenati: OpenRouter, abbonamento Claude o Codex, oppure Ollama. Costi e configurazione."
+---
+
 # Chi legge le pagine
 
 La ricerca usa modelli di intelligenza artificiale capaci di leggere la grafia antica. Sei tu a decidere chi li fa funzionare: nell'app dalla schermata **Chi legge le pagine**, nel terminale con `--with`.

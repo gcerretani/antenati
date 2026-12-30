@@ -14,7 +14,7 @@ from slugify import slugify
 from antenati import cli_ui, library, search_ui
 from antenati.cli import OutputFormat, _configure_logging, _is_interactive_terminal
 from antenati.cli_common import ArchiveOption, FormatOption, NeverOption, PlaceOption, emit, fail
-from antenati.cli_json import error_code
+from antenati.cli_json import CREDIT, error_code
 from antenati.errors import InputError
 from antenati.filesystem import user_data_dir
 from antenati.i18n import _
@@ -190,6 +190,7 @@ def search_command(
                 'cost_usd': round(sum(r.cost for r in reports), 6),
                 **({'error': error} if error else {}),
             },
+            **({'credit': CREDIT} if any(r.useful for r in reports) else {}),
         )
     elif may_ask and not yes:
         search_ui.render_support(max(reports, key=lambda r: sum(len(p.findings) for p in r.pages)))

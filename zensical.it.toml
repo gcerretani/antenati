@@ -1,7 +1,7 @@
 # The guide in one language. The two are built apart, side by side: see docs/README.md
 [project]
 site_name = "Antenati"
-site_description = "Ricerche genealogiche nei registri del Portale Antenati"
+site_description = "Scarica i registri del Portale Antenati e trova i cognomi nelle pagine scritte a mano con l’IA"
 site_url = "https://gcerretani.github.io/antenati/it/"
 repo_url = "https://github.com/gcerretani/antenati"
 repo_name = "gcerretani/antenati"

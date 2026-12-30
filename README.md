@@ -6,9 +6,14 @@
 [![CI](https://github.com/gcerretani/antenati/actions/workflows/ci.yml/badge.svg)](https://github.com/gcerretani/antenati/actions/workflows/ci.yml)
 [![ko-fi](https://img.shields.io/badge/support-ko--fi-ff5e5b)](https://ko-fi.com/gcerretani)
 
-`antenati` downloads the digitised pages of a register from the Italian [Portale Antenati](https://antenati.cultura.gov.it/) — the state civil/parish record archive — as a folder of image files on your computer.
+`antenati` downloads registers from the Italian [Portale Antenati](https://antenati.cultura.gov.it/), the state archive of civil and parish records, and **finds surnames in their handwritten pages with AI**. It is free and open source, for Windows, macOS and Linux.
 
-Point it at the URL of a register you found on the portal, and it downloads that register: full resolution or a smaller size, with a desktop app or a command line. Then it finds your surnames in the handwritten pages. It covers the registers you choose, one at a time: it never searches the portal, crawls an archive, or mirrors search results.
+- **Download** a register from its URL as a folder of images, at full resolution or smaller.
+- **Search** for one or more surnames. Flagged pages are read again by a model that is not told the surnames, and each result is marked as confirmed, similar or to check, with a link to its page.
+- **Choose who reads the pages**: OpenRouter, your own Claude or Codex subscription, or a model on your computer with Ollama.
+- **Use it your way**: desktop app, command line with JSON output, or [skills for AI agents](https://gcerretani.github.io/antenati/en/agents/) such as Claude Code and Codex.
+
+It works on the registers you choose, or on your own photos of documents: it never searches the portal, crawls an archive, or mirrors search results.
 
 **Guide:** [English](https://gcerretani.github.io/antenati/en/) · [Italiano](https://gcerretani.github.io/antenati/it/)
 

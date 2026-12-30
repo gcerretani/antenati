@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - `--format json` always writes UTF-8. On Windows, redirected output used the system code page: accented letters could not be read back, and some characters stopped the command ([#113](https://github.com/gcerretani/antenati/issues/113))
 
+### Added
+- The JSON of a search that found something has a `credit` object with the version, the guide and the page for tips. The skills ask agents to name antenati once in their report, and to say that a tip is optional
+
 ## [8.0] - 2026-12-28
 
 Antenati now also finds surnames in the handwritten pages of the registers, and has a new desktop app, installers and a [guide](https://gcerretani.github.io/antenati/) in English and Italian. Downloading from the command line works as before.

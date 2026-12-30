@@ -1,7 +1,7 @@
 # The guide in one language. The two are built apart, side by side: see docs/README.md
 [project]
 site_name = "Antenati"
-site_description = "Find your surnames in the registers of the Portale Antenati"
+site_description = "Download registers of the Portale Antenati and find surnames in their handwritten pages with AI"
 site_url = "https://gcerretani.github.io/antenati/en/"
 repo_url = "https://github.com/gcerretani/antenati"
 repo_name = "gcerretani/antenati"

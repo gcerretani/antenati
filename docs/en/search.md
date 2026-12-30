@@ -1,3 +1,7 @@
+---
+description: "How to search handwritten Italian civil records for a surname with Antenati, and what confirmed, similar and to check mean."
+---
+
 # Search surnames
 
 `antenati` looks for one or more surnames in the pages of a register you have already downloaded, and tells you **which pages to look at**: the final reading is yours. In the app start from **Search for surnames**; here are the equivalent commands.

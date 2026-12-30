@@ -1,3 +1,7 @@
+---
+description: "Riga di comando di Antenati: scaricare i registri del Portale Antenati, cercare cognomi, esportare in JSON e CSV."
+---
+
 # Riga di comando
 
 Il comando `antenati` fa le stesse cose dell'app. È pensato per chi usa il terminale, per gli script e per gli [agenti IA](agents.md).
