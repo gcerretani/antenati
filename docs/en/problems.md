@@ -1,3 +1,7 @@
+---
+description: "Common problems with Antenati and the Portale Antenati, including error 403 and missing pages, and what stays on your computer."
+---
+
 # Problems and privacy
 
 ## Common problems

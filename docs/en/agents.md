@@ -1,3 +1,7 @@
+---
+description: "Genealogical research in Italian civil records with Claude Code, Codex or another AI agent: skills, example prompts, costs and limits."
+---
+
 # Research with an AI agent
 
 An agent such as Claude Code or Codex can use `antenati` by itself: it downloads the registers you point at, searches for surnames, opens the images, compares the acts and gives you a report with its sources. You set the question and the limits.

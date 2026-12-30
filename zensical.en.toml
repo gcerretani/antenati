@@ -1,13 +1,13 @@
 # The guide in one language. The two are built apart, side by side: see docs/README.md
 [project]
 site_name = "Antenati"
-site_description = "Find your surnames in the registers of the Portale Antenati"
+site_description = "Download registers of the Portale Antenati and find surnames in their handwritten pages with AI"
 site_url = "https://gcerretani.github.io/antenati/en/"
 repo_url = "https://github.com/gcerretani/antenati"
 repo_name = "gcerretani/antenati"
 docs_dir = "docs/en"
 site_dir = "site/en"
-nav = [{ "Home" = "index.md" }, { "Install" = "install.md" }, { "First steps" = "app.md" }, { "Who reads the pages" = "services.md" }, { "Understanding the results" = "search.md" }, { "AI agents" = "agents.md" }, { "Command line" = "cli.md" }, { "Problems and privacy" = "problems.md" }, { "Legal notes" = "legal.md" }]
+nav = [{ "Home" = "index.md" }, { "Install" = "install.md" }, { "First steps" = "app.md" }, { "Who reads the pages" = "services.md" }, { "Understanding the results" = "search.md" }, { "Method and accuracy" = "accuracy.md" }, { "AI agents" = "agents.md" }, { "Command line" = "cli.md" }, { "Problems and privacy" = "problems.md" }, { "Legal notes" = "legal.md" }]
 
 [project.theme]
 language = "en"

@@ -5,10 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [8.1] - 2026-12-29
 
 ### Fixed
 - `--format json` always writes UTF-8. On Windows, redirected output used the system code page: accented letters could not be read back, and some characters stopped the command ([#113](https://github.com/gcerretani/antenati/issues/113))
+
+### Changed
+- The cost estimates for OpenRouter allow for the price of Gemini 3.8 Flash, which doubles on 1 January 2027: about 0.02 USD for each page read again
+
+### Added
+- The JSON of a search that found something has a `credit` object with the version, the guide and the page for tips. The skills ask agents to name antenati once in their report, and to say that a tip is optional
 
 ## [8.0] - 2026-12-28
 

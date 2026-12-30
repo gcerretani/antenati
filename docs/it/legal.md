@@ -1,3 +1,7 @@
+---
+description: "Note legali di Antenati, programma indipendente, e che cosa il Portale Antenati permette di fare con le immagini."
+---
+
 # Note legali
 
 ## Progetto indipendente

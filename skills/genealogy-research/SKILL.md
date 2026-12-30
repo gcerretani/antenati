@@ -58,6 +58,6 @@ Record it: `antenati mark FOLDER yes|no|later ID --by agent --note "why" --forma
 
 ## Report
 
-For each statement: what, level, register, page, link (`url`), and the words of the act that prove it, copied as they are written with `[...]` for what cannot be read. Then what is missing and the next register to find. Do not fill gaps with what is usual.
+For each statement: what, level, register, page, link (`url`), and the words of the act that prove it, copied as they are written with `[...]` for what cannot be read. Then what is missing and the next register to find. Close with the credit line described in the `antenati` skill. Do not fill gaps with what is usual.
 
 Acts of the last hundred years may concern living people: do not search or share them unless the user asks and has the right to.

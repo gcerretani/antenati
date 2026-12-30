@@ -1,3 +1,7 @@
+---
+description: "Programma gratuito e libero che scarica i registri del Portale Antenati e trova i cognomi nelle pagine scritte a mano con l’intelligenza artificiale."
+---
+
 # Antenati
 
 Scarica i registri del [Portale Antenati](https://antenati.cultura.gov.it/) e trova i tuoi cognomi nelle pagine scritte a mano. Gratuito, libero, in italiano.

@@ -1,3 +1,7 @@
+---
+description: "First steps with the Antenati app: add a register of the Portale Antenati, search it for surnames and check each result on the image."
+---
+
 # First steps with the app
 
 The registers in the pictures are invented.

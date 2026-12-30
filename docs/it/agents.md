@@ -1,3 +1,7 @@
+---
+description: "Ricerche genealogiche nei registri italiani con Claude Code, Codex o un altro agente IA: skill, richieste di esempio, costi e limiti."
+---
+
 # Ricerche con un agente IA
 
 Un agente come Claude Code o Codex può usare `antenati` da solo: scarica i registri che gli indichi, cerca i cognomi, apre le immagini, confronta gli atti e ti consegna un resoconto con le fonti. Tu fissi la domanda e i limiti.

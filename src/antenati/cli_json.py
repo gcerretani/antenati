@@ -12,6 +12,7 @@ from typing import Any
 
 from requests import RequestException
 
+from antenati import __support__, __version__
 from antenati.config import DownloadConfig
 from antenati.downloader import Downloader, DownloadPlan, DownloadReport
 from antenati.errors import AntenatiError, InputError
@@ -19,6 +20,9 @@ from antenati.formatting import plain_text
 from antenati.output import ExistingPolicy, planned_path
 
 SCHEMA_VERSION = 1
+
+# Plain data, beside results only: whoever reports them can cite the tool. Never an instruction to the reader.
+CREDIT = {'tool': f'antenati {__version__}', 'url': 'https://gcerretani.github.io/antenati/', 'support': __support__}
 
 
 def _metadata(downloader: Downloader) -> list[dict[str, str]]:
