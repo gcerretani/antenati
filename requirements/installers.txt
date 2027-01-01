@@ -1,4 +1,4 @@
 # Constraints for what goes in the installers. Used with:
 #   pip install . -c requirements/installers.txt
 # From 0.29 Typer needs pydantic: several MB, and compiled for one version of Python, which the .deb cannot hold.
-typer<0.29
+typer<0.32
